@@ -6,8 +6,9 @@ const nextConfig: NextConfig = {
     "/api/mcp": ["./docs/02_architecture-and-rules/seating-playbook.md"],
     "/api/v1/ai/**": ["./docs/02_architecture-and-rules/seating-playbook.md"],
     "/api/cron/a-qi/**": ["./docs/02_architecture-and-rules/seating-playbook.md"],
-    "/console/a-qi": ["./docs/02_architecture-and-rules/seating-playbook.md"],
-    "/console/a-qi/**": ["./docs/02_architecture-and-rules/seating-playbook.md"],
+    "/api/line/webhook": ["./docs/02_architecture-and-rules/seating-playbook.md", "./docs/02_architecture-and-rules/weekly-deck-guide.md"],
+    "/console/a-qi": ["./docs/02_architecture-and-rules/seating-playbook.md", "./docs/02_architecture-and-rules/weekly-deck-guide.md"],
+    "/console/a-qi/**": ["./docs/02_architecture-and-rules/seating-playbook.md", "./docs/02_architecture-and-rules/weekly-deck-guide.md"],
   },
   // The older pages now live in the chamber toolbox. Every old address keeps
   // working: printed QR codes point at /w/<slug>, which /e/<key> also resolves.

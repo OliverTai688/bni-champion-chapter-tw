@@ -116,7 +116,9 @@ export async function answerGroupMention(input: {
       `今天是 ${taipeiDateKey()}（台灣時間）。`,
       `這是 LINE 群組「${chat.name ?? '未命名群組'}」，有人 @阿麒。你的回覆會發到群組，群組裡所有人都看得到。`,
       '回覆要像 LINE 訊息：短、分段清楚、純文字。不要寫出請假原因、電話、email 或私人備註。',
-      member ? `發問的是分會會員 ${member.displayName}。` : '發問的人沒有綁定會員身分。',
+      member
+        ? `發問的是分會會員 ${member.displayName}（已綁定）。他直接要你記住的長期慣例或群組用途，可以用 propose_memory 記下。`
+        : '發問的人沒有綁定會員身分，不能幫他記住事情。',
       '存了座位表草稿時，系統會自動在你的回覆後面附上草稿連結，你不用自己寫網址。',
       await memoryPromptText(),
     ]),

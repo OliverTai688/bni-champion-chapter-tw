@@ -103,4 +103,9 @@ Keep filenames lowercase after the prefix and use hyphens.
 - `docs/02_architecture-and-rules/ARC-010_partner-knowledge-and-one-to-one-workbench-architecture.md` - form import, MemberProfile, consultant signals, pair scoring, stricter profile access, 阿麒 tools.
 - `docs/05_execution-plans/PLN-009_partner-knowledge-and-one-to-one-workbench-batch-plan.md` - batches PK-000 to PK-004 and CW-000 (prototype) to CW-007.
 - `docs/08_acceptance-and-qa/ACC-008_partner-knowledge-and-one-to-one-workbench-acceptance.md` - acceptance checklist.
+- `docs/01_product-requirements/PRD-007_a-qi-weekly-deck-collection-and-assembly.md` - 阿麒 helps collect each role's slides for the weekly deck, observes one week first, assembly later.
+- `docs/02_architecture-and-rules/weekly-deck-guide.md` - the 18 deck sections, weekly files, owners and naming, read by 阿麒 (`get_weekly_deck_guide`).
+- `docs/02_architecture-and-rules/seating-playbook.md` - the chapter's seating rules, shared by the weekly-seating skill, 阿麒 and the AI seating API.
+- `docs/05_execution-plans/PLN-010_a-qi-weekly-deck-batch-plan.md` - batches DK-000 (observation prep) to DK-003 (assembly).
+- `docs/08_acceptance-and-qa/ACC-009_a-qi-weekly-deck-acceptance.md` - acceptance checklist.
 - `docs/04_ui-proposals/UIP-002_one-to-one-consultant-workbench.html` - clickable prototype of the 品牌顧問 workbench with fictional partners (CW-000).
