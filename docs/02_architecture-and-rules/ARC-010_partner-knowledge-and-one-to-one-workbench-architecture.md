@@ -32,7 +32,7 @@ Related: PRD-006、ARC-009、PLN-009、ACC-008
 
 原則：
 
-- 原始檔、知識檔、觀察、推薦都是私密資料，只在 `/console` 底下，經過 §4 的檢查（目前是 `getLeaderAccess()`，PRD-006 Q10 暫緩）。
+- 原始檔、知識檔、觀察、推薦都是私密資料，只在 `/console` 底下，經過 §4 的檢查（`getProfileAccess()`，比 `getLeaderAccess()` 嚴格）。
 - 訊號在讀取時計算，不另外存。存下來的只有：人寫的觀察、一對一紀錄、推薦（含當時的理由快照）。
 - 阿麒只能寫自己的草稿：知識檔草稿、`origin: a_qi` 的候選配對。確認一律由人在網站上按。
 
@@ -129,6 +129,7 @@ model MemberProfile {
 }
 ```
 
+- 實作（2026-12-02，第一版）和上面的差異：沒有 `MemberFormDocument`（原始檔不上傳），所以沒有 `sourceDocumentIds`、`fieldSources`、`runId`；改成 `sources`（`[{ file, kind, formDate }]`）。多了 `top3Tags`。`origin` 多一個值 `import`（`scripts/import-member-profiles.mjs`）。
 - 目前版本 = 這位夥伴 `status: confirmed` 且 `version` 最大的一列。確認新版本時，舊的改成 `superseded`（同一個 transaction）。
 - `Member` 本身不改。`Member.industry`、`targetCustomers` 仍然是名冊上的簡短資料；知識檔確認時，如果 `Member.industry` 是空的，網站提議填入，由人按。
 - 不在 `MemberProfile` 放任何聯絡資料或家庭資料。整理工作的結構化輸出 schema 根本沒有這些欄位，伺服器另外用正規表示式再檢查一次（ARC-009 §7.3）。
@@ -238,20 +239,16 @@ model OneToOneSuggestion {
 
 ## 4. 存取
 
-### 4.1 目前的做法：沿用 `getLeaderAccess()`
+### 4.1 存取：`getProfileAccess()`（2026-12-02 實作）
 
-擁有者決定（PRD-006 Q2、Q10，2026-12-02）：
+擁有者決定（PRD-006 Q2、Q10）：品牌顧問一定是領導團隊；知識檔和工作台不接受「任何 Google 帳號」。
 
-- 品牌顧問一定是領導團隊，不需要另外一種較小的權限。
-- 先不加較嚴格的檢查。知識檔、工作台、原始檔的權限和 `/console` 其他頁面一樣。
-- 每個頁面和 Server Action 自己檢查，不依賴 layout。
+`src/server/one-to-one/access.ts`：
 
-```ts
-// src/server/one-to-one/access.ts
-// 現在只是轉呼叫。之後要加限制（§4.4）時只改這一個檔案，頁面和 action 不用改。
-export async function requireProfileAccess() { return requireLeader(); }   // 頁面
-export async function getProfileAccess() { return getLeaderAccess(); }     // Server Action、route handler
-```
+- `getProfileAccess()` 接受：管理密碼 cookie、白名單 Google email（`isAllowlistedLeaderEmail`）、Google email 或綁定的 LINE 對應到有在任領導團隊任期的夥伴（`hasActiveLeadershipTerm`，含品牌顧問）。
+- `requireProfileAccess()` 給之後的 Server Action 用。
+- 每個 `/console/one-to-ones/*` 頁面自己檢查，不通過時顯示說明，不顯示資料。`/console` 其他頁面維持 `getLeaderAccess()`。
+- 品牌顧問要看到頁面：在「設定 → 職位與任期」幫她加「品牌顧問」任期，而且她的 Google email 要在會員資料上（或 LINE 已綁定）。
 
 ### 4.2 DTO
 
@@ -272,15 +269,6 @@ export async function getProfileAccess() { return getLeaderAccess(); }     // Se
 - `consultant_signal_created`、`consultant_signal_deactivated`
 - `one_to_one_round_confirmed`、`one_to_one_round_exported`
 - `one_to_one_record_created`
-
-### 4.4 之後的限制（暫緩，PRD-006 Q10）
-
-目前任何登入的 Google 帳號都會通過 `getLeaderAccess()`（`isGoogleConsoleOpen()`，2026-10-29 的決定），所以在加限制之前，任何 Google 帳號都看得到知識檔和觀察。擁有者之後規劃時，建議的做法：
-
-- `getProfileAccess()` 不接受「任何 Google 帳號」這條路，只接受管理密碼、白名單 email、在任的領導團隊 `RoleTerm`（含品牌顧問）。
-- 原始檔再限一層，例如只給擁有者和品牌顧問。
-
-**匯入真實表格（PK-003 的最後一步）之前，要再請擁有者確認一次**：接受「任何 Google 帳號都看得到」，或先做這一節的限制。
 
 ## 5. 訊號計算
 
@@ -370,7 +358,6 @@ export async function getProfileAccess() { return getLeaderAccess(); }     // Se
 
 - [ ] 知識檔、觀察、推薦只在 `/console/members/profiles*`、`/console/members/[memberId]/profile`、`/console/one-to-ones/*` 出現，每個頁面和 Server Action 都經過 `src/server/one-to-one/access.ts`。
 - [ ] 未登入、只有會員身分的人打不開這些頁面，也呼叫不了這些 Server Action。
-- [ ] 匯入真實表格前，擁有者再確認一次 §4.4（任何 Google 帳號都看得到）。
 - [ ] 原始檔用短效 presigned URL 開。
 - [ ] `MemberProfile` 沒有聯絡、家庭、居住地、秘密欄位；整理後的檢查會遮蔽漏網的電話和 email。
 - [ ] 公開、會員、LINE 的程式碼不引用這些模型（§4.2 的檢查）。

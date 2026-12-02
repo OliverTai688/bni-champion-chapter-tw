@@ -57,7 +57,7 @@ export const findMemberByEmail = cache(async (email: string) => {
 });
 
 /** Leadership through a role term that covers today, for members whose Google e-mail is on file. */
-async function hasActiveLeadershipTerm(memberId: string) {
+export async function hasActiveLeadershipTerm(memberId: string) {
   const now = new Date();
   const term = await prisma.roleTerm
     .findFirst({

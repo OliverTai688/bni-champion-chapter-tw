@@ -771,3 +771,39 @@ model AgentDraft {
 
   @@index([sessionId, kind, status])
 }
+
+// ---------------------------------------------------------------------------
+// Partner knowledge (PRD-006 Part A, ARC-010 §3.2). Additive.
+// ---------------------------------------------------------------------------
+
+// One partner's knowledge profile from the one-to-one forms, one row per version.
+// No contact, family, residence or "secret" fields on purpose.
+model MemberProfile {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  memberId     String    @db.ObjectId
+  version      Int
+  status       String // draft | confirmed | superseded | discarded
+  origin       String // import | a_qi | leader | consultant
+  // { company, title, years, services[], usp[], idealCustomers[], topClientTypes[], contactSphere[], contactSphereTop3[], referral: { general, ideal, dream, bad }, referralPhrase, keywords[] }
+  business     Json
+  // { goals[], accomplishments[], interests[], networks[], skills[] }
+  gains        Json
+  // { hobbies[], activities[] }: shown to leaders only, never to 阿麒 (PRD-006 Q5)
+  rapport      Json?
+  industryTags String[]
+  sphereTags   String[]
+  top3Tags     String[]
+  customerTags String[]
+  // [{ file, kind, formDate }]: which form each profile came from
+  sources      Json?
+  formDate     DateTime?
+  reviewNotes  String[]
+  confirmedBy  String?
+  confirmedAt  DateTime?
+  createdBy    String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([memberId, version])
+  @@index([status])
+}

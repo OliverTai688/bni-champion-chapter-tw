@@ -89,6 +89,14 @@ Related: PRD-006、ARC-010、PLN-009
 - [ ] 9.5 記錄「已約成」後，自動建立 `OneToOneRecord`，下一輪這兩人的分數反映這次一對一。
 - [ ] 9.6 品牌顧問實際用一輪，回饋哪些訊號有用、哪些多餘。（MANUAL_REQUIRED：品牌顧問評估）
 
+## §11 真實資料唯讀版（OTO-R1）
+
+- [x] 11.1 正式資料庫有 30 份 `MemberProfile`（`status: draft`、`origin: import`），`OperationLog` 有 `member_profiles_imported`，`metadata` 只有數量。
+- [x] 11.2 匯入前檢查：30 份都沒有電話、email、網址、LINE ID；用關鍵字掃過，沒有配偶、小孩、居住地、秘密。
+- [x] 11.3 `pnpm run build` 通過，五個新頁面在路由表裡；本機用 30 份草稿看過工作台、矩陣、兩人頁。
+- [ ] 11.4 正式站：沒有領導團隊任期的 Google 帳號開 `/console/one-to-ones`，看到「只開放給在任的領導團隊」，看不到資料。（MANUAL_REQUIRED）
+- [ ] 11.5 正式站：品牌顧問加了任期後可以打開工作台。（MANUAL_REQUIRED）
+
 ## §10 阿麒參與（CW-006）
 
 - [ ] 10.1 按「請阿麒建議」，出現 `origin: a_qi` 的候選，每對有理由和談話方向，標成「阿麒建議」。
