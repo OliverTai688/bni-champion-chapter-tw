@@ -15,10 +15,12 @@ import {
   refreshChatSummaryLater,
 } from '@/server/line/archive';
 import { replyMessage, text, textWithButtons, type LineTextMessage } from '@/server/line/messaging';
+import { answerGroupMention } from '@/server/a-qi/line-chat';
 
 /**
  * What 阿麒 does with each webhook event (PRD-003 R3, R4; ARC-008 §5.2).
- * 1:1 chats get quick commands; groups stay quiet unless 阿麒 is mentioned.
+ * 1:1 chats get quick commands; groups stay quiet unless 阿麒 is mentioned. In groups leaders opened
+ * for AI (aiChatEnabled), an @阿麒 gets an AI answer (src/server/a-qi/line-chat.ts).
  * Recorded groups have every message saved for 阿麒工作室 (PRD-005 R2).
  * Who is talking comes only from LINE's userId and MemberIdentity, never from message text.
  */
@@ -203,6 +205,17 @@ async function handleGroupText(
     return reply(event, [text(`請點這裡簽到 👉 ${lineLink(origin, '/today/check-in')}\n也可以私訊阿麒打「簽到」。`)]);
   }
 
+  if (mentioned && chat.aiChatEnabled && !chat.leftAt) {
+    const source = event.source;
+    return answerGroupMention({
+      chat,
+      kind: chat.kind === 'room' ? 'room' : 'group',
+      lineUserId: source && source.type !== 'user' ? source.userId ?? null : null,
+      text: value,
+      replyToken: event.replyToken,
+      origin,
+    });
+  }
   if (mentioned) {
     return reply(event, [text(`我在！今天的活動頁：${lineLink(origin, '/today')}\n簽到、查自己的座位，請私訊我。`)]);
   }

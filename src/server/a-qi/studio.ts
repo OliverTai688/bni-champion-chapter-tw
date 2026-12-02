@@ -16,7 +16,7 @@ import type { AgentToolContext } from '@/server/agent/tools';
 
 export const MAIN_THREAD = 'main';
 export const A_QI_AUTHOR = '阿麒';
-export const MAX_POST_LENGTH = 2000;
+export const MAX_POST_LENGTH = 4000;
 const HISTORY_POSTS = 30;
 const PAGE_POSTS = 50;
 
@@ -41,11 +41,13 @@ export async function listThreadPosts(threadKey: string, take = PAGE_POSTS) {
 }
 
 /** Leader posts become user turns, 阿麒's replies assistant turns. The history must start with a leader post. */
-function toTurns(posts: AgentPost[]): AgentTurn[] {
+export function toTurns(posts: AgentPost[]): AgentTurn[] {
   const turns: AgentTurn[] = [];
   for (const post of posts) {
     const body = post.body.slice(0, MAX_POST_LENGTH);
-    if (post.authorRole === 'leader') turns.push({ role: 'user', text: `【幹部 ${post.author}】${body}` });
+    if (post.authorRole === 'leader' || post.authorRole === 'member') {
+      turns.push({ role: 'user', text: `【${post.authorRole === 'leader' ? '幹部' : '群組成員'} ${post.author}】${body}` });
+    }
     else if (post.kind !== 'error' && turns.length > 0) turns.push({ role: 'assistant', text: body, toolCalls: [], raw: [{ type: 'text', text: body }] });
   }
   return turns;

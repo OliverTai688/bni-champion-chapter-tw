@@ -5,7 +5,8 @@ import { isMessagingConfigured, verifyLineSignature } from '@/server/line/messag
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 // Files sent to recorded groups are downloaded and stored in R2 after the response (PRD-005 R2.2).
-export const maxDuration = 60;
+// An @阿麒 in an AI group runs the agent inside this request (Claude sign-in needs a live request).
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   if (!isMessagingConfigured()) {
@@ -25,7 +26,8 @@ export async function POST(request: Request) {
     return Response.json({ error: 'invalid_body' }, { status: 400 });
   }
 
-  // Quick commands are a few database calls, so they finish well inside LINE's timeout.
+  // Quick commands are a few database calls. An AI answer in a group can take a minute or two; the
+  // event is recorded as handled first (firstDelivery), so a LINE redelivery is not answered twice.
   // One bad event must not stop the others, and LINE always gets a 200 for a signed request.
   const origin = new URL(request.url).origin;
   for (const event of events) {

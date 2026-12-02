@@ -54,6 +54,28 @@ export async function setRecordingAction(_prev: ActionState, formData: FormData)
   }
 }
 
+/** Lets 阿麒 answer with AI when someone @阿麒 in this group. Everyone in the group sees the answers. */
+export async function setAiChatAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const viewer = await requireLeader();
+    const chat = await loadGroup(formData);
+    const enable = text(formData, 'enable') === 'true';
+    if (enable && chat.leftAt) throw new Error('阿麒已經不在這個群組。');
+    await prisma.lineChat.update({ where: { id: chat.id }, data: { aiChatEnabled: enable } });
+    await logOperation({
+      actorRole: 'admin',
+      actorName: viewer.leaderName,
+      action: enable ? 'line_ai_chat_enabled' : 'line_ai_chat_disabled',
+      targetType: 'LineChat',
+      targetId: chat.id,
+    });
+    refresh(chat.id);
+    return ok(enable ? '已開啟：在這個群組 @阿麒 會由 AI 回覆。' : '已關閉：@阿麒 只會回固定的一句話。');
+  } catch (error) {
+    return fail(error);
+  }
+}
+
 /** A leader sets the group's purpose and type; this overrides 阿麒's guess (PRD-005 R1.3). */
 export async function saveGroupProfileAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {

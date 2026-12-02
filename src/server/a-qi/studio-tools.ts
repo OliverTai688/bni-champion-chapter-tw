@@ -12,7 +12,7 @@ import {
   type SeatDraftReport,
 } from '@/server/a-qi/drafts';
 import { AiInputError, SEAT_TYPES, getSeatingContext, listAiEvents, previousGridSnapshot } from '@/server/ai/seating-service';
-import { getEventByKey } from '@/server/tbx/events';
+import { getEventByKey, isEventPublic } from '@/server/tbx/events';
 import { currentTimeTool, objectSchema, type AgentTool } from '@/server/agent/tools';
 import { taipeiDateKey } from '@/lib/tbx/labels';
 
@@ -314,6 +314,30 @@ const proposeMemoryTool: AgentTool = {
   },
 };
 
+export const eventLinksTool: AgentTool = {
+  name: 'get_event_links',
+  description: '取得一場活動的公開連結：座位表活動頁、長冠軍之星投票、抽獎。只有已公開的活動才有連結。幹部要你把座位表連結貼到群組時用。',
+  inputSchema: objectSchema({ eventKey: { type: 'string', description: '活動的 eventKey，例如 2026-12-03' } }),
+  async run(input, context) {
+    const eventKey = stringField(input, 'eventKey', 40);
+    const event = eventKey ? await getEventByKey(eventKey) : null;
+    if (!event) throw new Error('找不到這場活動。');
+    if (!isEventPublic(event.publicStatus)) {
+      return JSON.stringify({ published: false, note: '這場活動還沒公開，沒有公開連結。要幹部在網站上公開後才有。' });
+    }
+    const base = context.origin ?? '';
+    const key = encodeURIComponent(event.weekId);
+    const slug = event.publicSlug && !event.publicSlug.startsWith('__') ? encodeURIComponent(event.publicSlug) : key;
+    return JSON.stringify({
+      published: true,
+      title: event.title,
+      seatMap: `${base}/e/${slug}`,
+      vote: `${base}/e/${key}/vote`,
+      lottery: `${base}/e/${key}/lottery`,
+    });
+  },
+};
+
 export const STUDIO_TOOLS: AgentTool[] = [
   currentTimeTool,
   listEventsTool,
@@ -325,4 +349,14 @@ export const STUDIO_TOOLS: AgentTool[] = [
   getSeatDraftTool,
   checkSeatDraftTool,
   saveSeatDraftTool,
+  eventLinksTool,
 ];
+
+/**
+ * Tools for answering an @阿麒 in a LINE group that leaders opened for AI. Everyone in the group
+ * reads the answer, so other groups' messages stay out; only bound members can add memories.
+ */
+export function lineGroupTools(canRemember: boolean) {
+  const hidden = new Set(['list_groups', 'search_group_messages', ...(canRemember ? [] : ['propose_memory'])]);
+  return STUDIO_TOOLS.filter((tool) => !hidden.has(tool.name));
+}

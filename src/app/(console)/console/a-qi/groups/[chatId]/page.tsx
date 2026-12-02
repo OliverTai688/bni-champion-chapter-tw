@@ -7,7 +7,7 @@ import { formatDateTime } from '@/lib/tbx/labels';
 import { GROUP_CATEGORIES, GROUP_CATEGORY_LABEL, getGroup, listGroupMessages } from '@/server/a-qi/groups';
 import { isObjectId } from '@/server/tbx/action';
 import { isLeader } from '@/server/tbx/viewer';
-import { deleteGroupMessagesAction, refreshGroupSummaryAction, saveGroupProfileAction, setRecordingAction } from '../actions';
+import { deleteGroupMessagesAction, refreshGroupSummaryAction, saveGroupProfileAction, setAiChatAction, setRecordingAction } from '../actions';
 
 type SearchParams = Promise<{ q?: string | string[]; before?: string | string[] }>;
 
@@ -98,6 +98,30 @@ export default async function AQiGroupPage({ params, searchParams }: { params: P
               <SubmitButton>儲存</SubmitButton>
             </div>
           </ActionForm>
+        </Card>
+
+        <Card title="@阿麒 AI 對話">
+          <div className="flex flex-col gap-3 text-sm">
+            <p>
+              {group.aiChatEnabled ? <span className="tb-chip tb-chip-present">開啟</span> : <span className="tb-chip tb-chip-plain">關閉</span>}
+            </p>
+            <p className="text-xs text-tb-muted">
+              開啟後，在這個群組 @阿麒 會由 AI 回覆，可以問例會資料、要阿麒排座位表草稿。回覆群組裡所有人都看得到，所以只在幹部或工作群組開啟。阿麒看不到其他群組的訊息，草稿一樣要幹部在網站上採用。
+            </p>
+            {group.leftAt ? null : (
+              <ActionForm action={setAiChatAction}>
+                <input type="hidden" name="chatId" value={group.id} />
+                <input type="hidden" name="enable" value={group.aiChatEnabled ? 'false' : 'true'} />
+                {group.aiChatEnabled ? (
+                  <SubmitButton plain pendingText="處理中…">
+                    關閉
+                  </SubmitButton>
+                ) : (
+                  <SubmitButton pendingText="處理中…">開啟</SubmitButton>
+                )}
+              </ActionForm>
+            )}
+          </div>
         </Card>
 
         <Card title="記錄">
