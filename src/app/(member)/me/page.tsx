@@ -82,7 +82,8 @@ export default async function MemberTodayPage() {
           </div>
         ) : null}
 
-        {plan ? <PlanView data={plan} highlightParticipationId={mine?.id ?? null} showNames={false} /> : null}
+        {/* Names as on the public event page, so the floor plan shows who sits where, like the grid does. */}
+        {plan ? <PlanView data={plan} highlightParticipationId={mine?.id ?? null} showNames /> : null}
         {!plan && grid ? <GridView data={grid} highlightName={me.displayName} showStatus={false} /> : null}
 
         {today && mine?.status === 'expected' ? (
