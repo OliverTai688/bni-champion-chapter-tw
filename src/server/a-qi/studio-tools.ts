@@ -175,6 +175,8 @@ const checkSeatDraftTool: AgentTool = {
   name: 'check_seat_draft',
   description: '檢查一份座位表安排（不會存）：重複的人、請假的人、代理、執事位置、分會規則。存成草稿前先檢查，有 error 就修正。',
   inputSchema: objectSchema({ eventKey: { type: 'string', description: '活動的 eventKey' }, arrangement: arrangementSchema }),
+  // The arrangement schema is large; strict mode for it pushes the tool grammar over the API limit.
+  strict: false,
   async run(input) {
     const eventKey = stringField(input, 'eventKey', 40);
     if (!eventKey) throw new Error('請提供 eventKey。');
@@ -187,6 +189,7 @@ const saveSeatDraftTool: AgentTool = {
   name: 'save_seat_draft',
   description:
     '把座位表存成新一版草稿（舊的草稿會標成被取代）。草稿不會影響正式座位表，要幹部在網站上按「採用」才會生效。每個特別安排都要寫理由。',
+  strict: false,
   inputSchema: objectSchema({
     eventKey: { type: 'string', description: '活動的 eventKey' },
     arrangement: arrangementSchema,

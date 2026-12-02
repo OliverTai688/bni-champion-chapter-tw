@@ -27,6 +27,13 @@ const API_BASE_URL = 'https://api.anthropic.com';
 
 let client: Anthropic | null = null;
 
+/** Set after the API rejects the strict tool grammar as too large; later requests skip strict mode. */
+let strictDisabled = false;
+
+function isGrammarTooLarge(error: unknown) {
+  return error instanceof Anthropic.BadRequestError && /grammar is too large/i.test(error.message);
+}
+
 /**
  * With an API key the SDK reads ANTHROPIC_API_KEY itself. With federation, each token exchange asks
  * Vercel for this deployment's OIDC token (from the current request) and trades it for a Claude token;
@@ -104,31 +111,44 @@ export const anthropicModel: AgentModel = {
     ];
     if (request.dynamicSystem) system.push({ type: 'text', text: request.dynamicSystem });
 
-    const response = await getClient().beta.messages.create(
-      {
-        model: request.model,
-        max_tokens: request.maxTokens,
-        betas: [FALLBACK_BETA],
-        fallbacks: 'default',
-        system,
-        messages: toMessages(request.turns),
-        ...(request.tools.length > 0
-          ? {
-              tools: request.tools.map((tool) => ({
-                name: tool.name,
-                description: tool.description,
-                input_schema: tool.inputSchema as Anthropic.Beta.BetaTool.InputSchema,
-                strict: true,
-              })),
-            }
-          : {}),
-        output_config: {
-          ...(request.effort ? { effort: request.effort } : {}),
-          ...(request.outputSchema ? { format: { type: 'json_schema' as const, schema: request.outputSchema } } : {}),
+    const send = (strictTools: boolean) =>
+      getClient().beta.messages.create(
+        {
+          model: request.model,
+          max_tokens: request.maxTokens,
+          betas: [FALLBACK_BETA],
+          fallbacks: 'default',
+          system,
+          messages: toMessages(request.turns),
+          ...(request.tools.length > 0
+            ? {
+                tools: request.tools.map((tool) => ({
+                  name: tool.name,
+                  description: tool.description,
+                  input_schema: tool.inputSchema as Anthropic.Beta.BetaTool.InputSchema,
+                  ...(strictTools && tool.strict !== false ? { strict: true } : {}),
+                })),
+              }
+            : {}),
+          output_config: {
+            ...(request.effort ? { effort: request.effort } : {}),
+            ...(request.outputSchema ? { format: { type: 'json_schema' as const, schema: request.outputSchema } } : {}),
+          },
         },
-      },
-      { signal: request.signal },
-    );
+        { signal: request.signal },
+      );
+
+    let response: Anthropic.Beta.BetaMessage;
+    try {
+      response = await send(!strictDisabled);
+    } catch (error) {
+      if (strictDisabled || !isGrammarTooLarge(error)) throw error;
+      // The API limits the combined grammar of strict tool schemas; on 2026-12-03 it began rejecting
+      // a tool set it had accepted the day before. Drop strict mode for this instance; tools validate their own input.
+      strictDisabled = true;
+      console.warn('[agent] strict tool grammar too large; retrying without strict tools');
+      response = await send(false);
+    }
 
     const toolCalls: AgentToolCall[] = [];
     const texts: string[] = [];

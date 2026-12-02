@@ -12,6 +12,11 @@ export interface AgentToolSpec {
   description: string;
   /** JSON schema with `additionalProperties: false` and every property in `required` (strict tool use). */
   inputSchema: JsonSchema;
+  /**
+   * Strict tool use (default true). Set false for large schemas whose input the tool validates itself:
+   * the API limits the combined grammar size of strict tools.
+   */
+  strict?: boolean;
 }
 
 export interface AgentToolCall {

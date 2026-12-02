@@ -34,7 +34,7 @@ export function objectSchema(properties: Record<string, Record<string, unknown>>
 }
 
 export function toolSpecs(tools: AgentTool[]): AgentToolSpec[] {
-  return tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+  return tools.map(({ name, description, inputSchema, strict }) => ({ name, description, inputSchema, strict }));
 }
 
 /** A read-only tool every job may use. Later batches add the digest and studio tool sets. */
