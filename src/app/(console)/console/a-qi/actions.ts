@@ -5,8 +5,9 @@ import { A_QI_BASE_PROMPT } from '@/server/agent/prompts';
 import { runAgent } from '@/server/agent/run-agent';
 import { currentTimeTool } from '@/server/agent/tools';
 import { prisma } from '@/server/db/prisma';
-import { adoptSeatDraft, discardSeatDraft } from '@/server/a-qi/drafts';
+import { adoptSeatDraft, discardSeatDraft, recordDraftSetup } from '@/server/a-qi/drafts';
 import { runMeetingPrep } from '@/server/a-qi/meeting-prep';
+import { setUpAdoptedMeeting } from '@/server/a-qi/meeting-setup';
 import { MAX_MEMORY_LENGTH, isMemoryScope } from '@/server/a-qi/memory';
 import { MAIN_THREAD, MAX_POST_LENGTH, isThreadKey, replyToLeaderPost } from '@/server/a-qi/studio';
 import { fail, isObjectId, ok, text, type ActionState } from '@/server/tbx/action';
@@ -147,10 +148,15 @@ export async function adoptDraftAction(_prev: ActionState, formData: FormData): 
     const viewer = await requireLeader();
     const id = text(formData, 'id');
     if (!isObjectId(id)) throw new Error('找不到這份草稿。');
-    const result = await adoptSeatDraft(id, viewer.leaderName || '幹部', { overwrite: text(formData, 'overwrite') === '1' });
+    const leaderName = viewer.leaderName || '幹部';
+    const result = await adoptSeatDraft(id, leaderName, { overwrite: text(formData, 'overwrite') === '1' });
+    // Same follow-up as the weekly-seating skill: guests, gifts, public page, star poll.
+    const setup = text(formData, 'setup') === '1' ? await setUpAdoptedMeeting(result.eventKey, result.content, leaderName) : [];
+    if (setup.length > 0) await recordDraftSetup(id, setup);
     revalidatePath('/console/a-qi', 'layout');
     revalidatePath('/console/events', 'layout');
-    return ok(`已採用，正式座位表現在是第 ${result.seatMapVersion} 版。`);
+    const steps = setup.map((item) => `${item.ok ? '' : '⚠ '}${item.step}：${item.message}`).join(' ');
+    return ok(`已採用，正式座位表現在是第 ${result.seatMapVersion} 版。${steps ? ` ${steps}` : ''}`);
   } catch (error) {
     return fail(error);
   }

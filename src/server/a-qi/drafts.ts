@@ -16,10 +16,20 @@ import { logOperation } from '@/server/tbx/log';
 export const SEAT_DRAFT = 'seat_map';
 export const A_QI_DRAFT_AUTHOR = '阿麒';
 
+export interface SeatDraftGuest {
+  guestNumber: string;
+  name: string;
+  industry: string;
+  /** Member display name of whoever invited the guest. */
+  referrer: string;
+}
+
 export interface SeatDraftContent {
   topRoles: Array<{ role: string; name: string }>;
   rows: Array<Array<AiSeat | null>>;
   heroes: string[];
+  /** Guest details for registering them when the draft is adopted. Older drafts have none. */
+  guests?: SeatDraftGuest[];
 }
 
 export interface SeatDraftReason {
@@ -62,7 +72,12 @@ export function normalizeSeatDraft(input: unknown): SeatDraftContent {
   while (rows.length > 0 && rows[rows.length - 1].every((seat) => seat === null)) rows.pop();
   if (rows.length === 0) throw new AiInputError('草稿沒有任何座位。');
   const heroes = list(source.heroes).map((name) => str(name, 40)).filter(Boolean);
-  return { topRoles, rows, heroes };
+  const guests = list(source.guests)
+    .map((guest) => (guest && typeof guest === 'object' ? (guest as Record<string, unknown>) : {}))
+    .map((guest) => ({ guestNumber: str(guest.guestNumber, 10), name: str(guest.name, 40), industry: str(guest.industry, 80), referrer: str(guest.referrer, 40) }))
+    .filter((guest) => guest.name)
+    .slice(0, 30);
+  return { topRoles, rows, heroes, guests };
 }
 
 function normalizeReasons(input: unknown): SeatDraftReason[] {
@@ -200,12 +215,24 @@ export async function adoptSeatDraft(draftId: string, leaderName: string, option
       targetId: draft.id,
       metadata: { kind: draft.kind, draftVersion: draft.version, seatMapVersion: result.version, overwrite: Boolean(options.overwrite) },
     });
-    return { seatMapVersion: result.version, editorUrl: result.editorUrl };
+    return { seatMapVersion: result.version, editorUrl: result.editorUrl, eventKey: draft.eventKey, content };
   } catch (error) {
     await prisma.agentDraft.update({ where: { id: draft.id }, data: { status: 'draft' } });
     if (error instanceof AiInputError) throw new Error(`沒有採用：${error.message}`);
     throw error;
   }
+}
+
+/** Keeps the follow-up results (guests, gifts, public page, poll) with the adopted draft. */
+export async function recordDraftSetup(draftId: string, setup: Array<{ step: string; ok: boolean; message: string }>) {
+  const draft = await prisma.agentDraft.findUnique({ where: { id: draftId }, select: { resultRef: true } });
+  const current = draft?.resultRef && typeof draft.resultRef === 'object' && !Array.isArray(draft.resultRef) ? draft.resultRef : {};
+  await prisma.agentDraft.update({ where: { id: draftId }, data: { resultRef: { ...current, setup } as Prisma.InputJsonValue } });
+}
+
+export function draftSetup(draft: Pick<AgentDraft, 'resultRef'>) {
+  const ref = draft.resultRef as { setup?: Array<{ step: string; ok: boolean; message: string }> } | null;
+  return Array.isArray(ref?.setup) ? ref.setup : [];
 }
 
 export async function discardSeatDraft(draftId: string, leaderName: string) {

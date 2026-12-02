@@ -6,7 +6,7 @@ import { SeatDraftGrid } from '@/components/tbx/seat-draft-grid';
 import { Card, PageHeader } from '@/components/tbx/ui';
 import { formatDateTime } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
-import { draftContent, draftReasons, draftReport } from '@/server/a-qi/drafts';
+import { draftContent, draftReasons, draftReport, draftSetup } from '@/server/a-qi/drafts';
 import { findLatestSeatMapByWeekId } from '@/server/repositories/seating-workspace-repository';
 import { isObjectId } from '@/server/tbx/action';
 import { isLeader } from '@/server/tbx/viewer';
@@ -23,6 +23,7 @@ export default async function AQiDraftPage({ params }: { params: Promise<{ draft
   const content = draftContent(draft);
   const report = draftReport(draft);
   const reasons = draftReasons(draft);
+  const setup = draftSetup(draft);
   const seatMap = await findLatestSeatMapByWeekId(draft.eventKey);
   const currentVersion = seatMap?.version ?? null;
   const changedSince = currentVersion !== draft.baseVersion;
@@ -103,9 +104,19 @@ export default async function AQiDraftPage({ params }: { params: Promise<{ draft
                 <p>
                   {draft.adoptedBy} 在 {formatDateTime(draft.adoptedAt)} 採用了這份草稿。
                 </p>
+                {setup.length > 0 ? (
+                  <ul className="flex flex-col gap-1">
+                    {setup.map((item) => (
+                      <li key={item.step} className={item.ok ? '' : 'text-tb-bad'}>
+                        {item.step}：{item.message}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
                 <Link href={editorUrl} className="font-semibold">
                   打開正式座位表 →
                 </Link>
+                <Link href={`/console/events/${draft.eventKey}`}>這場活動的後台（公開頁、投票、禮物）→</Link>
               </div>
             ) : draft.status !== 'draft' ? (
               <p className="text-sm text-tb-muted">這份草稿已經不是待採用的版本。</p>
@@ -123,6 +134,12 @@ export default async function AQiDraftPage({ params }: { params: Promise<{ draft
                 <ActionForm action={adoptDraftAction} className="flex flex-col gap-2">
                   <input type="hidden" name="id" value={draft.id} />
                   {changedSince ? <input type="hidden" name="overwrite" value="1" /> : null}
+                  <label className="flex items-start gap-2 text-sm">
+                    <input type="checkbox" name="setup" value="1" defaultChecked className="mt-1" />
+                    <span>
+                      同時登記來賓、沿用上一場沒抽完的禮物、公開活動頁、開長冠軍之星投票（公開，不用投票碼）。已經做過的會跳過。
+                    </span>
+                  </label>
                   <SubmitButton pendingText="採用中…" disabled={blocked}>
                     {changedSince ? '仍然採用（覆蓋）' : '採用這份草稿'}
                   </SubmitButton>

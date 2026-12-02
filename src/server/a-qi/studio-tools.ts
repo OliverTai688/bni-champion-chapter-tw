@@ -106,8 +106,23 @@ const arrangementSchema = {
     },
     rows: { type: 'array', description: '由前到後的每一列，每列 4 格（欄 0 到 3）', items: { type: 'array', items: seatSchema } },
     heroes: { type: 'array', description: '英雄榜，依序；沒有就給空陣列', items: { type: 'string' } },
+    guests: {
+      type: 'array',
+      description: '這週的來賓資料（採用時用來登記出席）；沒有來賓就給空陣列',
+      items: {
+        type: 'object',
+        properties: {
+          guestNumber: { type: 'string', description: '賓號，例如 賓1' },
+          name: { type: 'string' },
+          industry: { type: 'string', description: '專業別，例如 律師+會計師' },
+          referrer: { type: 'string', description: '引薦人的會員全名（名冊上的姓名）；不是會員就照原文' },
+        },
+        required: ['guestNumber', 'name', 'industry', 'referrer'],
+        additionalProperties: false,
+      },
+    },
   },
-  required: ['topRoles', 'rows', 'heroes'],
+  required: ['topRoles', 'rows', 'heroes', 'guests'],
   additionalProperties: false,
 };
 
