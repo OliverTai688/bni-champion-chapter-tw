@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { findGridSeat, GridView } from '@/components/tbx/grid/grid-view';
 import { SeatFinder } from '@/components/tbx/plan/plan-with-roles';
+import { withoutLeaderRoles } from '@/lib/tbx/roles';
 import { Stat } from '@/components/tbx/ui';
 import { eventTypeLabel, formatEventDate } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
@@ -90,7 +91,7 @@ export default async function PublicEventPage({
         </div>
         <div className="tb-card-body flex flex-col gap-3">
           {plan ? (
-            <SeatFinder data={plan} initialQuery={query} />
+            <SeatFinder data={withoutLeaderRoles(plan)} initialQuery={query} />
           ) : grid ? (
             <>
               {query ? (

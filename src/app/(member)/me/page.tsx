@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { GridView } from '@/components/tbx/grid/grid-view';
 import { PlanWithRoles } from '@/components/tbx/plan/plan-with-roles';
+import { withoutLeaderRoles } from '@/lib/tbx/roles';
 import { Empty, RoleChips, StatusChip } from '@/components/tbx/ui';
 import { formatEventDate } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
@@ -82,8 +83,8 @@ export default async function MemberTodayPage() {
           </div>
         ) : null}
 
-        {/* Names and meeting roles (來賓、執事、值日…), as on the public event page, so members see who sits where. */}
-        {plan ? <PlanWithRoles data={plan} highlightParticipationId={mine?.id ?? null} showNames defaultShowRoles /> : null}
+        {/* Names and meeting roles (來賓、執事、值日…; no leadership titles), so members see who sits where. */}
+        {plan ? <PlanWithRoles data={withoutLeaderRoles(plan)} highlightParticipationId={mine?.id ?? null} showNames defaultShowRoles /> : null}
         {!plan && grid ? <GridView data={grid} highlightName={me.displayName} showStatus={false} /> : null}
 
         {today && mine?.status === 'expected' ? (

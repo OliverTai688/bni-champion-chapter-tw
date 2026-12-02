@@ -100,3 +100,11 @@ export function buildRoleLegend(seats: ReadonlyArray<{ name: string | null; role
   };
   return [...entries.values()].sort((a, b) => rank(a) - rank(b));
 }
+
+/**
+ * Member and public seat views leave out leadership roles (主席、副主席…): leaders asked for only the
+ * roles people need at the meeting (來賓、執事、值日、代理、導師…). The console still shows all of them.
+ */
+export function withoutLeaderRoles<T extends { seats: ReadonlyArray<{ roles: MeetingRole[] }> }>(data: T): T {
+  return { ...data, seats: data.seats.map((seat) => ({ ...seat, roles: seat.roles.filter((role) => role.kind !== 'leader') })) };
+}
