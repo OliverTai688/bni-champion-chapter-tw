@@ -40,7 +40,9 @@ function getClient() {
     client = new Anthropic({
       ...options,
       credentials: oidcFederationProvider({
-        identityTokenProvider: () => getVercelOidcToken(),
+        // Claude only accepts identity tokens issued for its API audience, so Vercel re-issues this
+        // request's token for it. Each exchange gets a fresh one: the issuer enforces single-use (jti).
+        identityTokenProvider: () => getVercelOidcToken({ audience: API_BASE_URL, skipCache: true }),
         federationRuleId: process.env.ANTHROPIC_FEDERATION_RULE_ID!.trim(),
         organizationId: process.env.ANTHROPIC_ORGANIZATION_ID!.trim(),
         serviceAccountId: process.env.ANTHROPIC_SERVICE_ACCOUNT_ID?.trim() || undefined,
