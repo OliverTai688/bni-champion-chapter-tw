@@ -30,11 +30,12 @@ export const LEADERSHIP_ROLES = [
   '活動協調',
   '導師協調',
   '會員委員',
-  // Helps partners connect and find business; recommends one-to-ones (PRD-006 Q1, Q2).
-  '品牌顧問',
+  // The chapter's 品牌成長 position (the "品牌顧問" in PRD-006): helps partners connect and find business,
+  // recommends one-to-ones. Always part of the leadership team (PRD-006 Q1, Q2).
+  '品牌成長',
 ] as const;
 
-export const CONSULTANT_ROLE = '品牌顧問';
+export const CONSULTANT_ROLE = '品牌成長';
 
 export const EVENT_TYPE_LABEL: Record<string, string> = {
   weekly_meeting: '每週例會',

@@ -16,7 +16,7 @@ export function ProfileOnlyNotice() {
   return (
     <Empty
       title="夥伴知識檔只開放給在任的領導團隊"
-      hint="這裡有夥伴一對一表格整理出的資料。請用後台密碼，或用綁定在任幹部（含品牌顧問）的 Google、LINE 帳號登入。"
+      hint="這裡有夥伴一對一表格整理出的資料。請用後台密碼，或用綁定在任幹部（含品牌成長）的 Google、LINE 帳號登入。"
       action={
         <a href="/console" className="tb-btn tb-btn-gold">
           回到中控首頁

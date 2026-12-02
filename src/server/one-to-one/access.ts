@@ -17,7 +17,7 @@ import { isAllowlistedLeaderEmail } from '@/server/auth/allowlist';
  * Access to partner profiles and the one-to-one workbench (ARC-010 §4, owner's choice 2026-12-02).
  * Stricter than getLeaderAccess(): an open Google sign-in is not enough. Accepted:
  * the admin password, an allowlisted Google e-mail, or a member (Google e-mail or bound LINE)
- * with a current leadership term, 品牌顧問 included.
+ * with a current leadership term, 品牌成長 included.
  */
 export const getProfileAccess = cache(async (): Promise<LeaderAccess | null> => {
   const google = await getGoogleIdentity();

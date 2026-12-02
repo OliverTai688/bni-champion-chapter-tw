@@ -48,7 +48,7 @@ PK-001 到 PK-003 做完，CW 才有資料可以用。CW-001、CW-002 不需要�
 
 Status: Partly decided（2026-12-02）
 
-- [x] Q1：品牌顧問是長冠軍的一個職位，由一位成員擔任，目前是宜均。
+- [x] Q1：品牌顧問是長冠軍的一個職位，由一位成員擔任，目前是宜均。系統裡的職位名稱是「品牌成長」。
 - [x] Q2：品牌顧問一定是領導團隊，權限和其他幹部相同。
 - [x] Q10：知識檔和工作台用較嚴格的 `getProfileAccess()`（ARC-010 §4.1，2026-12-02 第二次決定）。
 - [ ] Q3：品牌顧問看過原型（CW-000）後，和擁有者討論要不要告知夥伴、怎麼告知。
@@ -82,9 +82,9 @@ Status: Deployed（2026-12-02）
 - [x] `src/lib/one-to-one/industry-tags.ts`：行業和客戶標籤。
 - [x] `scripts/import-member-profiles.mjs`：先 dry-run 比對名冊、檢查漏網的電話和 email，`--write` 只建立 `MemberProfile` 的兩個索引，寫入草稿和一筆操作紀錄。
 - [x] 正式資料庫匯入 30 份草稿（擁有者同意，2026-12-02）。在職 39 位，9 位沒有表格。
-- [x] `getProfileAccess()`（ARC-010 §4.1），`品牌顧問` 加進 `LEADERSHIP_ROLES`。
+- [x] `getProfileAccess()`（ARC-010 §4.1），`品牌成長`（品牌顧問的正式職位名稱）加進 `LEADERSHIP_ROLES`。
 - [x] `/console/one-to-ones`：工作台首頁（分數最高的兩人、可以留意的夥伴、時序訊號）、`/matrix`、`/members`、`/members/[memberId]`、`/pairs/[pairKey]`。訊號來自知識檔、產業服務鍊、出席、PALMS。
-- [ ] 在「設定 → 職位與任期」幫品牌顧問加任期，確認她的 Google email 在會員資料上。（MANUAL_REQUIRED，擁有者）
+- [x] 品牌顧問的正式職位是「品牌成長」，宜均已有在任任期、LINE 已綁定，`品牌成長` 加進 `LEADERSHIP_ROLES` 後用 LINE 登入就能開（2026-12-02）。
 - [ ] 品牌顧問看過後記錄回饋，和擁有者討論 Q3。
 
 驗收：ACC-008 §11。

@@ -223,8 +223,8 @@ model OneToOneSuggestion {
 
 ### 3.4 `RoleTerm` 的新角色
 
-- 新增角色字串 `品牌顧問`（PRD-006 Q1：分會職位，目前是宜均）。**加進** `LEADERSHIP_ROLES`（Q2：品牌顧問一定是領導團隊），所以綁定 LINE 或 Google 的品牌顧問自動有幹部權限。
-- 另外匯出 `CONSULTANT_ROLE = '品牌顧問'`，給工作台判斷「目前的品牌顧問是誰」：用來顯示確認者、篩選「只給品牌顧問」的觀察。
+- 系統裡的職位名稱是 `品牌成長`（擁有者確認，2026-12-02；PRD-006 說的「品牌顧問」就是這個職位，目前是宜均）。**加進** `LEADERSHIP_ROLES`（Q2：一定是領導團隊），所以綁定 LINE 或 Google 的人自動有幹部權限。
+- 另外匯出 `CONSULTANT_ROLE = '品牌成長'`，給工作台判斷「目前的品牌顧問是誰」：用來顯示確認者、篩選「只給品牌顧問」的觀察。
 - 輪次的確認不限定品牌顧問本人，任何幹部都可以按，但畫面顯示目前的品牌顧問，`OperationLog` 記下是誰確認的。
 
 ### 3.5 ARC-009 的 `AgentNote`（AQ-004 還沒做）
@@ -248,7 +248,7 @@ model OneToOneSuggestion {
 - `getProfileAccess()` 接受：管理密碼 cookie、白名單 Google email（`isAllowlistedLeaderEmail`）、Google email 或綁定的 LINE 對應到有在任領導團隊任期的夥伴（`hasActiveLeadershipTerm`，含品牌顧問）。
 - `requireProfileAccess()` 給之後的 Server Action 用。
 - 每個 `/console/one-to-ones/*` 頁面自己檢查，不通過時顯示說明，不顯示資料。`/console` 其他頁面維持 `getLeaderAccess()`。
-- 品牌顧問要看到頁面：在「設定 → 職位與任期」幫她加「品牌顧問」任期，而且她的 Google email 要在會員資料上（或 LINE 已綁定）。
+- 品牌顧問要看到頁面：在「設定 → 職位與任期」幫她加「品牌成長」任期，而且她的 Google email 要在會員資料上（或 LINE 已綁定）。
 
 ### 4.2 DTO
 
