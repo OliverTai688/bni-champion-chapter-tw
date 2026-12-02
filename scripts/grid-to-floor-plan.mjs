@@ -145,7 +145,7 @@ async function main() {
     });
     const participations = await prisma.participation.findMany({
       where: { sessionId: session.id },
-      select: { id: true, key: true, kind: true, displayName: true },
+      select: { id: true, key: true, kind: true, displayName: true, status: true, substituteName: true },
     });
     const missingMembers = members.filter((member) => !participations.some((row) => row.key === `m:${member.id}`));
 
@@ -185,6 +185,12 @@ async function main() {
     const guestByName = new Map(
       participations.filter((row) => row.kind === 'guest').map((row) => [row.displayName.trim(), row]),
     );
+    // A proxy who is not a member sits in the seat of the member they stand in for.
+    const substituteByName = new Map(
+      participations
+        .filter((row) => row.status === 'substitute' && row.substituteName)
+        .map((row) => [row.substituteName.trim(), row]),
+    );
 
     const assignments = {};
     const seated = [];
@@ -200,7 +206,7 @@ async function main() {
         continue;
       }
       const memberId = seat.kind === 'guest' ? null : memberIdByName.get(name);
-      const row = memberId ? participationByKey.get(`m:${memberId}`) : guestByName.get(name);
+      const row = memberId ? participationByKey.get(`m:${memberId}`) : guestByName.get(name) ?? substituteByName.get(name);
       if (!row) {
         // In a dry run member rows may not exist yet; they are created on --write.
         if (dryRun && memberId) seated.push({ seatKey: seat.seatKey, name, to: target.label });
