@@ -6,12 +6,15 @@ Related: PRD-006、ARC-010、PLN-009
 
 不能自動驗證的項目標 `MANUAL_REQUIRED`，並寫出要怎麼人工檢查。證據放在 `docs/2_agent-input/generated/agent-loop/reports/`，不能包含金鑰、token、email、電話，也不能包含一對一表格的原文、截圖或真實夥伴的知識檔內容。測試一律用虛構夥伴（例如「測試夥伴 A，會計師」）和自己做的假表格。
 
-「沒有權限的 Google 帳號」指：不在白名單、名下沒有在任的領導團隊或品牌顧問任期的 Google 帳號。
+存取：目前沿用 `getLeaderAccess()`（PRD-006 Q2、Q10）。品牌顧問是領導團隊的一員。下面的權限項目檢查的是「未登入」和「只有會員身分」；之後擁有者加了較嚴格的限制（ARC-010 §4.4），再補上對應的項目。
 
 ## §0 決策（PK-000）
 
-- [ ] 0.1 PRD-006 Q1、Q2、Q3、Q10 有擁有者的回答，寫進 PRD-006 的「已決定」表。（MANUAL_REQUIRED）
-- [ ] 0.2 如果決定告知夥伴：公告文字經擁有者同意，由幹部發送。（MANUAL_REQUIRED）
+- [x] 0.1 PRD-006 Q1、Q2、Q10 有擁有者的回答，寫進 PRD-006 的「已決定」表（2026-12-02）。
+- [ ] 0.2 原型（CW-000）只用虛構夥伴，搜尋原型檔找不到任何真實夥伴姓名、電話、email。
+- [ ] 0.3 品牌顧問看過原型，回饋和 Q3 的討論結果寫進報告。（MANUAL_REQUIRED）
+- [ ] 0.4 如果決定告知夥伴：公告文字經擁有者同意，由幹部發送。（MANUAL_REQUIRED）
+- [ ] 0.5 匯入真實表格前，擁有者再確認一次存取範圍（ARC-010 §4.4），寫進報告。（MANUAL_REQUIRED）
 
 ## §1 盤點（PK-001）
 
@@ -26,8 +29,8 @@ Related: PRD-006、ARC-010、PLN-009
 - [ ] 2.2 PDF、docx、pptx 存進 R2，`Asset` 是 `visibility: private`、`purpose: member_form`。`.doc`、圖片、影片被擋下或標 `needs_manual`。
 - [ ] 2.3 假表格裡放一支假電話和假 email，`extractedText` 裡看不到。
 - [ ] 2.4 沒有文字層的 PDF 標成 `no_text` 或 `needs_manual`，不會產生知識檔草稿。
-- [ ] 2.5 原始檔用 presigned URL 開，網址過期後打不開；品牌顧問身分打不開原始檔。
-- [ ] 2.6 未登入、會員身分、沒有權限的 Google 帳號開 `/console/members/profiles*` 和呼叫上傳的 Server Action，都被擋下。
+- [ ] 2.5 原始檔用 presigned URL 開，網址過期後打不開。
+- [ ] 2.6 未登入、只有會員身分（LINE 綁定但沒有領導團隊任期）開 `/console/members/profiles*` 和呼叫上傳的 Server Action，都被擋下。
 
 ## §3 整理與確認（PK-003）
 
@@ -50,16 +53,16 @@ Related: PRD-006、ARC-010、PLN-009
 
 ## §5 工作台骨架（CW-001）
 
-- [ ] 5.1 品牌顧問身分（有 `品牌顧問` 任期、不是幹部）可以開 `/console/one-to-ones`，console 選單只看到「一對一」和「夥伴知識檔」。
-- [ ] 5.2 品牌顧問身分開 `/console/a-qi`、`/console/a-qi/groups`、座位編輯器，都被擋下。（依 Q2 的決定調整）
-- [ ] 5.3 沒有權限的 Google 帳號開 `/console/one-to-ones` 被擋下。
+- [ ] 5.1 用 LINE 登入、綁定的夥伴只有 `品牌顧問` 任期（沒有其他職位）時，有幹部權限，可以開 `/console/one-to-ones` 和其他 console 頁面。
+- [ ] 5.2 工作台顯示目前的品牌顧問；任期結束後不再顯示。
+- [ ] 5.3 未登入、只有會員身分開 `/console/one-to-ones` 被擋下。
 - [ ] 5.4 登記一筆一對一紀錄後，夥伴清單的「上次一對一」更新，`OperationLog` 有紀錄。
 
 ## §6 觀察（CW-002）
 
 - [ ] 6.1 新增一筆兩位夥伴的觀察，兩人頁和兩位的時間軸都看得到。
 - [ ] 6.2 停用後不再算進訊號，但清單裡仍看得到「已停用」。
-- [ ] 6.3 `visibility: consultant` 的觀察，阿麒的工具讀不到。
+- [ ] 6.3 標成「只給品牌顧問」（`visibility: consultant`）的觀察，阿麒的工具讀不到。
 - [ ] 6.4 `avoid_pair` 觀察的兩人，不出現在候選配對裡。
 
 ## §7 時序訊號（CW-003）

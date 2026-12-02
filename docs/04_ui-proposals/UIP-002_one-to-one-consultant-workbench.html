@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一對一配對工作台</title>
+<meta name="description" content="品牌顧問一對一配對工作台的可點原型（PRD-006、ARC-010、PLN-009 CW-000）。全部是虛構夥伴。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* VOICE work: an operating console a consultant uses every week, calm and dense
+   IDEA the take-seat 長冠軍 console itself (dark control room, gold = needs you), so the prototype reads as the real product
+   PICTURE the live round draft and the signal feed on the first screen; the pair matrix as the big drawing of who fits whom
+   COLOUR toolbox night #111418, surfaces #191d23, gold #d9a845 for what needs the consultant, green ok, orange late, red warnings, violet 阿麒
+   TYPE Barlow + Noto Sans TC, Barlow Condensed for figures
+   LAYOUT laptop: left nav, wide main column; 720px: nav becomes a top tab row; phone: one column, matrix scrolls sideways */
+:root{color-scheme:dark;--bg:#111418;--surf:#191d23;--surf2:#222730;--ink:#ede9e0;--muted:#a0a6b0;--faint:#7d8490;--line:#2c323c;--gold:#d9a845;--gold-ink:#1a1405;--gold-soft:rgba(217,168,69,.14);--ok:#5bbe9f;--ok-soft:rgba(91,190,159,.16);--late:#e08e45;--late-soft:rgba(224,142,69,.16);--bad:#d86b69;--bad-soft:rgba(216,107,105,.16);--aqi:#a594ee;--aqi-soft:rgba(165,148,238,.16);--blue:#6fa9e6;--blue-soft:rgba(111,169,230,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Barlow","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+a{color:var(--gold)}
+.num{font-family:"Barlow Condensed","Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums;line-height:1}
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100%}
+.nav{background:var(--surf);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.brand{padding:0 8px 14px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.brand b{display:block;font-size:16px}
+.brand small{color:var(--faint);font-size:13px}
+.nav a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border-radius:9px;color:var(--muted);text-decoration:none;font-weight:600}
+.nav a:hover{background:var(--surf2);color:var(--ink)}
+.nav a[aria-current=page]{background:var(--gold-soft);color:var(--gold)}
+.nav a .n{margin-left:auto;font-size:13px;background:var(--surf2);color:var(--ink);border-radius:99px;padding:1px 8px}
+.nav-foot{margin-top:auto;color:var(--faint);font-size:13px;padding:8px}
+.main{display:flex;flex-direction:column;min-height:100%}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px max(24px,3vw);border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 90%,transparent);position:sticky;top:0;z-index:5;backdrop-filter:blur(8px)}
+.sample{font-size:13px;color:var(--gold);background:var(--gold-soft);border-radius:99px;padding:3px 10px;font-weight:600}
+.who{margin-left:auto;color:var(--muted);font-size:14px}
+.view{padding:24px max(24px,3vw) 48px;display:flex;flex-direction:column;gap:20px;max-width:1240px;width:100%}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.head h1{font-size:clamp(26px,3.2vw,34px);line-height:1.1;letter-spacing:-.01em}
+.head p{color:var(--muted);max-width:68ch;margin-top:6px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:14px}
+.ch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.ch h2{font-size:16px}
+.cb{padding:14px 16px}
+.g2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.g2e{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:0;border:1px solid var(--line);border-radius:14px;background:var(--surf)}
+.stat{padding:14px 16px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0}
+.stat b{display:block;font-size:34px;font-weight:600}
+.stat span{color:var(--muted);font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--surf2);font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--faint)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}
+.btn.ghost{background:transparent}
+.btn.sm{min-height:34px;padding:0 10px;font-size:14px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:1px 9px;font-size:13px;font-weight:700;white-space:nowrap;background:var(--surf2);color:var(--muted)}
+.c-gold{background:var(--gold-soft);color:var(--gold)}.c-ok{background:var(--ok-soft);color:var(--ok)}.c-late{background:var(--late-soft);color:var(--late)}.c-bad{background:var(--bad-soft);color:var(--bad)}.c-aqi{background:var(--aqi-soft);color:var(--aqi)}.c-blue{background:var(--blue-soft);color:var(--blue)}
+.list{display:flex;flex-direction:column}
+.row{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .grow{flex:1}
+.muted{color:var(--muted)}.faint{color:var(--faint);font-size:13px}
+.pair{font-weight:700;color:var(--ink);text-decoration:none}
+.pair:hover{color:var(--gold)}
+.date{white-space:nowrap;color:var(--faint);font-size:13px;font-variant-numeric:tabular-nums;min-width:5.2em}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filters button{min-height:34px;border-radius:99px;border:1px solid var(--line);background:transparent;padding:0 12px;color:var(--muted);cursor:pointer;font-weight:600}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.reasons{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.reason{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;align-items:baseline;font-size:14px}
+.pts{font-family:"Barlow Condensed",sans-serif;font-weight:700;text-align:right;white-space:nowrap}
+.pts.p{color:var(--ok)}.pts.m{color:var(--bad)}
+.src{color:var(--faint);font-size:13px}
+.score{font-size:30px;font-weight:600;color:var(--gold);min-width:1.6em;text-align:right}
+.pf dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 12px;margin:0}
+.pf dt{color:var(--faint);font-size:14px}
+.pf dd{margin:0}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tag{border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:13px;color:var(--muted)}
+.tag.hit{border-color:var(--gold);color:var(--gold);background:var(--gold-soft)}
+.layer{font-size:13px;font-weight:700;color:var(--faint);margin:14px 0 6px}
+.scroll{overflow-x:auto}
+.mx{border-collapse:separate;border-spacing:3px;font-size:13px}
+.mx th{font-weight:600;color:var(--muted);white-space:nowrap;padding:2px 4px}
+.mx thead th{writing-mode:vertical-rl;height:7.5em;vertical-align:bottom}
+.mx tbody th{text-align:right}
+.mx td{width:38px;height:38px;border-radius:6px;text-align:center;cursor:pointer;font-family:"Barlow Condensed",sans-serif;font-size:15px;font-weight:600}
+.mx td.self{background:transparent;cursor:default}
+.mx td:hover{outline:2px solid var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);font-size:13px;align-items:center}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+textarea,input[type=text],input[type=date],select{width:100%;min-height:44px;border-radius:9px;border:1px solid var(--line);background:var(--bg);padding:8px 10px;font-size:16px}
+textarea{min-height:64px;resize:vertical}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form .full{grid-column:1/-1}
+pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font:14px/1.6 "Noto Sans TC",sans-serif;margin:0}
+.note{border-left:3px solid var(--gold);padding:8px 12px;background:var(--gold-soft);border-radius:0 8px 8px 0;font-size:14px}
+.warn{color:var(--late);font-size:14px}
+.prose{max-width:72ch;display:flex;flex-direction:column;gap:10px}
+.prose h2{font-size:20px;margin-top:10px}
+.prose ul{margin:0;padding-left:1.2em}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+table.t th{color:var(--faint);font-weight:600}
+table.t td.r{text-align:right;white-space:nowrap}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}.nav{position:sticky;top:0;height:auto;flex-direction:row;overflow-x:auto;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line);z-index:6}.brand,.nav-foot{display:none}.nav a{flex:none}.top{position:static}.g2,.g2e{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.view{padding:18px 16px 40px}.form{grid-template-columns:minmax(0,1fr)}.pf dl{grid-template-columns:minmax(0,1fr)}.pf dt{margin-top:6px}.row{flex-wrap:wrap}.stat{border-left:0}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="nav" id="nav" aria-label="工作台"></nav>
+  <div class="main">
+    <div class="top">
+      <span class="sample">原型・所有夥伴和資料都是虛構的</span>
+      <span class="faint">今天 2026-12-02（示範）</span>
+      <span class="who">Mina・品牌顧問</span>
+      <button class="btn sm ghost" id="reset" type="button">重設示範資料</button>
+    </div>
+    <main class="view" id="view"></main>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const TODAY = new Date('2026-12-02T00:00:00+08:00');
+const PERIODS = ['8–9 月', '10–11 月'];
+// 虛構夥伴。欄位對應 ARC-010 §3.2 的知識檔：事業層、GAINS、破冰。
+const M = [
+  {id:'a',n:'周家豪',ind:'會計師',join:'2019-05-08',form:'2026-11-15',st:'ok',svc:'公司設立、財稅簽證、跨境稅務',top3:['商務律師','商務中心','地政士'],sph:['商務律師','商務中心','地政士','企業產險'],cus:['中小企業','新創','餐飲'],ideal:'需要財報簽證的中小企業',bad:'只想鑽漏洞的公司',goals:'明年接到 12 家簽證客戶；開一堂新創財稅課',skills:'跨境稅務、英文會議',hob:'登山、爵士樂',palms:[[3,2],[2,1]],abs:0,sub:0},
+  {id:'b',n:'許雅婷',ind:'地政士',join:'2020-02-12',form:'2026-06-03',st:'ok',svc:'買賣過戶、繼承登記、贈與規劃',top3:['不動產仲介','會計師','商務律師'],sph:['不動產仲介','會計師','商務律師'],cus:['屋主','高資產家庭'],ideal:'家中長輩想提早規劃傳承的家庭',bad:'只問價錢、不想走正式程序的案子',goals:'一年 40 件繼承案；和兩家仲介長期合作',skills:'稅費試算、家族溝通',hob:'烘焙、瑜伽',palms:[[2,1],[2,2]],abs:0,sub:2},
+  {id:'c',n:'蔡明哲',ind:'商務律師',join:'2021-09-01',form:'2026-09-20',st:'ok',svc:'契約審閱、勞資爭議、企業常年法律顧問',top3:['會計師','地政士','企業產險'],sph:['會計師','地政士','企業產險','室內設計'],cus:['中小企業','室內設計公司'],ideal:'50 人以下、還沒有法律顧問的公司',bad:'事情已經上法院才來找',goals:'明年簽 15 家常年顧問',skills:'訴訟策略、契約風險',hob:'棒球、重訓',palms:[[2,0],[1,0]],abs:0,sub:0},
+  {id:'d',n:'鄭佩琪',ind:'室內設計',join:'2022-03-16',form:'2026-10-02',st:'ok',svc:'住宅與辦公室設計、老屋翻新',top3:['系統櫥櫃','不動產仲介','品牌攝影'],sph:['系統櫥櫃','不動產仲介','品牌攝影','商務律師'],cus:['新屋主','辦公室','餐飲'],ideal:'交屋前三個月的新屋主',bad:'只要報價比價的案子',goals:'接兩件餐廳空間案',skills:'空間規劃、3D 提案',hob:'攝影、露營',palms:[[3,2],[3,3]],abs:0,sub:0},
+  {id:'e',n:'何俊宏',ind:'系統櫥櫃',join:'2023-01-11',form:'2025-12-20',st:'ok',svc:'系統櫥櫃、收納規劃',top3:['室內設計','不動產仲介','商務中心'],sph:['室內設計','不動產仲介'],cus:['新屋主'],ideal:'正在找設計師的新屋主',bad:'只買單一櫃體的零星案',goals:'和三位設計師固定合作',skills:'收納規劃、現場丈量',hob:'釣魚',palms:[[4,1],[0,0]],abs:1,sub:0},
+  {id:'f',n:'張書瑜',ind:'企業產險',join:'2021-04-07',form:'2026-08-30',st:'ok',svc:'企業財產險、公共意外險、團體保險',top3:['會計師','餐飲POS','商務律師'],sph:['會計師','商務律師','餐飲POS','商務中心'],cus:['中小企業','餐飲'],ideal:'剛開第二家店的餐飲老闆',bad:'只比保費的客人',goals:'經營 20 家餐飲團險',skills:'風險盤點、理賠協助',hob:'跑步、看展',palms:[[2,1],[3,2]],abs:0,sub:0},
+  {id:'g',n:'葉志遠',ind:'網站行銷',join:'2018-11-21',form:'2026-04-18',st:'ok',svc:'官網、SEO、廣告投放',top3:['品牌攝影','短影音','會計師'],sph:['品牌攝影','短影音','餐飲POS'],cus:['中小企業','餐飲','新創'],ideal:'有實體店、想讓網路帶客的老闆',bad:'只要最便宜網站的案子',goals:'做 6 個餐飲品牌官網',skills:'SEO、數據分析',hob:'咖啡、單車',palms:[[2,1],[2,1]],abs:0,sub:0},
+  {id:'h',n:'楊雅筑',ind:'品牌攝影',join:'2022-07-06',form:'2026-07-14',st:'ok',svc:'商業攝影、空間攝影、形象照',top3:['網站行銷','室內設計','短影音'],sph:['網站行銷','室內設計','短影音'],cus:['餐飲','室內設計公司'],ideal:'要換官網或開新店的品牌',bad:'只要一張大頭照又要求很多',goals:'接 10 件空間攝影',skills:'燈光、修圖',hob:'露營、貓',palms:[[2,2],[2,1]],abs:0,sub:0},
+  {id:'i',n:'謝文彬',ind:'餐飲POS',join:'2020-08-19',form:'2026-05-08',st:'ok',svc:'點餐系統、會員系統、外送整合',top3:['會計師','網站行銷','室內設計'],sph:['會計師','網站行銷','企業產險','室內設計'],cus:['餐飲'],ideal:'準備開新店的餐飲老闆',bad:'只想試用不想導入的店',goals:'新增 30 家門市',skills:'流程設計、餐飲營運',hob:'美食、籃球',palms:[[3,1],[2,1]],abs:0,sub:0},
+  {id:'j',n:'吳佳穎',ind:'短影音',join:'2026-10-23',form:'2026-10-20',st:'ok',mentor:'g',svc:'短影音企劃、拍攝剪輯、社群代操',top3:['品牌攝影','網站行銷','餐飲POS'],sph:['品牌攝影','網站行銷','餐飲POS'],cus:['餐飲','美業'],ideal:'想經營 IG、抖音的小店',bad:'要保證爆紅的案子',goals:'先熟悉分會，每月 4 次一對一',skills:'企劃、剪輯',hob:'跳舞、旅行',palms:[[0,0],[1,0]],abs:0,sub:0},
+  {id:'k',n:'劉冠廷',ind:'商務中心',join:'2019-10-02',form:'2024-09-12',st:'stale',svc:'公司登記地址、會議室、秘書服務',top3:['會計師','商務律師','網站行銷'],sph:['會計師','商務律師','網站行銷'],cus:['新創'],ideal:'剛設立公司的創業者',bad:'只要借地址的空殼公司',goals:'（表格是 2024 年的，可能過期）',skills:'公司設立流程',hob:'高爾夫',palms:[[1,1],[0,0]],abs:3,sub:0},
+  {id:'l',n:'江美玲',ind:'不動產仲介',join:'2024-02-21',form:'2026-11-28',st:'draft',svc:'住宅買賣、租賃',top3:['地政士','室內設計','系統櫥櫃'],sph:['地政士','室內設計','系統櫥櫃'],cus:['屋主','新屋主'],ideal:'想換屋的小家庭',bad:'只想開價測行情的屋主',goals:'一年成交 24 件',skills:'議價、社區經營',hob:'園藝',palms:[[2,1],[2,2]],abs:0,sub:0}
+];
+const by = Object.fromEntries(M.map(m => [m.id, m]));
+const RECORDS = [
+  {a:'a',b:'c',d:'2026-10-20',src:'品牌顧問登記'},{a:'b',b:'l',d:'2026-03-10',src:'夥伴回報'},{a:'d',b:'e',d:'2026-11-12',src:'推薦結果'},
+  {a:'g',b:'j',d:'2026-11-05',src:'導師一對一'},{a:'h',b:'g',d:'2025-12-01',src:'BNI Connect'},{a:'f',b:'a',d:'2026-09-02',src:'夥伴回報'}
+];
+// 阿麒從群組整理出的事項（AQ-004 之後）。只顯示整理後的一句話，不顯示原文。
+const NOTES = [
+  {d:'2026-11-28',k:'need',m:['i'],want:'企業產險',t:'在主群說想認識做企業保險的，新店要保公共意外險'},
+  {d:'2026-11-30',k:'offer',m:['j'],t:'在主群問有沒有夥伴想拍店家短影音，12 月有優惠'},
+  {d:'2026-11-25',k:'offer',m:['k'],t:'宣布商務中心新增「公司登記地址」方案'},
+  {d:'2026-11-21',k:'thanks',m:['d','h'],t:'鄭佩琪在主群感謝楊雅筑拍的空間作品照'},
+  {d:'2026-11-14',k:'need',m:['b'],want:'會計師',t:'在主群問有沒有會計師可以一起看繼承稅務'}
+];
+const OBS0 = [
+  {id:1,d:'2026-11-26',k:'change',m:['f'],vis:'leaders',on:true,t:'書瑜最近轉向餐飲業團險，想多認識餐飲相關夥伴'},
+  {id:2,d:'2026-11-19',k:'avoid_pair',m:['e','l'],vis:'consultant',on:true,t:'兩人之前合作的案子有誤會，先不要配，明年初再看'},
+  {id:3,d:'2026-11-12',k:'milestone',m:['a'],vis:'leaders',on:true,t:'家豪說明年想多接新創，適合多認識商務中心和律師'}
+];
+const SUG0 = [
+  {a:'f',b:'i',o:'rules',s:'picked',note:'新店的公共意外險；可以聊彬哥的客戶開店流程'},
+  {a:'b',b:'a',o:'rules',s:'picked',note:'雅婷在群組問繼承稅務；家豪有跨境稅務經驗'},
+  {a:'k',b:'a',o:'rules',s:'candidate',note:''},
+  {a:'h',b:'d',o:'rules',s:'candidate',note:''},
+  {a:'j',b:'h',o:'aqi',s:'candidate',note:'',aqi:'佳穎剛入會 40 天，只和導師一對一過。雅筑的人脈圈前三名有短影音，客戶都是餐飲，可以一起提案給開新店的老闆。'},
+  {a:'c',b:'d',o:'consultant',s:'picked',note:'明哲想多接室內設計公司的常年顧問；佩琪最近有工程款糾紛的困擾（我自己加的）'},
+  {a:'e',b:'k',o:'rules',s:'dismissed',note:''}
+];
+const AQI_MORE = [
+  {a:'i',b:'j',aqi:'文彬的客戶全是餐飲，佳穎 12 月有店家短影音方案，兩人的人脈圈前三名互相有對方。佳穎是新會員，多一位資深夥伴帶。'},
+  {a:'c',b:'f',aqi:'明哲和書瑜的人脈圈前三名互相有對方，而且從沒一對一過。兩人都服務中小企業，可以談合約和保險一起看的方案。'}
+];
+const W = {sph:3,mutual:3,top3:2,cus:1,cusMax:3,need:4,thanks:1,never:2,old:1,recent:-5,newbie:1,same:-3};
+const KIND = {need:['需求','c-gold'],offer:['新服務','c-blue'],thanks:['感謝往來','c-ok'],change:['轉變','c-blue'],milestone:['里程碑','c-ok'],tension:['關係緊張','c-bad'],avoid_pair:['暫時不要配','c-bad'],other:['其他','']};
+let st = load();
+function fresh(){return {obs:OBS0.map(o=>({...o})),sug:SUG0.map(s=>({...s})),round:'draft',maxPer:2,nextId:10,filter:'all'};}
+function load(){try{const v=JSON.parse(localStorage.getItem('uip002')||'null');if(v&&v.sug)return v;}catch(e){}return fresh();}
+function save(){try{localStorage.setItem('uip002',JSON.stringify(st));}catch(e){}}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const days = d => Math.round((TODAY - new Date(d + 'T00:00:00+08:00')) / 864e5);
+const pk = (a, b) => [a, b].sort().join('');
+const md = d => d.slice(5).replace('-', '/');
+const nm = id => by[id].n;
+const plink = (a, b) => `<a class="pair" href="#p-${pk(a,b)}">${esc(nm(a))} × ${esc(nm(b))}</a>`;
+const mlink = id => `<a class="pair" href="#m-${id}">${esc(nm(id))}</a>`;
+function lastMet(a,b){const r=RECORDS.filter(x=>pk(x.a,x.b)===pk(a,b)).sort((x,y)=>y.d.localeCompare(x.d));return r[0]||null;}
+function avoid(a,b){return st.obs.find(o=>o.on&&o.k==='avoid_pair'&&o.m.length===2&&pk(o.m[0],o.m[1])===pk(a,b));}
+function score(a,b){
+  const A=by[a],B=by[b],r=[];
+  const add=(p,t,src)=>r.push({p,t,src});
+  if(A.ind===B.ind)add(W.same,'同一個行業，可能競爭','知識檔');
+  const ab=A.sph.includes(B.ind),ba=B.sph.includes(A.ind);
+  if(ab)add(W.sph+(A.top3.includes(B.ind)?W.top3:0),`${A.n} 的人脈圈有「${B.ind}」${A.top3.includes(B.ind)?'（前三名）':''}`,`${A.n} 的業務人脈圈表`);
+  if(ba)add(W.sph+(B.top3.includes(A.ind)?W.top3:0),`${B.n} 的人脈圈有「${A.ind}」${B.top3.includes(A.ind)?'（前三名）':''}`,`${B.n} 的業務人脈圈表`);
+  if(ab&&ba)add(W.mutual,'雙向互補','兩人的人脈圈表');
+  const cus=A.cus.filter(c=>B.cus.includes(c));
+  if(cus.length)add(Math.min(cus.length*W.cus,W.cusMax),`共同客戶：${cus.join('、')}`,'理想客戶、前 10 名客戶');
+  for(const n of NOTES){
+    if(n.k==='need'&&days(n.d)<=90){
+      if(n.m[0]===a&&n.want===B.ind)add(W.need,`${A.n} 在群組找「${B.ind}」（${md(n.d)}）`,'阿麒整理的群組事項');
+      if(n.m[0]===b&&n.want===A.ind)add(W.need,`${B.n} 在群組找「${A.ind}」（${md(n.d)}）`,'阿麒整理的群組事項');
+    }
+    if(n.k==='thanks'&&n.m.length===2&&pk(n.m[0],n.m[1])===pk(a,b))add(W.thanks,`已有感謝往來（${md(n.d)}）`,'阿麒整理的群組事項');
+  }
+  const met=lastMet(a,b);
+  if(!met)add(W.never,'從沒一對一過','一對一紀錄');
+  else if(days(met.d)<=90)add(W.recent,`${md(met.d)} 才一對一過`,met.src);
+  else if(days(met.d)>180)add(W.old,`上次一對一是 ${met.d}`,met.src);
+  if(days(A.join)<=90||days(B.join)<=90)add(W.newbie,'有一位是 90 天內的新會員','入會日期');
+  const warn=[A,B].filter(x=>x.st!=='ok').map(x=>`${x.n} 的知識檔${x.st==='stale'?'可能過期':'還是草稿'}`);
+  return {s:r.reduce((t,x)=>t+x.p,0),r,av:avoid(a,b),warn};
+}
+function allPairs(){const out=[];for(let i=0;i<M.length;i++)for(let j=i+1;j<M.length;j++){const x=score(M[i].id,M[j].id);out.push({a:M[i].id,b:M[j].id,...x});}return out.sort((x,y)=>y.s-x.s);}
+function reasonsHtml(r){return `<div class="reasons">${r.map(x=>`<div class="reason"><span class="pts ${x.p>=0?'p':'m'}">${x.p>0?'+':''}${x.p}</span><span>${esc(x.t)} <span class="src">・${esc(x.src)}</span></span></div>`).join('')}</div>`;}
+function timeline(id){
+  const m=by[id],ev=[];
+  ev.push({d:m.join,k:'入會',c:'c-ok',t:days(m.join)<=90?`入會（第 ${days(m.join)} 天）`:'入會'});
+  if(m.mentor)ev.push({d:m.join,k:'導師',c:'c-blue',t:`導師是 ${nm(m.mentor)}`});
+  ev.push({d:m.form,k:'表格',c:m.st==='ok'?'':'c-late',t:m.st==='stale'?'一對一表格超過 12 個月，可能過期':m.st==='draft'?'交了新表格，知識檔草稿待確認':'一對一表格（知識檔已確認）'});
+  const [p1,p2]=m.palms;
+  if(p2[0]<p1[0]&&(p2[0]===0||p1[0]-p2[0]>=2))ev.push({d:'2026-11-30',k:'PALMS',c:'c-late',t:`一對一次數 ${p1[0]} → ${p2[0]}（${PERIODS[0]} → ${PERIODS[1]}）`});
+  if(p1[1]===0&&p2[1]===0&&days(m.join)>90)ev.push({d:'2026-11-30',k:'PALMS',c:'c-late',t:'連續兩期送出引薦是 0'});
+  if(m.abs>=3)ev.push({d:'2026-11-26',k:'出席',c:'c-bad',t:`連續缺席 ${m.abs} 場（11/12、11/19、11/26）`});
+  if(m.sub>=2)ev.push({d:'2026-11-26',k:'出席',c:'c-late',t:`最近 6 場請代理 ${m.sub} 次`});
+  for(const n of NOTES)if(n.m.includes(id))ev.push({d:n.d,k:KIND[n.k][0],c:KIND[n.k][1],t:n.t,src:'阿麒・群組事項',key:'n'+n.d+n.t});
+  for(const o of st.obs)if(o.on&&o.m.includes(id))ev.push({d:o.d,k:KIND[o.k][0],c:KIND[o.k][1],t:o.t+(o.m.length===2?`（和 ${nm(o.m.find(x=>x!==id))}）`:''),src:'品牌顧問的觀察',key:'o'+o.id});
+  for(const r of RECORDS)if(r.a===id||r.b===id)ev.push({d:r.d,k:'一對一',c:'',t:`和 ${nm(r.a===id?r.b:r.a)} 一對一`,src:r.src,key:'r'+r.d+pk(r.a,r.b)});
+  return ev.map(e=>({...e,id,key:e.key||id+e.k+e.d+e.t})).sort((x,y)=>y.d.localeCompare(x.d));
+}
+const FEED_TYPES=[['all','全部'],['need','需求、新服務'],['att','出席、PALMS'],['obs','觀察'],['form','表格']];
+function feedType(e){if(e.src==='品牌顧問的觀察')return 'obs';if(['需求','新服務','感謝往來'].includes(e.k))return 'need';if(['出席','PALMS'].includes(e.k))return 'att';if(e.k==='表格')return 'form';return 'other';}
+function attention(){
+  return M.map(m=>{const why=[];
+    if(m.abs>=3)why.push(`連續缺席 ${m.abs} 場`);
+    const [q1,q2]=m.palms;if(q2[0]<q1[0]&&(q2[0]===0||q1[0]-q2[0]>=2))why.push(`一對一 ${q1[0]}→${q2[0]}`);
+    if(m.st==='stale')why.push('知識檔可能過期');
+    if(m.st==='draft')why.push('知識檔草稿待確認');
+    if(days(m.join)<=90)why.push(`新會員第 ${days(m.join)} 天`);
+    return {id:m.id,why};}).filter(x=>x.why.length);
+}
+const NAV=[['home','工作台'],['round','本輪推薦'],['matrix','配對矩陣'],['members','夥伴'],['signals','觀察'],['about','說明與討論']];
+function nav(cur){
+  const picked=st.sug.filter(s=>s.s==='picked'||s.s==='confirmed').length;
+  document.getElementById('nav').innerHTML=`<div class="brand"><b>長冠軍 Console</b><small>一對一配對工作台</small></div>`+NAV.map(([h,t])=>`<a href="#${h}" ${cur===h?'aria-current="page"':''}>${t}${h==='round'?`<span class="n num">${picked}</span>`:''}</a>`).join('')+`<div class="nav-foot">網站整理，阿麒建議，品牌顧問決定。</div>`;
+}
+function sugRow(s,i){
+  const x=score(s.a,s.b),locked=st.round==='confirmed';
+  const origin=s.o==='aqi'?'<span class="chip c-aqi">阿麒建議</span>':s.o==='consultant'?'<span class="chip c-blue">品牌顧問加的</span>':'<span class="chip">網站規則</span>';
+  const stc={picked:['已挑選','c-gold'],candidate:['候選','',],dismissed:['已略過','c-bad'],confirmed:['已確認','c-ok'],met:['已約成','c-ok']}[s.s];
+  return `<div class="row"><span class="score num">${x.s}</span><div class="grow">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${plink(s.a,s.b)} ${origin} <span class="chip ${stc[1]}">${stc[0]}</span></div>
+    ${x.av?'<p class="warn">品牌顧問標記「暫時不要配」</p>':''}${x.warn.map(w=>`<p class="warn">${esc(w)}</p>`).join('')}
+    ${s.aqi?`<p class="note" style="margin-top:6px;border-color:var(--aqi);background:var(--aqi-soft)">阿麒：${esc(s.aqi)}</p>`:''}
+    ${reasonsHtml(x.r.slice(0,4))}
+    <label style="margin-top:8px">理由和建議談話方向（品牌顧問寫）<textarea data-note="${i}" ${locked?'disabled':''} placeholder="例如：可以聊新店開幕的保險和點餐系統一起規劃">${esc(s.note)}</textarea></label>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${locked?(s.s==='confirmed'?`<button class="btn sm" data-met="${i}">記錄：已約成</button>`:''):`<button class="btn sm ${s.s==='picked'?'gold':''}" data-pick="${i}">${s.s==='picked'?'已挑選':'挑選'}</button><button class="btn sm ghost" data-drop="${i}">${s.s==='dismissed'?'恢復候選':'略過'}</button>`}</div>
+  </div></div>`;
+}
+function exportText(){
+  const rows=st.sug.filter(s=>['picked','confirmed','met'].includes(s.s));
+  return `長冠軍 12 月一對一推薦（${st.round==='confirmed'?'已確認':'草稿'}）\n\n`+rows.map((s,i)=>`${i+1}. ${nm(s.a)}（${by[s.a].ind}）× ${nm(s.b)}（${by[s.b].ind}）\n   ${s.note||score(s.a,s.b).r.filter(r=>r.p>0).slice(0,2).map(r=>r.t).join('；')}`).join('\n\n')+`\n\n有問題找品牌顧問 Mina。`;
+}
+function over(){const c={};for(const s of st.sug)if(['picked','confirmed'].includes(s.s))for(const id of [s.a,s.b])c[id]=(c[id]||0)+1;return Object.entries(c).filter(([,n])=>n>st.maxPer).map(([id,n])=>`${nm(id)} 這一輪有 ${n} 對，超過每人 ${st.maxPer} 對`);}
+const V={};
+V.home=()=>{
+  const feed=M.flatMap(m=>timeline(m.id)).filter(e=>days(e.d)<=60&&e.k!=='入會'&&e.k!=='導師').filter((e,i,a)=>a.findIndex(x=>x.key===e.key)===i).filter(e=>st.filter==='all'||feedType(e)===st.filter).sort((x,y)=>y.d.localeCompare(x.d));
+  const top=allPairs().filter(p=>!p.av&&!st.sug.some(s=>pk(s.a,s.b)===pk(p.a,p.b))).slice(0,4);
+  const c=st.sug.reduce((o,s)=>(o[s.s]=(o[s.s]||0)+1,o),{});
+  const week=M.flatMap(m=>timeline(m.id)).filter(e=>days(e.d)<=7&&!['入會','導師','PALMS','表格'].includes(e.k)).filter((e,i,a)=>a.findIndex(x=>x.key===e.key)===i).length;
+  return `<div class="head"><div><h1>這週有 ${week} 個新訊號值得看</h1><p>網站把一對一表格、阿麒整理的群組事項、你的觀察和出席資料排在一起。配對由你決定；確認之前，誰都不會收到通知。</p></div><a class="btn gold" href="#round">打開 12 月推薦草稿</a></div>
+  <div class="stats"><div class="stat"><b class="num">${(c.picked||0)+(c.confirmed||0)}</b><span>本輪已挑選</span></div><div class="stat"><b class="num">${c.candidate||0}</b><span>候選待決定</span></div><div class="stat"><b class="num">${M.filter(m=>m.st==='ok').length}/${M.length}</b><span>知識檔已確認</span></div><div class="stat"><b class="num">${attention().length}</b><span>位夥伴需要注意</span></div></div>
+  <div class="g2"><section class="card"><div class="ch"><h2>時序訊號（最近 60 天）</h2><div class="filters">${FEED_TYPES.map(([k,t])=>`<button type="button" data-filter="${k}" aria-pressed="${st.filter===k}">${t}</button>`).join('')}</div></div>
+    <div class="list">${feed.length?feed.map(e=>`<div class="row"><span class="date">${md(e.d)}</span><div class="grow">${mlink(e.id)} <span class="chip ${e.c}">${esc(e.k)}</span><p>${esc(e.t)}</p>${e.src?`<p class="src">${esc(e.src)}</p>`:''}</div></div>`).join(''):'<p class="cb muted">這個分類最近沒有訊號。</p>'}</div></section>
+  <div style="display:flex;flex-direction:column;gap:16px">
+  <section class="card"><div class="ch"><h2>需要注意的夥伴</h2></div><div class="list">${attention().map(a=>`<div class="row"><div class="grow">${mlink(a.id)} <span class="faint">${esc(by[a.id].ind)}</span><div class="tags" style="margin-top:4px">${a.why.map(w=>`<span class="tag">${esc(w)}</span>`).join('')}</div></div></div>`).join('')}</div></section>
+  <section class="card"><div class="ch"><h2>還沒放進本輪的高分配對</h2><a class="faint" href="#matrix">看矩陣</a></div><div class="list">${top.map(p=>`<div class="row"><span class="score num">${p.s}</span><div class="grow">${plink(p.a,p.b)}<p class="faint">${esc(p.r.filter(r=>r.p>0).slice(0,2).map(r=>r.t).join('；'))}</p></div></div>`).join('')}</div></section>
+  </div></div>`;
+};
+V.round=()=>{
+  const locked=st.round==='confirmed',ov=over();
+  const order={picked:0,confirmed:0,met:0,candidate:1,dismissed:2};
+  const list=st.sug.map((s,i)=>({s,i})).sort((x,y)=>order[x.s.s]-order[y.s.s]||score(y.s.a,y.s.b).s-score(x.s.a,x.s.b).s);
+  return `<div class="head"><div><h1>12 月一對一推薦 <span class="chip ${locked?'c-ok':'c-gold'}">${locked?'已確認':'草稿'}</span></h1><p>期間 12/3 – 12/31。挑選、略過、改寫理由都只存在草稿裡；按「確認這一輪」之後才成立，之後只能記錄結果。</p></div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" id="aqi" ${locked?'disabled':''}>請阿麒再建議</button><button class="btn gold" id="confirm" ${locked?'disabled':''}>確認這一輪</button></div></div>
+  <div class="card cb" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center"><label style="flex-direction:row;align-items:center;gap:8px">每位夥伴這一輪最多<select id="maxPer" style="width:5em" ${locked?'disabled':''}>${[1,2,3].map(n=>`<option ${n===st.maxPer?'selected':''}>${n}</option>`).join('')}</select>對</label>
+  <span class="faint">分數只用來排序，每一項加減分都列在下面。權重可以在設定裡調（原型先固定）。</span>${ov.map(w=>`<p class="warn">${esc(w)}</p>`).join('')}</div>
+  <div class="g2"><section class="card"><div class="ch"><h2>配對（${st.sug.length}）</h2><span class="faint">從兩人頁或矩陣可以再加</span></div><div class="list">${list.map(x=>sugRow(x.s,x.i)).join('')}</div></section>
+  <section class="card" style="position:sticky;top:70px"><div class="ch"><h2>匯出給夥伴的文字</h2><button class="btn sm" id="copy">複製</button></div><div class="cb"><pre id="exp">${esc(exportText())}</pre><p class="faint" style="margin-top:8px">網站不會自動發送。由你自己傳，或在例會宣布（PRD-006 Q7）。</p></div></section></div>`;
+};
+V.matrix=()=>{
+  const cell=(a,b)=>{if(a===b)return '<td class="self"></td>';const x=score(a,b),met=lastMet(a,b),rec=met&&days(met.d)<=90;
+    const v=Math.max(0,Math.min(1,x.s/14));const bg=x.av?'var(--bad-soft)':`color-mix(in srgb,var(--gold) ${Math.round(v*85)}%,var(--surf2))`;
+    return `<td title="${esc(nm(a)+' × '+nm(b)+'：'+x.s+' 分')}" data-pair="${pk(a,b)}" style="background:${bg};color:${x.av?'var(--bad)':v>.55?'var(--gold-ink)':'var(--ink)'}">${x.av?'×':rec?'•':x.s}</td>`;};
+  return `<div class="head"><div><h1>誰和誰最互補</h1><p>夥伴 × 夥伴。顏色越金代表兩方訊號越強；點一格看兩人頁和所有理由。</p></div></div>
+  <div class="legend"><span><i class="sw" style="background:color-mix(in srgb,var(--gold) 85%,var(--surf2))"></i>訊號強</span><span><i class="sw" style="background:var(--surf2)"></i>沒有訊號</span><span>• 90 天內一對一過</span><span style="color:var(--bad)">× 暫時不要配</span></div>
+  <div class="card cb scroll"><table class="mx"><thead><tr><th></th>${M.map(m=>`<th scope="col">${esc(m.n)}<br><span class="faint">${esc(m.ind)}</span></th>`).join('')}</tr></thead><tbody>${M.map(a=>`<tr><th scope="row">${esc(a.n)}</th>${M.map(b=>cell(a.id,b.id)).join('')}</tr>`).join('')}</tbody></table></div>`;
+};
+V.members=()=>`<div class="head"><div><h1>夥伴知識檔</h1><p>從一對一表格整理出來，幹部確認後才用在配對。電話、email、地址、家庭和「秘密」不會匯入。</p></div></div>
+  <section class="card scroll"><table class="t"><thead><tr><th>夥伴</th><th>行業</th><th>人脈圈前三名</th><th>表格日期</th><th>狀態</th><th class="r">一對一（${PERIODS[1]}）</th></tr></thead><tbody>${M.map(m=>`<tr><td>${mlink(m.id)}</td><td>${esc(m.ind)}</td><td>${esc(m.top3.join('、'))}</td><td style="white-space:nowrap">${m.form}</td><td>${m.st==='ok'?'<span class="chip c-ok">已確認</span>':m.st==='stale'?'<span class="chip c-late">可能過期</span>':'<span class="chip c-gold">草稿待確認</span>'}</td><td class="r num">${m.palms[1][0]}</td></tr>`).join('')}</tbody></table></section>`;
+function profile(m,hits=[]){
+  const t=a=>`<div class="tags">${a.map(x=>`<span class="tag ${hits.includes(x)?'hit':''}">${esc(x)}</span>`).join('')}</div>`;
+  return `<div class="pf"><div class="layer">事業（阿麒和配對會用）</div><dl><dt>行業</dt><dd>${esc(m.ind)}</dd><dt>主要服務</dt><dd>${esc(m.svc)}</dd><dt>人脈圈前三名</dt><dd>${t(m.top3)}</dd><dt>人脈圈</dt><dd>${t(m.sph)}</dd><dt>客戶類型</dt><dd>${t(m.cus)}</dd><dt>理想引薦</dt><dd>${esc(m.ideal)}</dd><dt>壞引薦</dt><dd>${esc(m.bad)}</dd></dl>
+  <div class="layer">GAINS</div><dl><dt>目標</dt><dd>${esc(m.goals)}</dd><dt>技巧</dt><dd>${esc(m.skills)}</dd></dl>
+  <div class="layer">破冰（只給品牌顧問和幹部）</div><dl><dt>嗜好</dt><dd>${esc(m.hob)}</dd></dl>
+  <p class="src" style="margin-top:10px">來源：${m.form} 的一對一表格${m.st==='stale'?'・超過 12 個月，可能過期':m.st==='draft'?'・草稿，幹部還沒確認':''}</p></div>`;
+}
+function memberView(id){
+  const m=by[id];if(!m)return V.home();
+  const best=M.filter(x=>x.id!==id).map(x=>({b:x.id,...score(id,x.id)})).filter(x=>!x.av).sort((x,y)=>y.s-x.s).slice(0,5);
+  return `<div class="head"><div><h1>${esc(m.n)}</h1><p>${esc(m.ind)}・${m.join} 入會${m.mentor?`・導師 ${esc(nm(m.mentor))}`:''}</p></div><a class="btn" href="#signals" data-obs="${id}">記一筆觀察</a></div>
+  <div class="g2"><div style="display:flex;flex-direction:column;gap:16px"><section class="card"><div class="ch"><h2>時間軸</h2></div><div class="list">${timeline(id).map(e=>`<div class="row"><span class="date">${e.d}</span><div class="grow"><span class="chip ${e.c}">${esc(e.k)}</span> ${esc(e.t)}${e.src?`<p class="src">${esc(e.src)}</p>`:''}</div></div>`).join('')}</div></section>
+  <section class="card"><div class="ch"><h2>建議的對象</h2></div><div class="list">${best.map(x=>`<div class="row"><span class="score num">${x.s}</span><div class="grow">${plink(id,x.b)}<p class="faint">${esc(x.r.filter(r=>r.p>0).slice(0,2).map(r=>r.t).join('；')||'沒有正向訊號')}</p></div></div>`).join('')}</div></section></div>
+  <section class="card"><div class="ch"><h2>知識檔</h2><span class="chip ${m.st==='ok'?'c-ok':m.st==='stale'?'c-late':'c-gold'}">${m.st==='ok'?'已確認':m.st==='stale'?'可能過期':'草稿待確認'}</span></div><div class="cb">${profile(m)}</div></section></div>`;
+}
+function pairView(key){
+  const a=key[0],b=key[1];if(!by[a]||!by[b])return V.home();
+  const x=score(a,b),A=by[a],B=by[b],inRound=st.sug.find(s=>pk(s.a,s.b)===key);
+  const hitsA=[B.ind,...B.cus.filter(c=>A.cus.includes(c))],hitsB=[A.ind,...A.cus.filter(c=>B.cus.includes(c))];
+  const obs=st.obs.filter(o=>o.m.length===2&&pk(o.m[0],o.m[1])===key),recs=RECORDS.filter(r=>pk(r.a,r.b)===key);
+  return `<div class="head"><div><h1>${esc(A.n)} × ${esc(B.n)}</h1><p>${esc(A.ind)} 和 ${esc(B.ind)}。金色標籤是兩人對得上的地方。</p></div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn gold" id="addRound" ${inRound||x.av||st.round==='confirmed'?'disabled':''}>${inRound?'已在本輪':'加入 12 月推薦'}</button><button class="btn" id="avoidBtn" ${x.av?'disabled':''}>標記暫時不要配</button></div></div>
+  <section class="card"><div class="ch"><h2>兩方訊號 <span class="num" style="color:var(--gold);font-size:22px">${x.s}</span> 分</h2>${x.av?'<span class="chip c-bad">暫時不要配</span>':''}</div><div class="cb">${reasonsHtml(x.r)}${x.warn.map(w=>`<p class="warn" style="margin-top:6px">${esc(w)}</p>`).join('')}</div></section>
+  <div class="g2e"><section class="card"><div class="ch"><h2>${mlink(a)}</h2></div><div class="cb">${profile(A,hitsA)}</div></section><section class="card"><div class="ch"><h2>${mlink(b)}</h2></div><div class="cb">${profile(B,hitsB)}</div></section></div>
+  <div class="g2e"><section class="card"><div class="ch"><h2>一對一紀錄</h2></div><div class="list">${recs.length?recs.map(r=>`<div class="row"><span class="date">${r.d}</span><div class="grow">${esc(r.src)}</div></div>`).join(''):'<p class="cb muted">沒有紀錄。</p>'}</div></section>
+  <section class="card"><div class="ch"><h2>兩人的觀察</h2></div><div class="list">${obs.length?obs.map(o=>`<div class="row"><span class="date">${md(o.d)}</span><div class="grow"><span class="chip ${KIND[o.k][1]}">${KIND[o.k][0]}</span> ${esc(o.t)}${o.on?'':' <span class="faint">（已停用）</span>'}</div></div>`).join(''):'<p class="cb muted">還沒有觀察。</p>'}</div></section></div>`;
+}
+V.signals=()=>`<div class="head"><div><h1>品牌顧問的觀察</h1><p>你自己看到的訊號，例如轉型、需求、兩人之間的狀況。會進時間軸和兩方訊號；停用後不再計分，但留著紀錄。</p></div></div>
+  <div class="g2"><section class="card"><div class="ch"><h2>觀察（${st.obs.length}）</h2></div><div class="list">${st.obs.slice().sort((x,y)=>y.d.localeCompare(x.d)).map(o=>`<div class="row"><span class="date">${md(o.d)}</span><div class="grow"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${o.m.length===2?plink(o.m[0],o.m[1]):mlink(o.m[0])} <span class="chip ${KIND[o.k][1]}">${KIND[o.k][0]}</span><span class="chip">${o.vis==='consultant'?'只給品牌顧問':'領導團隊'}</span>${o.on?'':'<span class="chip c-bad">已停用</span>'}</div><p>${esc(o.t)}</p></div><button class="btn sm ghost" data-toggle="${o.id}">${o.on?'停用':'恢復'}</button></div>`).join('')}</div></section>
+  <section class="card"><div class="ch"><h2>記一筆觀察</h2></div><form class="cb form" id="obsForm">
+    <label>夥伴<select id="o1">${M.map(m=>`<option value="${m.id}" ${st.pre===m.id?'selected':''}>${esc(m.n)}</option>`).join('')}</select></label>
+    <label>另一位（選填）<select id="o2"><option value="">（只關於一位）</option>${M.map(m=>`<option value="${m.id}">${esc(m.n)}</option>`).join('')}</select></label>
+    <label>種類<select id="ok">${Object.entries(KIND).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label>
+    <label>誰看得到<select id="ov"><option value="leaders">領導團隊（阿麒可讀）</option><option value="consultant">只給品牌顧問</option></select></label>
+    <label class="full">內容<textarea id="ot" required placeholder="例如：最近開始做企業客戶，想認識人資顧問"></textarea></label>
+    <label>日期<input type="date" id="od" value="2026-12-02"></label>
+    <div style="display:flex;align-items:flex-end"><button class="btn gold" type="submit">儲存觀察</button></div></form></section></div>`;
+V.about=()=>`<div class="head"><div><h1>這個工作台怎麼運作</h1><p>給品牌顧問和擁有者討論用。網站整理，阿麒建議，品牌顧問決定。</p></div></div>
+  <div class="g2"><div class="card cb prose">
+  <h2>資料從哪裡來</h2><ul><li><b>夥伴的一對一表格</b>：會員資料表、GAINS、業務人脈圈、前 10 名客戶、引薦提示。阿麒整理成知識檔，幹部確認後才使用。</li><li><b>LINE 群組</b>：只用阿麒整理過的事項（例如「想認識做企業保險的」），工作台不顯示群組原文。</li><li><b>你的觀察</b>：你在工作台記下的訊號。</li><li><b>網站已有的資料</b>：出席、請代理、PALMS 的一對一和引薦次數、入會日期和導師。</li></ul>
+  <h2>表格裡哪些不會匯入</h2><p>手機、email、LINE ID、地址、配偶和小孩、居住地、「沒有人知道的秘密」、具名的客戶（改成客戶類型，例如「連鎖餐飲」）。原始檔案只留在私有空間。</p>
+  <h2>阿麒能做、不能做</h2><ul><li>能：讀已確認的知識檔、在工作室回答「誰的客戶跟餐飲有關」、提出候選配對和理由。</li><li>不能：確認推薦、通知夥伴、讀「只給品牌顧問」的觀察、讀嗜好這類破冰資料。</li></ul>
+  <h2>誰看得到</h2><p>領導團隊（品牌顧問是其中一位）。公開頁、會員頁、LINE 回覆都看不到。</p></div>
+  <div style="display:flex;flex-direction:column;gap:16px"><section class="card"><div class="ch"><h2>分數怎麼算</h2></div><div class="cb scroll"><table class="t"><tbody>
+  ${[['A 的人脈圈有 B 的行業',W.sph],['前三名再加',W.top3],['雙向互補再加',W.mutual],['共同客戶類型（每項，最多 3）',W.cus],['群組裡找對方的行業（90 天內）',W.need],['已有感謝或引薦往來',W.thanks],['從沒一對一',W.never],['上次一對一超過 180 天',W.old],['90 天內才一對一過',W.recent],['有一位是新會員',W.newbie],['同一個行業',W.same]].map(([t,p])=>`<tr><td>${t}</td><td class="r num" style="color:${p<0?'var(--bad)':'var(--ok)'}">${p>0?'+':''}${p}</td></tr>`).join('')}
+  <tr><td>標記「暫時不要配」</td><td class="r">不列入</td></tr></tbody></table></div></section>
+  <section class="card"><div class="ch"><h2>想和你討論</h2></div><div class="cb prose"><ul><li>要不要、怎麼跟夥伴說明他們的表格會被這樣使用？要不要讓人退出？</li><li>這些訊號哪些有用、哪些多餘？還想看到什麼？</li><li>推薦確認後，要你自己傳、例會宣布，還是之後讓阿麒私訊？</li><li>夥伴要不要能自己登記一對一？</li><li>嗜好這類破冰資料，要不要給阿麒用？</li></ul></div></section></div></div>`;
+function route(){
+  const h=(location.hash||'#home').slice(1);let html,cur=h;
+  if(h.startsWith('m-')){html=memberView(h.slice(2));cur='members';}
+  else if(h.startsWith('p-')){html=pairView(h.slice(2));cur='matrix';}
+  else if(V[h])html=V[h]();else{html=V.home();cur='home';}
+  nav(cur);document.getElementById('view').innerHTML=html;st.pre=null;
+}
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),1800);}
+function commit(msg){save();route();if(msg)toast(msg);}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,td[data-pair],a[data-obs]');if(!t)return;
+  if(t.dataset.filter){st.filter=t.dataset.filter;return commit();}
+  if(t.dataset.pick){const s=st.sug[+t.dataset.pick];s.s=s.s==='picked'?'candidate':'picked';return commit();}
+  if(t.dataset.drop){const s=st.sug[+t.dataset.drop];s.s=s.s==='dismissed'?'candidate':'dismissed';return commit();}
+  if(t.dataset.met){st.sug[+t.dataset.met].s='met';return commit('已記錄約成，會成為下一輪的訊號');}
+  if(t.dataset.pair){location.hash='p-'+t.dataset.pair;return;}
+  if(t.dataset.toggle){const o=st.obs.find(x=>x.id===+t.dataset.toggle);o.on=!o.on;return commit(o.on?'觀察已恢復':'觀察已停用');}
+  if(t.dataset.obs){st.pre=t.dataset.obs;return;}
+  if(t.id==='aqi'){const add=AQI_MORE.filter(x=>!st.sug.some(s=>pk(s.a,s.b)===pk(x.a,x.b)));add.forEach(x=>st.sug.push({a:x.a,b:x.b,o:'aqi',s:'candidate',note:'',aqi:x.aqi}));return commit(add.length?`阿麒新增 ${add.length} 個候選`:'阿麒沒有新的建議');}
+  if(t.id==='confirm'){if(!st.sug.some(s=>s.s==='picked'))return toast('先挑選至少一對');st.sug.forEach(s=>{if(s.s==='picked')s.s='confirmed';});st.round='confirmed';return commit('這一輪已確認，夥伴還沒收到任何通知');}
+  if(t.id==='copy'){const txt=document.getElementById('exp').textContent;Promise.resolve().then(()=>navigator.clipboard.writeText(txt)).then(()=>toast('已複製'),()=>toast('無法複製，請手動選取'));return;}
+  if(t.id==='addRound'){const k=location.hash.slice(3);st.sug.push({a:k[0],b:k[1],o:'consultant',s:'picked',note:''});return commit('已加入 12 月推薦');}
+  if(t.id==='avoidBtn'){const k=location.hash.slice(3);st.obs.push({id:st.nextId++,d:'2026-12-02',k:'avoid_pair',m:[k[0],k[1]],vis:'consultant',on:true,t:'品牌顧問標記暫時不要配'});return commit('已標記，這兩人不會出現在候選');}
+  if(t.id==='reset'){st=fresh();try{localStorage.removeItem('uip002');}catch(err){}return commit('已重設示範資料');}
+});
+document.addEventListener('input',e=>{if(e.target.dataset.note){st.sug[+e.target.dataset.note].note=e.target.value;save();const ex=document.getElementById('exp');if(ex)ex.textContent=exportText();}});
+document.addEventListener('change',e=>{if(e.target.id==='maxPer'){st.maxPer=+e.target.value;commit();}});
+document.addEventListener('submit',e=>{if(e.target.id!=='obsForm')return;e.preventDefault();
+  const a=document.getElementById('o1').value,b=document.getElementById('o2').value,txt=document.getElementById('ot').value.trim();
+  if(!txt)return toast('請寫內容');if(b===a)return toast('兩位要不同人');
+  st.obs.push({id:st.nextId++,d:document.getElementById('od').value||'2026-12-02',k:document.getElementById('ok').value,m:b?[a,b]:[a],vis:document.getElementById('ov').value,on:true,t:txt.slice(0,300)});commit('觀察已儲存');});
+window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0);});
+route();
+}
+</script>
+</body>
+</html>

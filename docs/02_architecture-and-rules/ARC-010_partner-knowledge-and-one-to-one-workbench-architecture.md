@@ -32,7 +32,7 @@ Related: PRD-006、ARC-009、PLN-009、ACC-008
 
 原則：
 
-- 原始檔、知識檔、觀察、推薦都是私密資料，只在 `/console` 底下，經過 §4 的檢查。
+- 原始檔、知識檔、觀察、推薦都是私密資料，只在 `/console` 底下，經過 §4 的檢查（目前是 `getLeaderAccess()`，PRD-006 Q10 暫緩）。
 - 訊號在讀取時計算，不另外存。存下來的只有：人寫的觀察、一對一紀錄、推薦（含當時的理由快照）。
 - 阿麒只能寫自己的草稿：知識檔草稿、`origin: a_qi` 的候選配對。確認一律由人在網站上按。
 
@@ -40,10 +40,10 @@ Related: PRD-006、ARC-009、PLN-009、ACC-008
 
 | 路由 | 說明 | 檢查 |
 | --- | --- | --- |
-| `/console/members/profiles` | 知識檔總表：每位夥伴有沒有檔、表格日期、狀態（草稿、已確認、可能過期、需要人工處理）。 | `getProfileAccess()` |
-| `/console/members/profiles/import` | 整個資料夾上傳、比對夥伴、確認對應、開始整理。 | `requireProfileAdmin()` |
-| `/console/members/[memberId]/profile` | 一位夥伴的知識檔：欄位和來源、草稿檢查與確認、版本、原始檔列表、刪除。 | 看：`getProfileAccess()`；確認、刪除：`requireProfileAdmin()`；原始檔：見 §4 |
-| `/console/one-to-ones` | 工作台首頁：目前的輪次、最近的時序訊號、需要注意的夥伴。取代現在的預告頁。 | `getConsultantAccess()` |
+| `/console/members/profiles` | 知識檔總表：每位夥伴有沒有檔、表格日期、狀態（草稿、已確認、可能過期、需要人工處理）。 | `requireProfileAccess()` |
+| `/console/members/profiles/import` | 整個資料夾上傳、比對夥伴、確認對應、開始整理。 | `requireProfileAccess()` |
+| `/console/members/[memberId]/profile` | 一位夥伴的知識檔：欄位和來源、草稿檢查與確認、版本、原始檔列表、刪除。 | `requireProfileAccess()` |
+| `/console/one-to-ones` | 工作台首頁：目前的輪次、最近的時序訊號、需要注意的夥伴。取代現在的預告頁。 | `requireProfileAccess()` |
 | `/console/one-to-ones/members/[memberId]` | 夥伴時間軸、知識檔摘要、建議的對象。 | 同上 |
 | `/console/one-to-ones/pairs/[pairKey]` | 兩人頁。`pairKey` 是兩個 memberId 排序後用 `_` 連接。 | 同上 |
 | `/console/one-to-ones/matrix` | 配對矩陣。 | 同上 |
@@ -222,8 +222,9 @@ model OneToOneSuggestion {
 
 ### 3.4 `RoleTerm` 的新角色
 
-- 新增角色字串 `品牌顧問`（PRD-006 Q1）。**不加進** `LEADERSHIP_ROLES`，所以它不會讓人拿到整個 `/console`。
-- 標籤寫在 `src/lib/tbx/labels.ts`，另外列一個 `CONSULTANT_ROLES = ['品牌顧問']`。
+- 新增角色字串 `品牌顧問`（PRD-006 Q1：分會職位，目前是宜均）。**加進** `LEADERSHIP_ROLES`（Q2：品牌顧問一定是領導團隊），所以綁定 LINE 或 Google 的品牌顧問自動有幹部權限。
+- 另外匯出 `CONSULTANT_ROLE = '品牌顧問'`，給工作台判斷「目前的品牌顧問是誰」：用來顯示確認者、篩選「只給品牌顧問」的觀察。
+- 輪次的確認不限定品牌顧問本人，任何幹部都可以按，但畫面顯示目前的品牌顧問，`OperationLog` 記下是誰確認的。
 
 ### 3.5 ARC-009 的 `AgentNote`（AQ-004 還沒做）
 
@@ -237,33 +238,27 @@ model OneToOneSuggestion {
 
 ## 4. 存取
 
-### 4.1 為什麼不用 `getLeaderAccess()`
+### 4.1 目前的做法：沿用 `getLeaderAccess()`
 
-目前任何登入的 Google 帳號都會通過 `getLeaderAccess()`（`isGoogleConsoleOpen()`，2026-10-29 的決定）。知識檔有夥伴的目標、客戶類型、人脈，觀察可能寫到人際關係，不能讓任何 Google 帳號看到。所以新增兩個檢查，都在 `src/server/auth/access.ts`：
+擁有者決定（PRD-006 Q2、Q10，2026-12-02）：
+
+- 品牌顧問一定是領導團隊，不需要另外一種較小的權限。
+- 先不加較嚴格的檢查。知識檔、工作台、原始檔的權限和 `/console` 其他頁面一樣。
+- 每個頁面和 Server Action 自己檢查，不依賴 layout。
 
 ```ts
-// 能看知識檔的人：不接受「任何 Google 帳號」這條路
-getProfileAccess(): Promise<ProfileAccess | null>
-//   - 管理密碼 cookie（via: password）
-//   - Google：白名單（isAllowlistedLeaderEmail）或在任的領導團隊 RoleTerm
-//   - LINE：綁定的夥伴有在任的領導團隊 RoleTerm
-//   - 在任的「品牌顧問」RoleTerm（Google email 或 LINE 綁定）→ role: consultant
-//   回傳 { via, name, role: 'leader' | 'consultant' }
-
-requireProfileAdmin()     // role === 'leader'：匯入、確認知識檔、刪除、看原始檔
-getConsultantAccess()     // = getProfileAccess()，工作台用
+// src/server/one-to-one/access.ts
+// 現在只是轉呼叫。之後要加限制（§4.4）時只改這一個檔案，頁面和 action 不用改。
+export async function requireProfileAccess() { return requireLeader(); }   // 頁面
+export async function getProfileAccess() { return getLeaderAccess(); }     // Server Action、route handler
 ```
-
-- `/console` 目前經過 `src/server/tbx/viewer.ts`（`requireLeader()`，建在 `getLeaderAccess()` 上）。品牌顧問如果不是幹部（PRD-006 Q2），要讓 layout 也接受 `getConsultantAccess()`，但 console 選單只顯示「一對一」和「夥伴知識檔」，其他頁面維持 `getLeaderAccess()`，每頁自己檢查。
-- 品牌顧問看不到：LINE 群組原文、阿麒工作室、原始表格檔、座位編輯、名冊的電話和 email。
-- 擁有者決定 Q10 之前，先照這個較嚴格的版本做。
 
 ### 4.2 DTO
 
 | DTO | 給誰 | 不含 |
 | --- | --- | --- |
 | `ProfileAdminDTO` | 幹部的知識檔頁 | 原始檔內容（只有檔名、日期、presigned 連結按鈕） |
-| `ConsultantProfileDTO` | 工作台 | `fieldSources` 的細節、原始檔、`Member.phone`、`Member.email` |
+| `WorkbenchProfileDTO` | 工作台 | `fieldSources` 的細節、原始檔、`Member.phone`、`Member.email` |
 | `AgentProfileView` | 阿麒 studio 工具 | 破冰層（看 Q5）、原始檔、任何 `visibility: consultant` 的觀察 |
 
 公開頁、`/me`、LINE 一對一和群組的 DTO 都不 import 這些模型。加一個檢查腳本或 lint 規則：`src/app/(public)`、`src/app/(member)`、`src/app/e`、`src/server/line` 底下不能引用 `memberProfile`、`consultantSignal`、`oneToOne*`。
@@ -277,6 +272,15 @@ getConsultantAccess()     // = getProfileAccess()，工作台用
 - `consultant_signal_created`、`consultant_signal_deactivated`
 - `one_to_one_round_confirmed`、`one_to_one_round_exported`
 - `one_to_one_record_created`
+
+### 4.4 之後的限制（暫緩，PRD-006 Q10）
+
+目前任何登入的 Google 帳號都會通過 `getLeaderAccess()`（`isGoogleConsoleOpen()`，2026-10-29 的決定），所以在加限制之前，任何 Google 帳號都看得到知識檔和觀察。擁有者之後規劃時，建議的做法：
+
+- `getProfileAccess()` 不接受「任何 Google 帳號」這條路，只接受管理密碼、白名單 email、在任的領導團隊 `RoleTerm`（含品牌顧問）。
+- 原始檔再限一層，例如只給擁有者和品牌顧問。
+
+**匯入真實表格（PK-003 的最後一步）之前，要再請擁有者確認一次**：接受「任何 Google 帳號都看得到」，或先做這一節的限制。
 
 ## 5. 訊號計算
 
@@ -364,9 +368,10 @@ getConsultantAccess()     // = getProfileAccess()，工作台用
 
 ## 7. 安全檢查表
 
-- [ ] 知識檔、觀察、推薦只在 `/console/members/profiles*`、`/console/members/[memberId]/profile`、`/console/one-to-ones/*` 出現，而且用 `getProfileAccess()` / `getConsultantAccess()`，不是 `getLeaderAccess()`。
-- [ ] 任何 Google 帳號（非白名單、沒有任期）打不開這些頁面，也呼叫不了這些 Server Action。
-- [ ] 原始檔只有 `requireProfileAdmin()` 能開，用短效 presigned URL。
+- [ ] 知識檔、觀察、推薦只在 `/console/members/profiles*`、`/console/members/[memberId]/profile`、`/console/one-to-ones/*` 出現，每個頁面和 Server Action 都經過 `src/server/one-to-one/access.ts`。
+- [ ] 未登入、只有會員身分的人打不開這些頁面，也呼叫不了這些 Server Action。
+- [ ] 匯入真實表格前，擁有者再確認一次 §4.4（任何 Google 帳號都看得到）。
+- [ ] 原始檔用短效 presigned URL 開。
 - [ ] `MemberProfile` 沒有聯絡、家庭、居住地、秘密欄位；整理後的檢查會遮蔽漏網的電話和 email。
 - [ ] 公開、會員、LINE 的程式碼不引用這些模型（§4.2 的檢查）。
 - [ ] 阿麒沒有確認知識檔、確認推薦、通知夥伴的工具。

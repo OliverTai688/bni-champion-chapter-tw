@@ -40,15 +40,34 @@ pnpm run prisma:validate
 
 PK-001 到 PK-003 做完，CW 才有資料可以用。CW-001、CW-002 不需要知識檔，可以和 PK-002、PK-003 同時進行。
 
+真實表格什麼時候可以匯入：要等品牌顧問看過原型（CW-000）、和擁有者討論完 PRD-006 Q3，並且擁有者再確認一次存取範圍（ARC-010 §4.4）。在那之前只用虛構夥伴。
+
 ---
 
 ## PK-000：決策鎖定
 
-Status: Not started
+Status: Partly decided（2026-12-02）
 
-- [ ] 擁有者回答 PRD-006 的 Q1（品牌顧問是誰）、Q2（品牌顧問能看什麼）、Q3（告知夥伴）、Q10（較嚴格的存取檢查）。這四題不決定，PK-002 不開始。
-- [ ] Q5、Q6、Q7、Q9 可以先用 PRD-006 的建議值，之後再改。
-- [ ] 如果 Q3 決定要告知：準備主群公告的文字（說明用途、誰看得到、怎麼刪除），由幹部發送。
+- [x] Q1：品牌顧問是長冠軍的一個職位，由一位成員擔任，目前是宜均。
+- [x] Q2：品牌顧問一定是領導團隊，權限和其他幹部相同。
+- [x] Q10：暫緩，先沿用 `getLeaderAccess()`（ARC-010 §4.1、§4.4）。
+- [ ] Q3：品牌顧問看過原型（CW-000）後，和擁有者討論要不要告知夥伴、怎麼告知。
+- [ ] 如果決定要告知：準備主群公告的文字（說明用途、誰看得到、怎麼刪除），由幹部發送。
+- [ ] Q5、Q6、Q7、Q9 先用 PRD-006 的建議值，原型討論時一起確認。
+
+驗收：ACC-008 §0。
+
+## CW-000：給品牌顧問看的原型
+
+Status: Built（2026-12-02），等品牌顧問看
+
+- [x] `docs/04_ui-proposals/UIP-002_one-to-one-consultant-workbench.html`：可以點的靜態原型，沿用 console 的深色樣式。12 位虛構夥伴，名字和 repo、表格資料夾裡的真實姓名都不重複。
+- [x] 畫面：工作台首頁（時序訊號、需要注意的夥伴、還沒放進本輪的高分配對）、夥伴頁（知識檔三層、時間軸、建議的對象）、兩人頁（兩份知識檔並排、每項加減分和來源）、配對矩陣、12 月推薦草稿（挑選、略過、理由、請阿麒再建議、確認、匯出文字、記錄約成）、觀察（新增、停用、可見範圍）。
+- [x] 分數照 ARC-010 §5.3 的規則在頁面裡即時計算。
+- [x] 「說明與討論」頁：資料從哪裡來、哪些表格內容不會匯入、誰看得到、阿麒能做和不能做的事、分數表、想討論的問題（Q3、Q5、Q7、Q8）。
+- [x] 瀏覽器檢查：桌機和手機寬度（375px）都沒有橫向捲動，主要按鈕都能用，console 沒有錯誤。
+- [x] 發佈成私人的 claude.ai 頁面，由擁有者分享給品牌顧問。
+- [ ] 給品牌顧問看，記下回饋（哪些訊號有用、哪些畫面要改、Q3 的意見），寫進報告，必要時修改 PRD-006 和 ARC-010。（MANUAL_REQUIRED）
 
 驗收：ACC-008 §0。
 
@@ -69,12 +88,13 @@ Status: Not started
 Status: Not started
 
 - [ ] Prisma：`MemberFormDocument`、`MemberProfile`（ARC-010 §3.1、§3.2）。
-- [ ] `getProfileAccess()`、`requireProfileAdmin()`（ARC-010 §4.1）。`品牌顧問` 角色標籤。
+- [ ] `src/server/one-to-one/access.ts`（ARC-010 §4.1，目前轉呼叫 `requireLeader()` / `getLeaderAccess()`）。`品牌顧問` 加進 `LEADERSHIP_ROLES`，匯出 `CONSULTANT_ROLE`（ARC-010 §3.4）。
+- [ ] 擁有者同意後：在正式資料庫用 `RoleTerm` 登記目前的品牌顧問。
 - [ ] `/console/members/profiles`：總表。
 - [ ] `/console/members/profiles/import`：整個資料夾上傳（瀏覽器選資料夾），先顯示比對結果讓人修正，確認後才上傳。只收 PDF、docx、pptx。
 - [ ] 檔案存 R2（`member-forms/<memberId>/<documentId>.<ext>`），建立 `Asset`（`purpose: member_form`、`visibility: private`）。
 - [ ] 伺服器抽文字：docx、pptx 解 XML；PDF 用文字層。抽完先遮蔽電話、email、身分證號再存。
-- [ ] `/console/members/[memberId]/profile`：原始檔列表（presigned URL，只有 `requireProfileAdmin()`）、刪除單一檔案。
+- [ ] `/console/members/[memberId]/profile`：原始檔列表（短效 presigned URL）、刪除單一檔案。
 - [ ] 用本機 MongoDB 和虛構夥伴的假表格測試。
 - [ ] 擁有者同意後：正式資料庫只建立這兩張表的索引。
 
@@ -91,7 +111,7 @@ Status: Not started
 - [ ] 知識檔頁：每個欄位顯示值和來源檔案；可以修改；按「確認」成為正式版本；有版本歷史和差異。
 - [ ] 表格超過 12 個月標「可能過期」。
 - [ ] 交流區回報整理結果。
-- [ ] 擁有者同意後：在正式站匯入真實資料夾，幹部逐位確認。
+- [ ] 匯入真實資料夾的前提：Q3 討論完、擁有者再確認一次存取範圍（ARC-010 §4.4）。之後在正式站匯入，幹部逐位確認。
 
 驗收：ACC-008 §3。
 
@@ -111,7 +131,8 @@ Status: Not started（等 AQ-005 合併）
 Status: Not started
 
 - [ ] Prisma：`OneToOneRecord`。
-- [ ] `getConsultantAccess()`；console 選單在品牌顧問登入時只顯示「一對一」「夥伴知識檔」（依 Q2）。
+- [ ] 工作台頁面和 Server Action 都經過 `src/server/one-to-one/access.ts`；console 選單加「一對一」和「夥伴知識檔」。
+- [ ] 工作台顯示目前的品牌顧問（`CONSULTANT_ROLE` 的在任 `RoleTerm`）。
 - [ ] `/console/one-to-ones` 取代預告頁：夥伴清單（知識檔狀態、上次一對一、PALMS 最近一期的一對一次數）。
 - [ ] `/console/one-to-ones/records`：登記和列出一對一紀錄。
 - [ ] 操作紀錄 `one_to_one_record_created`。
@@ -184,6 +205,7 @@ Status: Not planned
 
 ## 建議的停止點
 
+- CW-000 做完：品牌顧問看過原型，Q3 有方向。這時沒有寫任何程式，也沒有碰資料。
 - PK-001 做完：知道資料夾裡真正能用的有多少，哪些要請夥伴重交。這時還沒有任何資料進資料庫。
 - PK-003 做完：阿麒認識夥伴，幹部可以在交流區問「誰的客戶跟某行業有關」。
 - CW-005 做完：品牌顧問可以用工作台產出第一份一對一推薦。這是這個計畫的主要目標。
