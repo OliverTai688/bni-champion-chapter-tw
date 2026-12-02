@@ -29,6 +29,8 @@ export const LEADERSHIP_ROLES = [
   '教育協調',
   '活動協調',
   '導師協調',
+  // The chapter's head mentor (owner's choice, 2026-12-02).
+  '導師長',
   '會員委員',
   // The chapter's 品牌成長 position (the "品牌顧問" in PRD-006): helps partners connect and find business,
   // recommends one-to-ones. Always part of the leadership team (PRD-006 Q1, Q2).
