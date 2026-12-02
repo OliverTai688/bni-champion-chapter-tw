@@ -61,7 +61,7 @@ Status: Deployed（2026-11-26，`main` e6aa198）；待測試群組驗收。報�
 
 ## AQ-002：Agent 核心（Claude）
 
-Status: Implemented locally（2026-11-26，branch `feat/a-qi-agent-core`）；未部署。報告：`docs/2_agent-input/generated/agent-loop/reports/a-qi-aq002-agent-core-20261126.md`
+Status: Deployed and verified（2026-12-02，`main` 9f0ee4b，身份聯合）。報告：`docs/2_agent-input/generated/agent-loop/reports/a-qi-aq002-agent-core-20261126.md`
 
 - [x] `src/server/agent/*`（ARC-008 §7）。先做 Anthropic adapter，使用結構化輸出和工具呼叫。
 - [x] 模型、預算的環境變數（ARC-009 §8）。設定金鑰由擁有者自己做。`CRON_SECRET` 到 AQ-004 才用到。
@@ -70,7 +70,8 @@ Status: Implemented locally（2026-11-26，branch `feat/a-qi-agent-core`）；�
 - [x] 固定內容使用 prompt caching。
 - [x] `/console/a-qi`：AI 狀態、今日用量、連線測試、最近的工作。
 - [ ] 超過預算的通知目前寫在操作紀錄，AQ-003 改成在交流區發文。
-- [ ] 正式資料庫只建立 `AgentRun` 的索引、擁有者設定 `ANTHROPIC_API_KEY`、部署後按連線測試（MANUAL_REQUIRED）。
+- [x] 正式資料庫只建立 `AgentRun` 的索引（2026-11-26）。
+- [x] 用身份聯合（Vercel OIDC）取代 API 金鑰，正式站連線測試成功（2026-12-02）。
 
 驗收：ACC-007 §2。
 

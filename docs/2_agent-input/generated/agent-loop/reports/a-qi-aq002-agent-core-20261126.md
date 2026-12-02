@@ -3,7 +3,7 @@
 Date: 2026-11-26
 Batch / slice: PLN-008 AQ-002 Agent 核心（Claude）
 Branch: `feat/a-qi-agent-core`（based on `main` e6aa198）
-Status: Deployed（2026-11-26，`main` 26ffa52）；身份聯合支援 2026-12-02 上線
+Status: Deployed and verified（2026-12-02，`main` 9f0ee4b）：正式環境用身份聯合連線 Claude 成功
 
 ## 1. User-Visible Result
 
@@ -115,9 +115,21 @@ git diff --check                      # clean
 - 本機測試（2026-11-26）：用假的 rule ID 和 organization ID 按連線測試。因為本機沒有 Vercel OIDC token，這次工作記為失敗，錯誤寫明缺少 `x-vercel-oidc-token`，沒有送出任何請求到 Anthropic。
 - 2026-12-02：原本的暫存 worktree 被系統清掉，還沒 commit 的改動遺失，依同樣的內容重做後立刻 commit。
 
+### 8.1 正式環境設定與驗證（2026-12-02）
+
+- Claude Console 要求身份權杖的 audience 是 `https://api.anthropic.com`，Vercel 預設的 audience 不是這個。所以改成 `getVercelOidcToken({ audience: 'https://api.anthropic.com', skipCache: true })`，請 Vercel 重新簽發指定 audience 的 token（commit 9f0ee4b）。`skipCache` 讓每次換 token 都拿新的一張，配合 issuer 的一次性 jti 規則。
+- Claude Console（Oliver's Individual Org）：
+  - Issuer `vercel-oliver-tais-projects`：OIDC 探索、JTI 重播保護開啟、權杖最長 2 小時。
+  - Rule `bni-champion-production`：`sub` 完全比對 production、預設 audience、只用於 Default 工作區、`workspace:developer`（精靈沒有提供 `workspace:inference`）、Claude token 10 分鐘。
+  - Service account `bni-champion-a-qi`，只加入 Default 工作區。
+- Vercel Production 環境變數：`ANTHROPIC_FEDERATION_RULE_ID`、`ANTHROPIC_ORGANIZATION_ID`、`ANTHROPIC_SERVICE_ACCOUNT_ID`、`ANTHROPIC_WORKSPACE_ID`（Config，不是金鑰）。沒有設定 `ANTHROPIC_API_KEY`。Vercel 的 OIDC Federation 原本就是 Team 模式。
+- 驗證：
+  - 正式站 `/console/a-qi` 顯示「登入方式：身份聯合（Vercel OIDC）」。
+  - 按連線測試，阿麒（claude-sonnet-5-5）先查時間再回覆，`AgentRun` 記錄輸入 1,712（其中快取 697）、輸出 77 token。第二次呼叫讀到快取，表示 prompt caching 有效。
+  - Claude Console 精靈顯示「已驗證，已為 bni-champion-a-qi 交換權杖」，驗證記錄有 1 筆，來自 production 的 `sub`。
+
 沒有驗證（MANUAL_REQUIRED）：
 
-- 實際換 token 成功。要等擁有者在 Claude Console 建好 federation rule，在 Vercel 設好 ID 之後，按連線測試。
 - 在 `after()` 裡面取得 OIDC token。Vercel 文件沒有寫到這種情況。目前只有幹部按的連線測試會用到 AI，那是一般的請求。AQ-003 用到 `after()` 時要再確認。
 
 ## 9. Recommended Next Task
