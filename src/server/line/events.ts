@@ -2,7 +2,7 @@ import 'server-only';
 
 import { Prisma } from '@prisma/client';
 import { formatEventDate } from '@/lib/tbx/labels';
-import { LIFF_ID } from '@/lib/line-client';
+import { A_QI_ADD_FRIEND_URL, LIFF_ID } from '@/lib/line-client';
 import { findMemberByLine } from '@/server/auth/access';
 import { prisma } from '@/server/db/prisma';
 import { checkInMemberForToday, describeCheckIn, getMemberSeat } from '@/server/tbx/check-in-service';
@@ -217,7 +217,7 @@ async function handleGroupText(
     });
   }
   if (mentioned) {
-    return reply(event, [text(`我在！今天的活動頁：${lineLink(origin, '/today')}\n簽到、查自己的座位，請私訊我。`)]);
+    return reply(event, [text(`我在！今天的活動頁：${lineLink(origin, '/today')}\n簽到、查自己的座位，請加阿麒好友後私訊我 👉 ${A_QI_ADD_FRIEND_URL}`)]);
   }
   // Everything else: stay quiet.
 }
@@ -268,7 +268,7 @@ export async function handleLineEvent(event: LineEvent, origin: string) {
           '',
           RECORDING_NOTICE,
           '',
-          `簽到、查自己的座位，請私訊我，或點這裡：${lineLink(origin, '/today')}`,
+          `簽到、查自己的座位：請加阿麒好友，在一對一聊天的選單按「簽到」，或直接打「簽到」、「座位」👉 ${A_QI_ADD_FRIEND_URL}`,
         ].join('\n'),
       ),
     ]);
