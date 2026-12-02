@@ -1,34 +1,24 @@
 import Link from 'next/link';
-import { ActionForm, SubmitButton } from '@/components/tbx/client';
+import { ActionForm, AutoRefresh, SubmitButton } from '@/components/tbx/client';
 import { LeaderOnlyNotice } from '@/components/tbx/members/leader-only';
 import { Card, Empty, PageHeader, Stat } from '@/components/tbx/ui';
 import { formatDateTime } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
+import { MAIN_THREAD, MAX_POST_LENGTH, listThreadPosts } from '@/server/a-qi/studio';
 import { AI_NOT_CONFIGURED_TEXT } from '@/server/agent/config';
 import { getAgentStatus } from '@/server/agent/runs';
 import { isLeader } from '@/server/tbx/viewer';
-import { checkAgentAction } from './actions';
+import { postToThreadAction } from './actions';
 
-// 阿麒工作室 home. The conversation space (交流區) replaces most of this page in AQ-003.
+// 阿麒 answers inside the posting request, so the action needs more than the default time.
+export const maxDuration = 120;
 
-const JOB_LABEL: Record<string, string> = {
-  digest: '讀群組',
-  meeting_prep: '例會準備',
-  studio_reply: '交流區回覆',
-  line_reply: 'LINE 回覆',
-  check: '連線測試',
+const KIND_LABEL: Record<string, string> = {
+  observation: '觀察',
+  proposal: '提案',
+  report: '回報',
+  question: '問題',
 };
-
-const STATUS_LABEL: Record<string, string> = {
-  running: '進行中',
-  ok: '完成',
-  failed: '失敗',
-  skipped_budget: '超過今日用量，略過',
-};
-
-const AUTH_LABEL: Record<string, string> = { api_key: 'API 金鑰', federation: '身份聯合（Vercel OIDC）' };
-
-const TRIGGER_LABEL: Record<string, string> = { cron: '排程', leader: '幹部', webhook: 'LINE' };
 
 function formatTokens(value: number) {
   return value >= 10_000 ? `${Math.round(value / 1000).toLocaleString('zh-TW')}k` : value.toLocaleString('zh-TW');
@@ -36,103 +26,102 @@ function formatTokens(value: number) {
 
 export default async function AQiStudioPage() {
   if (!(await isLeader())) return <LeaderOnlyNotice />;
-  const [status, runs] = await Promise.all([
+  const [posts, status, memoryCount] = await Promise.all([
+    listThreadPosts(MAIN_THREAD),
     getAgentStatus(),
-    prisma.agentRun.findMany({ orderBy: { startedAt: 'desc' }, take: 15 }),
+    prisma.agentMemory.count({ where: { isActive: true } }),
   ]);
-  const overBudget = status.tokensToday >= status.dailyTokenBudget;
 
   return (
     <div className="flex flex-col gap-5">
+      <AutoRefresh seconds={15} />
       <PageHeader
         eyebrow="阿麒工作室"
-        title="阿麒"
-        description="阿麒在這裡整理群組訊息、準備例會的草稿。它做的東西都要幹部採用才會變成正式資料。"
-        actions={
-          <Link href="/console/a-qi/groups" className="tb-btn tb-btn-sm no-underline">
-            群組
-          </Link>
-        }
+        title="交流區"
+        description="領導團隊和阿麒共用的對話。阿麒會回報、提案、問問題；你們可以下指令或回覆。阿麒做的東西都要幹部採用才會變成正式資料。"
       />
 
-      <Card
-        title="AI 狀態"
-        aside={status.configured ? <span className="tb-chip tb-chip-present">已設定</span> : <span className="tb-chip">AI 未設定</span>}
-      >
-        <div className="flex flex-col gap-4 text-sm">
-          {status.configured ? (
-            <>
-              <div className="flex flex-wrap gap-y-3">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <Card title="主對話串" aside={<span>每 15 秒自動更新</span>} bodyClassName="p-0">
+          {posts.length === 0 ? (
+            <div className="p-4">
+              <Empty title="還沒有對話" hint="試著問阿麒：「下一場例會是哪天？有幾位來賓？」" />
+            </div>
+          ) : (
+            <ol className="flex flex-col">
+              {posts.map((post) => {
+                const fromAQi = post.authorRole === 'a_qi';
+                return (
+                  <li
+                    key={post.id}
+                    className={`flex flex-col gap-1 border-b border-tb-line px-4 py-3 last:border-b-0 ${fromAQi ? 'bg-tb-surf2' : ''}`}
+                  >
+                    <div className="flex flex-wrap items-baseline gap-2 text-xs text-tb-muted">
+                      <span className="font-semibold text-tb-text">{post.author}</span>
+                      {fromAQi ? <span className="tb-chip tb-chip-gold">阿麒</span> : <span className="tb-chip tb-chip-plain">幹部</span>}
+                      {KIND_LABEL[post.kind] ? <span className="tb-chip tb-chip-plain">{KIND_LABEL[post.kind]}</span> : null}
+                      <span>{formatDateTime(post.createdAt)}</span>
+                    </div>
+                    <p className={`whitespace-pre-wrap break-words text-sm ${post.kind === 'error' ? 'text-tb-faint' : ''}`}>{post.body}</p>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          <div className="border-t border-tb-line p-3">
+            <ActionForm action={postToThreadAction} resetOnSuccess quietSuccess className="flex flex-col gap-2">
+              <input type="hidden" name="threadKey" value={MAIN_THREAD} />
+              <label className="sr-only" htmlFor="studio-body">
+                發文
+              </label>
+              <textarea
+                id="studio-body"
+                name="body"
+                className="tb-textarea"
+                rows={3}
+                maxLength={MAX_POST_LENGTH}
+                required
+                placeholder="例：下一場例會有哪些來賓？／以後新夥伴都排在導師正後方"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-tb-faint">阿麒通常幾秒到半分鐘內回覆。</span>
+                <SubmitButton pendingText="阿麒思考中…">送出</SubmitButton>
+              </div>
+            </ActionForm>
+          </div>
+        </Card>
+
+        <div className="flex flex-col gap-5">
+          <Card title="AI" aside={status.configured ? <span className="tb-chip tb-chip-present">已設定</span> : <span className="tb-chip">未設定</span>}>
+            {status.configured ? (
+              <div className="flex flex-col gap-2">
                 <Stat
                   value={formatTokens(status.tokensToday)}
                   total={formatTokens(status.dailyTokenBudget)}
                   label="今天的 token 用量"
-                  hint="台灣時間 0 點重算。超過時，排程的工作會略過，幹部按的照常執行。"
-                  tone={overBudget ? 'bad' : undefined}
+                  tone={status.tokensToday >= status.dailyTokenBudget ? 'bad' : undefined}
                 />
-                <Stat value={status.runsToday} label="今天執行次數" />
+                <Link href="/console/a-qi/status" className="text-xs">
+                  看每一次工作的紀錄
+                </Link>
               </div>
-              <p className="text-xs text-tb-muted">
-                模型：讀群組 {status.models.digest}・例會準備和交流區 {status.models.studio}
-                {status.provider === 'fake' ? '（本機測試用的假模型）' : `・登入方式：${AUTH_LABEL[status.auth] ?? status.auth}`}
-              </p>
-              <ActionForm action={checkAgentAction}>
-                <SubmitButton plain pendingText="阿麒回覆中…">
-                  連線測試
-                </SubmitButton>
-              </ActionForm>
-            </>
-          ) : (
-            <p>
-              {AI_NOT_CONFIGURED_TEXT}擁有者在 Vercel 設定 <code>ANTHROPIC_API_KEY</code>，或設定身份聯合（
-              <code>ANTHROPIC_FEDERATION_RULE_ID</code>、<code>ANTHROPIC_ORGANIZATION_ID</code>），重新部署後，這裡會顯示用量，也可以做連線測試。
+            ) : (
+              <p className="text-sm">{AI_NOT_CONFIGURED_TEXT}</p>
+            )}
+          </Card>
+          <Card title="記憶">
+            <p className="text-sm">
+              阿麒記住了 <span className="tb-num font-semibold">{memoryCount}</span> 件事。
             </p>
-          )}
+            <Link href="/console/a-qi/memory" className="text-xs">
+              查看、修改或刪除
+            </Link>
+          </Card>
+          <Card title="之後會出現在這裡">
+            <p className="text-xs text-tb-muted">待確認的事項（阿麒從群組整理出來的來賓、請假、代理）和座位表草稿，會在下一批功能上線後顯示。</p>
+          </Card>
         </div>
-      </Card>
-
-      <Card title="最近的工作" bodyClassName="p-0">
-        {runs.length === 0 ? (
-          <div className="p-4">
-            <Empty title="阿麒還沒有做過任何工作" />
-          </div>
-        ) : (
-          <div className="tb-table-wrap">
-            <table className="tb-table">
-              <thead>
-                <tr>
-                  <th>時間</th>
-                  <th>工作</th>
-                  <th>來源</th>
-                  <th>模型</th>
-                  <th>輸入</th>
-                  <th>輸出</th>
-                  <th>狀態</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((run) => (
-                  <tr key={run.id}>
-                    <td className="text-xs text-tb-muted">{formatDateTime(run.startedAt)}</td>
-                    <td>{JOB_LABEL[run.job] ?? run.job}</td>
-                    <td className="text-xs">{TRIGGER_LABEL[run.trigger] ?? run.trigger}</td>
-                    <td className="text-xs">{run.model}</td>
-                    <td className="tb-num">
-                      {formatTokens(run.inputTokens + run.cacheWriteTokens + run.cacheReadTokens)}
-                      {run.cacheReadTokens > 0 ? <div className="text-[11px] text-tb-faint">快取 {formatTokens(run.cacheReadTokens)}</div> : null}
-                    </td>
-                    <td className="tb-num">{formatTokens(run.outputTokens)}</td>
-                    <td className="text-xs">
-                      {STATUS_LABEL[run.status] ?? run.status}
-                      {run.error ? <div className="max-w-[32ch] break-words text-tb-faint">{run.error}</div> : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+      </div>
     </div>
   );
 }

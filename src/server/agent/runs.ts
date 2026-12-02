@@ -32,8 +32,8 @@ export async function tokensUsedToday(now: Date = new Date()) {
 const BUDGET_NOTICE_ACTION = 'agent_budget_exceeded';
 
 /**
- * Tells leaders once a day that automatic work stopped for the budget.
- * Until 交流區 exists (AQ-003) the notice is an operation log entry.
+ * Tells leaders once a day, in 交流區's main thread, that automatic work stopped for the budget.
+ * The operation log entry is the once-a-day marker and the audit record.
  */
 export async function noticeBudgetExceededOnce(used: number, budget: number, job: string) {
   const already = await prisma.operationLog.findFirst({
@@ -47,6 +47,19 @@ export async function noticeBudgetExceededOnce(used: number, budget: number, job
     action: BUDGET_NOTICE_ACTION,
     targetType: 'AgentRun',
     metadata: { used, budget, job },
+  });
+  await prisma.agentPost.create({
+    data: {
+      threadKey: 'main',
+      author: '阿麒',
+      authorRole: 'a_qi',
+      kind: 'report',
+      body: `今天的 AI 用量已經到上限（${used.toLocaleString('zh-TW')} / ${budget.toLocaleString('zh-TW')} token），排程的工作先暫停，明天台灣時間 0 點恢復。幹部在這裡發文，阿麒照常回覆。`,
+      replyToId: null,
+      draftId: null,
+      noteIds: [],
+      runId: null,
+    },
   });
   return true;
 }

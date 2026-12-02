@@ -77,13 +77,15 @@ Status: Deployed and verified（2026-12-02，`main` 9f0ee4b，身份聯合）。
 
 ## AQ-003：工作室與交流區
 
-Status: Not started
+Status: Implemented locally（2026-12-02，branch `feat/a-qi-studio`）；未部署。報告：`docs/2_agent-input/generated/agent-loop/reports/a-qi-aq003-studio-20261202.md`
 
-- [ ] Prisma：`AgentPost`、`AgentMemory`。
-- [ ] `/console/a-qi`：主對話串、本日用量、待確認事項數、最近草稿。
-- [ ] 幹部發文 → `after()` 跑 Agent（`studio` 工具組，這一批先只有唯讀工具）→ 阿麒回覆。
-- [ ] 長期記憶：阿麒提議記住、幹部在 `/console/a-qi/memory` 修改和刪除。
-- [ ] console 導覽列加「阿麒工作室」。
+- [x] Prisma：`AgentPost`、`AgentMemory`。
+- [x] `/console/a-qi`：主對話串、本日用量。待確認事項數和最近草稿等 AQ-004、AQ-005。
+- [x] 幹部發文 → 阿麒在同一個請求裡回覆（`studio` 工具組：唯讀工具加 `propose_memory`）。沒有用 `after()`，原因見報告 §3。
+- [x] 長期記憶：阿麒在交流區記下偏好，幹部在 `/console/a-qi/memory` 修改、刪除、新增。
+- [x] 阿麒工作室分頁：交流區、群組、記憶、AI 狀態。
+- [x] 超過每日用量的通知改成在交流區發文。
+- [ ] 正式資料庫只建立 `AgentPost`、`AgentMemory` 的索引，部署，正式站驗收 ACC-007 §3（MANUAL_REQUIRED）。
 
 驗收：ACC-007 §3。
 

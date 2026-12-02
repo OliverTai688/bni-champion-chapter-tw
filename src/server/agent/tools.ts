@@ -13,6 +13,8 @@ export interface AgentToolContext {
   leaderName?: string | null;
   chatId?: string | null;
   eventKey?: string | null;
+  /** The leader's 交流區 post being answered; set by the server, used as the memory's source. */
+  sourcePostId?: string | null;
 }
 
 export interface AgentTool extends AgentToolSpec {

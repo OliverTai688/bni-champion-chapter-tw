@@ -23,6 +23,14 @@ export const fakeModel: AgentModel = {
       return required.length === 0;
     });
 
+    // A lasting preference in the last user turn goes to propose_memory, to exercise the memory flow.
+    const lastUser = [...request.turns].reverse().find((turn) => turn.role === 'user');
+    const preference = lastUser && lastUser.role === 'user' && lastUser.text.includes('以後') ? lastUser.text.replace(/^【[^】]*】/, '') : null;
+    if (!alreadyCalled && preference && request.tools.some((tool) => tool.name === 'propose_memory')) {
+      const call = { id: `fake-${Date.now()}`, name: 'propose_memory', input: { scope: 'seating', text: preference } };
+      return { assistant: { role: 'assistant', text: '', toolCalls: [call], raw: [call] }, stopReason: 'tool_use', usage, model: `fake:${request.model}` };
+    }
+
     if (!alreadyCalled && noArgTool) {
       const call = { id: `fake-${Date.now()}`, name: noArgTool.name, input: {} };
       return { assistant: { role: 'assistant', text: '', toolCalls: [call], raw: [call] }, stopReason: 'tool_use', usage, model: `fake:${request.model}` };

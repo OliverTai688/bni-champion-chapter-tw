@@ -1,0 +1,104 @@
+import 'server-only';
+
+import type { AgentPost } from '@prisma/client';
+import { taipeiDateKey } from '@/lib/tbx/labels';
+import { prisma } from '@/server/db/prisma';
+import { memoryPromptText } from '@/server/a-qi/memory';
+import { STUDIO_TOOLS } from '@/server/a-qi/studio-tools';
+import { AI_NOT_CONFIGURED_TEXT } from '@/server/agent/config';
+import { A_QI_STUDIO_PROMPT, dynamicContext } from '@/server/agent/prompts';
+import type { AgentTurn } from '@/server/agent/provider';
+import { runAgent } from '@/server/agent/run-agent';
+
+/** 交流區 (PRD-005 R4, ARC-009 §5.3). One shared thread per key; every leader sees the same posts. */
+
+export const MAIN_THREAD = 'main';
+export const A_QI_AUTHOR = '阿麒';
+export const MAX_POST_LENGTH = 2000;
+const HISTORY_POSTS = 30;
+const PAGE_POSTS = 50;
+
+export function isThreadKey(value: string) {
+  return value === MAIN_THREAD || /^event:\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+export async function listThreadPosts(threadKey: string, take = PAGE_POSTS) {
+  const posts = await prisma.agentPost.findMany({ where: { threadKey }, orderBy: { createdAt: 'desc' }, take });
+  return posts.reverse();
+}
+
+/** Leader posts become user turns, 阿麒's replies assistant turns. The history must start with a leader post. */
+function toTurns(posts: AgentPost[]): AgentTurn[] {
+  const turns: AgentTurn[] = [];
+  for (const post of posts) {
+    const body = post.body.slice(0, MAX_POST_LENGTH);
+    if (post.authorRole === 'leader') turns.push({ role: 'user', text: `【幹部 ${post.author}】${body}` });
+    else if (post.kind !== 'error' && turns.length > 0) turns.push({ role: 'assistant', text: body, toolCalls: [], raw: [{ type: 'text', text: body }] });
+  }
+  return turns;
+}
+
+/**
+ * Runs 阿麒 on a leader's post and saves the answer as a post in the same thread.
+ * Runs inside the leader's request (not after the response) so the Vercel OIDC token used for
+ * Claude sign-in comes from a live request.
+ */
+export async function replyToLeaderPost(postId: string, leaderName: string) {
+  const post = await prisma.agentPost.findUnique({ where: { id: postId } });
+  if (!post || post.authorRole !== 'leader') return null;
+
+  const history = await prisma.agentPost.findMany({
+    where: { threadKey: post.threadKey, createdAt: { lte: post.createdAt } },
+    orderBy: { createdAt: 'desc' },
+    take: HISTORY_POSTS,
+  });
+  const turns = toTurns(history.reverse());
+
+  const result = await runAgent({
+    job: 'studio_reply',
+    trigger: 'leader',
+    stableSystem: A_QI_STUDIO_PROMPT,
+    dynamicSystem: dynamicContext([
+      `今天是 ${taipeiDateKey()}（台灣時間）。`,
+      post.threadKey === MAIN_THREAD ? '這是交流區的主對話串。' : `這是 ${post.threadKey.slice('event:'.length)} 例會的對話串。`,
+      await memoryPromptText(),
+    ]),
+    prompt: turns,
+    tools: STUDIO_TOOLS,
+    context: { leaderName, sourcePostId: post.id },
+    maxRounds: 6,
+    maxTokens: 4000,
+    effort: 'medium',
+    timeoutMs: 100_000,
+  });
+
+  const reply =
+    result.status === 'ok'
+      ? { kind: 'reply', body: result.text || '（阿麒沒有回覆內容）', runId: result.runId }
+      : result.status === 'not_configured'
+        ? { kind: 'error', body: AI_NOT_CONFIGURED_TEXT, runId: null }
+        : result.status === 'skipped_budget'
+          ? { kind: 'error', body: '今天的 AI 用量已經到上限。', runId: result.runId }
+          : { kind: 'error', body: result.error, runId: result.runId };
+
+  return prisma.agentPost.create({
+    data: {
+      threadKey: post.threadKey,
+      author: A_QI_AUTHOR,
+      authorRole: 'a_qi',
+      kind: reply.kind,
+      body: reply.body.slice(0, 8000),
+      replyToId: post.id,
+      draftId: null,
+      noteIds: [],
+      runId: reply.runId,
+    },
+  });
+}
+
+/** A post 阿麒 writes on its own (reports, notices). */
+export function postAsAQi(threadKey: string, kind: string, body: string) {
+  return prisma.agentPost.create({
+    data: { threadKey, author: A_QI_AUTHOR, authorRole: 'a_qi', kind, body, replyToId: null, draftId: null, noteIds: [], runId: null },
+  });
+}

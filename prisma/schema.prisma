@@ -710,3 +710,35 @@ model AgentRun {
   @@index([job, startedAt])
   @@index([startedAt])
 }
+
+// 阿麒工作室的交流區（PRD-005 R4, ARC-009 §3.3）
+model AgentPost {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  threadKey  String // "main" 或 "event:<weekId>"
+  author     String // "阿麒" 或幹部的顯示名稱
+  authorRole String // a_qi | leader
+  kind       String // observation | proposal | report | question | reply | instruction | error
+  body       String
+  replyToId  String?  @db.ObjectId // 阿麒回覆的是哪一則幹部發文
+  draftId    String?  @db.ObjectId
+  noteIds    String[] @db.ObjectId
+  runId      String?  @db.ObjectId
+  createdAt  DateTime @default(now())
+
+  @@index([threadKey, createdAt])
+}
+
+// 長期記憶：幹部的偏好、分會慣例（PRD-005 R4.4）
+model AgentMemory {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  scope         String // seating | group | chapter | style
+  text          String
+  sourcePostIds String[] @db.ObjectId
+  createdBy     String // "阿麒" 或幹部名稱
+  updatedBy     String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([scope, isActive])
+}
