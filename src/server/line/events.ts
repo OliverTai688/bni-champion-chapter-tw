@@ -87,6 +87,23 @@ function helpText(origin: string) {
   ].join('\n');
 }
 
+/** Date of the event the seat map link opens (today's, else the next published one), e.g. 12月3日 週四. */
+async function seatMapDate() {
+  const event = await getFocusEvent({ publicOnly: true });
+  return event ? formatEventDate(event.date) : null;
+}
+
+function seatMapLine(origin: string, date: string | null) {
+  return date ? `目前是 ${date} 的座位表：${lineLink(origin, '/today')}` : `座位表：${lineLink(origin, '/today')}`;
+}
+
+/** Groups: check-in and personal seats happen in the 1:1 chat, where the rich menu has 簽到. */
+const CHECK_IN_VIA_FRIEND = `要簽到、查自己的座位，請加阿麒好友，在選單按「簽到」👉 ${A_QI_ADD_FRIEND_URL}`;
+
+async function groupSeatMapText(origin: string) {
+  return `${seatMapLine(origin, await seatMapDate())}\n\n${CHECK_IN_VIA_FRIEND}`;
+}
+
 function bindText(origin: string) {
   return `還沒綁定你的姓名。請點這裡選擇你的姓名，完成後打「簽到」就會直接幫你簽到：\n${lineLink(origin, '/login?next=/me')}`;
 }
@@ -156,7 +173,8 @@ async function handleUserText(event: LineEvent, userId: string, value: string, o
     const seat = member ? await getMemberSeat(member.id) : null;
     const when = seat ? (seat.isToday ? '今天' : formatEventDate(seat.date)) : '今天';
     const mine = seat?.seatLabel ? `${member?.displayName}，你${when}的座位是 ${seat.seatLabel}。\n\n` : '';
-    return reply(event, [text(`${mine}座位表：${lineLink(origin, '/today')}`)]);
+    const checkIn = member ? '\n\n要簽到，按選單的「簽到」或打「簽到」。' : '';
+    return reply(event, [text(`${mine}${seatMapLine(origin, await seatMapDate())}${checkIn}`)]);
   }
 
   if (matches(value, COMMANDS.deleteMine)) {
@@ -206,6 +224,10 @@ async function handleGroupText(
     return reply(event, [text(`請點這裡簽到 👉 ${lineLink(origin, '/today/check-in')}\n也可以私訊阿麒打「簽到」。`)]);
   }
 
+  // Asking for the seat map gets the same answer everywhere: which date, the link, and check-in via the 1:1 chat.
+  if (mentioned && matches(value.replace(/@\S*阿麒\S*/g, ''), COMMANDS.seat)) {
+    return reply(event, [text(await groupSeatMapText(origin))]);
+  }
   if (mentioned && chat.aiChatEnabled && !chat.leftAt) {
     const source = event.source;
     return answerGroupMention({
@@ -218,7 +240,7 @@ async function handleGroupText(
     });
   }
   if (mentioned) {
-    return reply(event, [text(`我在！今天的活動頁：${lineLink(origin, '/today')}\n簽到、查自己的座位，請加阿麒好友後私訊我 👉 ${A_QI_ADD_FRIEND_URL}`)]);
+    return reply(event, [text(`我在！${await groupSeatMapText(origin)}`)]);
   }
   // Everything else: stay quiet.
 }

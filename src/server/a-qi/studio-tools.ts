@@ -14,7 +14,8 @@ import {
 import { AiInputError, SEAT_TYPES, getSeatingContext, listAiEvents, previousGridSnapshot } from '@/server/ai/seating-service';
 import { getEventByKey, isEventPublic } from '@/server/tbx/events';
 import { currentTimeTool, objectSchema, type AgentTool } from '@/server/agent/tools';
-import { taipeiDateKey } from '@/lib/tbx/labels';
+import { A_QI_ADD_FRIEND_URL } from '@/lib/line-client';
+import { formatEventDate, taipeiDateKey } from '@/lib/tbx/labels';
 
 /**
  * The `studio` tool set (ARC-009 §7.1): read-only tools, `propose_memory` and the seat draft tools.
@@ -346,6 +347,9 @@ export const eventLinksTool: AgentTool = {
     return JSON.stringify({
       published: true,
       title: event.title,
+      date: formatEventDate(event.date),
+      checkIn: A_QI_ADD_FRIEND_URL,
+      note: '給座位表連結時，要說這是幾月幾號（date）的座位表，並附上 checkIn：加阿麒好友，在選單按「簽到」就能簽到、查自己的座位。',
       seatMap: `${base}/e/${slug}`,
       vote: `${base}/e/${key}/vote`,
       lottery: `${base}/e/${key}/lottery`,
