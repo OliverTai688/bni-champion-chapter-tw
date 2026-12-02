@@ -34,11 +34,14 @@ export function PlanWithRoles({
   highlightParticipationId,
   showNames = false,
   defaultShowRoles = false,
+  showLegend = true,
 }: {
   data: SeatPlanViewData;
   highlightParticipationId?: string | null;
   showNames?: boolean;
   defaultShowRoles?: boolean;
+  /** The list of each role and who holds it. Leaders asked to leave it off member pages. */
+  showLegend?: boolean;
 }) {
   const [showRoles, setShowRoles] = useState(defaultShowRoles);
   const hasRoles = data.seats.some((seat) => seat.roles.length > 0);
@@ -52,7 +55,7 @@ export function PlanWithRoles({
         </label>
       ) : null}
       <PlanView data={data} highlightParticipationId={highlightParticipationId} showNames={showNames} showRoles={showRoles} />
-      {showRoles ? <RoleLegend seats={data.seats} /> : null}
+      {showRoles && showLegend ? <RoleLegend seats={data.seats} /> : null}
     </div>
   );
 }
@@ -138,7 +141,6 @@ export function SeatFinder({ data, initialQuery = '' }: { data: SeatPlanViewData
         </label>
       ) : null}
       <PlanView data={data} highlightParticipationId={found?.participationId ?? null} showNames showRoles={showRoles} />
-      {showRoles ? <RoleLegend seats={data.seats} /> : null}
     </div>
   );
 }

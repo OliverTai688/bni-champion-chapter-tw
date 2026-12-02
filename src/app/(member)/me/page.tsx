@@ -84,7 +84,7 @@ export default async function MemberTodayPage() {
         ) : null}
 
         {/* Names and meeting roles (來賓、執事、值日…; no leadership titles), so members see who sits where. */}
-        {plan ? <PlanWithRoles data={withoutLeaderRoles(plan)} highlightParticipationId={mine?.id ?? null} showNames defaultShowRoles /> : null}
+        {plan ? <PlanWithRoles data={withoutLeaderRoles(plan)} highlightParticipationId={mine?.id ?? null} showNames defaultShowRoles showLegend={false} /> : null}
         {!plan && grid ? <GridView data={grid} highlightName={me.displayName} showStatus={false} /> : null}
 
         {today && mine?.status === 'expected' ? (
