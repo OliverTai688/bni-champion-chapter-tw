@@ -96,3 +96,10 @@ Keep filenames lowercase after the prefix and use hyphens.
 - `docs/02_architecture-and-rules/ARC-009_a-qi-studio-group-memory-and-meeting-prep-architecture.md` - message archive, digest and meeting-prep jobs, studio data models, draft-only tools.
 - `docs/05_execution-plans/PLN-008_a-qi-studio-group-memory-and-meeting-prep-batch-plan.md` - batches AQ-000 to AQ-006.
 - `docs/08_acceptance-and-qa/ACC-007_a-qi-studio-group-memory-and-meeting-prep-acceptance.md` - acceptance checklist.
+
+## Partner Knowledge And One-To-One Workbench Set (2026-12-02)
+
+- `docs/01_product-requirements/PRD-006_partner-knowledge-and-one-to-one-consultant-workbench.md` - 阿麒 learns each partner from the one-to-one forms; 品牌顧問 workbench for one-to-one recommendations (replaces PRD-005 R6.3).
+- `docs/02_architecture-and-rules/ARC-010_partner-knowledge-and-one-to-one-workbench-architecture.md` - form import, MemberProfile, consultant signals, pair scoring, stricter profile access, 阿麒 tools.
+- `docs/05_execution-plans/PLN-009_partner-knowledge-and-one-to-one-workbench-batch-plan.md` - batches PK-000 to PK-004 and CW-001 to CW-007.
+- `docs/08_acceptance-and-qa/ACC-008_partner-knowledge-and-one-to-one-workbench-acceptance.md` - acceptance checklist.

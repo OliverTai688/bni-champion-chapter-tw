@@ -214,7 +214,7 @@ model AgentRun {
   6. 呼叫 `evaluateGridArrangement`。有錯誤就把錯誤交回模型修正，最多 3 輪。
   7. 存成 `AgentDraft`。舊的草稿標為 `superseded`。
   8. 在 `event:<weekId>` 對話串發回報，附上還要決定的事。
-- 也可以順便產出來賓名單草稿（R6.1）和一對一配對建議（R6.3）。
+- 也可以順便產出來賓名單草稿（R6.1）。一對一配對建議（R6.3）改由 ARC-010 處理。
 
 ### 5.3 交流區回覆（studio reply）
 
