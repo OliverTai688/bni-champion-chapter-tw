@@ -1,6 +1,10 @@
 import 'server-only';
 
 import Anthropic from '@anthropic-ai/sdk';
+import { oidcFederationProvider } from '@anthropic-ai/sdk/lib/credentials/oidc-federation';
+import { WorkloadIdentityError } from '@anthropic-ai/sdk/lib/credentials/types';
+import { getVercelOidcToken } from '@vercel/oidc';
+import { getAgentAuthMode } from '@/server/agent/config';
 import type {
   AgentModel,
   AgentModelRequest,
@@ -19,11 +23,35 @@ import type {
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 const REQUEST_TIMEOUT_MS = 90_000;
 
+const API_BASE_URL = 'https://api.anthropic.com';
+
 let client: Anthropic | null = null;
 
+/**
+ * With an API key the SDK reads ANTHROPIC_API_KEY itself. With federation, each token exchange asks
+ * Vercel for this deployment's OIDC token (from the current request) and trades it for a Claude token;
+ * the SDK caches that token and exchanges again shortly before it expires.
+ * The SDK retries 429, 5xx and connection errors either way.
+ */
 function getClient() {
-  // Reads ANTHROPIC_API_KEY from the environment. The SDK retries 429, 5xx and connection errors.
-  client ??= new Anthropic({ maxRetries: 2, timeout: REQUEST_TIMEOUT_MS });
+  if (client) return client;
+  const options = { maxRetries: 2, timeout: REQUEST_TIMEOUT_MS };
+  if (getAgentAuthMode() === 'federation') {
+    client = new Anthropic({
+      ...options,
+      credentials: oidcFederationProvider({
+        identityTokenProvider: () => getVercelOidcToken(),
+        federationRuleId: process.env.ANTHROPIC_FEDERATION_RULE_ID!.trim(),
+        organizationId: process.env.ANTHROPIC_ORGANIZATION_ID!.trim(),
+        serviceAccountId: process.env.ANTHROPIC_SERVICE_ACCOUNT_ID?.trim() || undefined,
+        workspaceId: process.env.ANTHROPIC_WORKSPACE_ID?.trim() || undefined,
+        baseURL: API_BASE_URL,
+        fetch: globalThis.fetch,
+      }),
+    });
+  } else {
+    client = new Anthropic(options);
+  }
   return client;
 }
 
@@ -123,7 +151,14 @@ export const anthropicModel: AgentModel = {
 
 /** Short, secret-free description of an API failure for AgentRun.error. */
 export function describeAnthropicError(error: unknown) {
-  if (error instanceof Anthropic.AuthenticationError) return 'anthropic: authentication failed (check ANTHROPIC_API_KEY)';
+  // Federation failures carry the token endpoint's own explanation; the identity token is never in it.
+  if (error instanceof WorkloadIdentityError) return `anthropic federation: ${error.message.slice(0, 400)}`;
+  if (error instanceof Error && error.name === 'AccessTokenMissingError') return 'anthropic federation: no Vercel OIDC token (is OIDC on for this project?)';
+  if (error instanceof Anthropic.AuthenticationError) {
+    return getAgentAuthMode() === 'federation'
+      ? 'anthropic: authentication failed (check the federation rule and workspace)'
+      : 'anthropic: authentication failed (check ANTHROPIC_API_KEY)';
+  }
   if (error instanceof Anthropic.PermissionDeniedError) return 'anthropic: permission denied';
   if (error instanceof Anthropic.RateLimitError) return 'anthropic: rate limited';
   if (error instanceof Anthropic.BadRequestError) return `anthropic: bad request: ${error.message.slice(0, 300)}`;

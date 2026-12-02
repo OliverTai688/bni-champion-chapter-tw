@@ -26,6 +26,8 @@ const STATUS_LABEL: Record<string, string> = {
   skipped_budget: '超過今日用量，略過',
 };
 
+const AUTH_LABEL: Record<string, string> = { api_key: 'API 金鑰', federation: '身份聯合（Vercel OIDC）' };
+
 const TRIGGER_LABEL: Record<string, string> = { cron: '排程', leader: '幹部', webhook: 'LINE' };
 
 function formatTokens(value: number) {
@@ -72,7 +74,7 @@ export default async function AQiStudioPage() {
               </div>
               <p className="text-xs text-tb-muted">
                 模型：讀群組 {status.models.digest}・例會準備和交流區 {status.models.studio}
-                {status.provider === 'fake' ? '（本機測試用的假模型）' : ''}
+                {status.provider === 'fake' ? '（本機測試用的假模型）' : `・登入方式：${AUTH_LABEL[status.auth] ?? status.auth}`}
               </p>
               <ActionForm action={checkAgentAction}>
                 <SubmitButton plain pendingText="阿麒回覆中…">
@@ -82,7 +84,8 @@ export default async function AQiStudioPage() {
             </>
           ) : (
             <p>
-              {AI_NOT_CONFIGURED_TEXT}擁有者在 Vercel 設定 <code>ANTHROPIC_API_KEY</code> 並重新部署後，這裡會顯示用量，也可以做連線測試。
+              {AI_NOT_CONFIGURED_TEXT}擁有者在 Vercel 設定 <code>ANTHROPIC_API_KEY</code>，或設定身份聯合（
+              <code>ANTHROPIC_FEDERATION_RULE_ID</code>、<code>ANTHROPIC_ORGANIZATION_ID</code>），重新部署後，這裡會顯示用量，也可以做連線測試。
             </p>
           )}
         </div>

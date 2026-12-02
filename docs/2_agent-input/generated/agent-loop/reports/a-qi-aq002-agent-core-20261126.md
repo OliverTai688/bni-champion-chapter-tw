@@ -3,7 +3,7 @@
 Date: 2026-11-26
 Batch / slice: PLN-008 AQ-002 Agent 核心（Claude）
 Branch: `feat/a-qi-agent-core`（based on `main` e6aa198）
-Status: Implemented locally，未部署
+Status: Deployed（2026-11-26，`main` 26ffa52）；身份聯合支援 2026-12-02 上線
 
 ## 1. User-Visible Result
 
@@ -103,6 +103,23 @@ git diff --check                      # clean
 2. 擁有者在 Claude Console 建立 API key，設定到 Vercel 的 `ANTHROPIC_API_KEY`（Production）。可以另外設定 `AGENT_DAILY_TOKEN_BUDGET`。
 3. 合併到 `main` 並部署，然後到 `/console/a-qi` 按「連線測試」。
 
-## 8. Recommended Next Task
+## 8. 身份聯合（Workload Identity Federation）
+
+擁有者的 Claude Console 可能要求用身份聯合，不能用 API 金鑰。所以加了第二種登入方式（branch `feat/a-qi-federation`）。
+
+- 有 `ANTHROPIC_API_KEY` 時用金鑰。沒有金鑰、但有 `ANTHROPIC_FEDERATION_RULE_ID` 和 `ANTHROPIC_ORGANIZATION_ID` 時，用身份聯合。`ANTHROPIC_SERVICE_ACCOUNT_ID`、`ANTHROPIC_WORKSPACE_ID` 可以不設。
+- 每次換 token 時，用 `@vercel/oidc` 的 `getVercelOidcToken()` 取得這次請求的 Vercel OIDC token，再用 SDK 的 `oidcFederationProvider` 換成 Claude 的短期 token。SDK 會快取 token，快到期才重新換。
+- Vercel 的 issuer（team 模式）：`https://oidc.vercel.com/oliver-tais-projects`。已確認 discovery 文件公開可讀。
+- Production 部署的 `sub`：`owner:oliver-tais-projects:project:bni-champion-chapter-tw:environment:production`。`aud` 預設為 `https://vercel.com/oliver-tais-projects`。
+- 工作室首頁顯示目前的登入方式。
+- 本機測試（2026-11-26）：用假的 rule ID 和 organization ID 按連線測試。因為本機沒有 Vercel OIDC token，這次工作記為失敗，錯誤寫明缺少 `x-vercel-oidc-token`，沒有送出任何請求到 Anthropic。
+- 2026-12-02：原本的暫存 worktree 被系統清掉，還沒 commit 的改動遺失，依同樣的內容重做後立刻 commit。
+
+沒有驗證（MANUAL_REQUIRED）：
+
+- 實際換 token 成功。要等擁有者在 Claude Console 建好 federation rule，在 Vercel 設好 ID 之後，按連線測試。
+- 在 `after()` 裡面取得 OIDC token。Vercel 文件沒有寫到這種情況。目前只有幹部按的連線測試會用到 AI，那是一般的請求。AQ-003 用到 `after()` 時要再確認。
+
+## 9. Recommended Next Task
 
 AQ-003（工作室與交流區）：`AgentPost`、`AgentMemory`、主對話串，以及把超過預算的通知改成在交流區發文。

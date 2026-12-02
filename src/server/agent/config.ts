@@ -13,10 +13,27 @@ const DEFAULT_MODEL_DIGEST = 'claude-haiku-5-5';
 const DEFAULT_MODEL_STUDIO = 'claude-sonnet-5-5';
 const DEFAULT_DAILY_TOKEN_BUDGET = 2_000_000;
 
+/**
+ * How the Claude adapter signs in:
+ * - `api_key`: ANTHROPIC_API_KEY.
+ * - `federation`: Workload Identity Federation. Vercel's OIDC token for this deployment is exchanged
+ *   for a short-lived Claude token; needs ANTHROPIC_FEDERATION_RULE_ID and ANTHROPIC_ORGANIZATION_ID
+ *   (ANTHROPIC_SERVICE_ACCOUNT_ID and ANTHROPIC_WORKSPACE_ID are optional).
+ * An API key wins when both are set, as in the SDK.
+ */
+export type AgentAuthMode = 'api_key' | 'federation' | 'none';
+
+export function getAgentAuthMode(): AgentAuthMode {
+  if (process.env.ANTHROPIC_API_KEY?.trim()) return 'api_key';
+  if (process.env.ANTHROPIC_FEDERATION_RULE_ID?.trim() && process.env.ANTHROPIC_ORGANIZATION_ID?.trim()) return 'federation';
+  return 'none';
+}
+
 export interface AgentConfig {
   provider: AgentProviderName;
-  /** False when the provider has no key: 阿麒 answers「AI 未設定」and skips model work. */
+  /** False when the provider cannot sign in: 阿麒 answers「AI 未設定」and skips model work. */
   configured: boolean;
+  auth: AgentAuthMode;
   models: { digest: string; studio: string };
   dailyTokenBudget: number;
 }
@@ -30,9 +47,11 @@ export function getAgentConfig(): AgentConfig {
   const requested = (process.env.AGENT_PROVIDER ?? 'anthropic').trim().toLowerCase();
   // The fake provider answers without a network call. It exists for local checks only.
   const provider: AgentProviderName = requested === 'fake' && process.env.NODE_ENV !== 'production' ? 'fake' : 'anthropic';
+  const auth = getAgentAuthMode();
   return {
     provider,
-    configured: provider === 'fake' || Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
+    configured: provider === 'fake' || auth !== 'none',
+    auth,
     models: {
       digest: process.env.AGENT_MODEL_DIGEST?.trim() || DEFAULT_MODEL_DIGEST,
       studio: process.env.AGENT_MODEL_STUDIO?.trim() || DEFAULT_MODEL_STUDIO,

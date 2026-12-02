@@ -53,6 +53,7 @@ export async function noticeBudgetExceededOnce(used: number, budget: number, job
 
 export interface AgentStatus {
   configured: boolean;
+  auth: string;
   provider: string;
   models: { digest: string; studio: string };
   dailyTokenBudget: number;
@@ -69,6 +70,7 @@ export async function getAgentStatus(): Promise<AgentStatus> {
   ]);
   return {
     configured: config.configured,
+    auth: config.auth,
     provider: config.provider,
     models: config.models,
     dailyTokenBudget: config.dailyTokenBudget,
