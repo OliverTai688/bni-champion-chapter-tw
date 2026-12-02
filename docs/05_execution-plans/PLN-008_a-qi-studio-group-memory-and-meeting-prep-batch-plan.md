@@ -69,7 +69,7 @@ Status: Deployed and verified（2026-12-02，`main` 9f0ee4b，身份聯合）。
 - [x] 沒有金鑰時，回傳「AI 未設定」，不影響記錄和快速指令。
 - [x] 固定內容使用 prompt caching。
 - [x] `/console/a-qi`：AI 狀態、今日用量、連線測試、最近的工作。
-- [ ] 超過預算的通知目前寫在操作紀錄，AQ-003 改成在交流區發文。
+- [x] 超過預算的通知改成在交流區發文（AQ-003）。
 - [x] 正式資料庫只建立 `AgentRun` 的索引（2026-11-26）。
 - [x] 用身份聯合（Vercel OIDC）取代 API 金鑰，正式站連線測試成功（2026-12-02）。
 
@@ -77,7 +77,7 @@ Status: Deployed and verified（2026-12-02，`main` 9f0ee4b，身份聯合）。
 
 ## AQ-003：工作室與交流區
 
-Status: Implemented locally（2026-12-02，branch `feat/a-qi-studio`）；未部署。報告：`docs/2_agent-input/generated/agent-loop/reports/a-qi-aq003-studio-20261202.md`
+Status: Deployed and verified（2026-12-02，`main` de8d9c4）。報告：`docs/2_agent-input/generated/agent-loop/reports/a-qi-aq003-studio-20261202.md`
 
 - [x] Prisma：`AgentPost`、`AgentMemory`。
 - [x] `/console/a-qi`：主對話串、本日用量。待確認事項數和最近草稿等 AQ-004、AQ-005。
@@ -85,7 +85,8 @@ Status: Implemented locally（2026-12-02，branch `feat/a-qi-studio`）；未部
 - [x] 長期記憶：阿麒在交流區記下偏好，幹部在 `/console/a-qi/memory` 修改、刪除、新增。
 - [x] 阿麒工作室分頁：交流區、群組、記憶、AI 狀態。
 - [x] 超過每日用量的通知改成在交流區發文。
-- [ ] 正式資料庫只建立 `AgentPost`、`AgentMemory` 的索引，部署，正式站驗收 ACC-007 §3（MANUAL_REQUIRED）。
+- [x] 正式資料庫只建立 `AgentPost`、`AgentMemory` 的索引，部署，正式站驗收 ACC-007 §3（2026-12-02，報告 §7.1）。
+- [ ] 另一位幹部同時看到同一個對話串（MANUAL_REQUIRED，需要第二位幹部）。
 
 驗收：ACC-007 §3。
 
