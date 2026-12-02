@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { AgentPost } from '@prisma/client';
+import { stripMarkdown } from '@/lib/plain-text';
 import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { memoryPromptText } from '@/server/a-qi/memory';
@@ -74,7 +75,7 @@ export async function replyToLeaderPost(postId: string, leaderName: string) {
 
   const reply =
     result.status === 'ok'
-      ? { kind: 'reply', body: result.text || '（阿麒沒有回覆內容）', runId: result.runId }
+      ? { kind: 'reply', body: stripMarkdown(result.text) || '（阿麒沒有回覆內容）', runId: result.runId }
       : result.status === 'not_configured'
         ? { kind: 'error', body: AI_NOT_CONFIGURED_TEXT, runId: null }
         : result.status === 'skipped_budget'

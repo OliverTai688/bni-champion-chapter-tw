@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ActionForm, AutoRefresh, SubmitButton } from '@/components/tbx/client';
 import { LeaderOnlyNotice } from '@/components/tbx/members/leader-only';
 import { Card, Empty, PageHeader, Stat } from '@/components/tbx/ui';
+import { stripMarkdown } from '@/lib/plain-text';
 import { formatDateTime } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { MAIN_THREAD, MAX_POST_LENGTH, listThreadPosts } from '@/server/a-qi/studio';
@@ -62,7 +63,7 @@ export default async function AQiStudioPage() {
                       {KIND_LABEL[post.kind] ? <span className="tb-chip tb-chip-plain">{KIND_LABEL[post.kind]}</span> : null}
                       <span>{formatDateTime(post.createdAt)}</span>
                     </div>
-                    <p className={`whitespace-pre-wrap break-words text-sm ${post.kind === 'error' ? 'text-tb-faint' : ''}`}>{post.body}</p>
+                    <p className={`whitespace-pre-wrap break-words text-sm ${post.kind === 'error' ? 'text-tb-faint' : ''}`}>{fromAQi ? stripMarkdown(post.body) : post.body}</p>
                   </li>
                 );
               })}
