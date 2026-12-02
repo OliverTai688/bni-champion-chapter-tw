@@ -33,6 +33,8 @@ export const LEADERSHIP_ROLES = [
   // The chapter's 品牌成長 position (the "品牌顧問" in PRD-006): helps partners connect and find business,
   // recommends one-to-ones. Always part of the leadership team (PRD-006 Q1, Q2).
   '品牌成長',
+  // Leadership team members without one of the named positions (owner's choice, 2026-12-02).
+  '領導團隊',
 ] as const;
 
 export const CONSULTANT_ROLE = '品牌成長';
