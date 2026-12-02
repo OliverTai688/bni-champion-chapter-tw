@@ -7,9 +7,10 @@ import { prisma } from '@/server/db/prisma';
 import { memoryPromptText } from '@/server/a-qi/memory';
 import { STUDIO_TOOLS } from '@/server/a-qi/studio-tools';
 import { AI_NOT_CONFIGURED_TEXT } from '@/server/agent/config';
-import { A_QI_STUDIO_PROMPT, dynamicContext } from '@/server/agent/prompts';
+import { dynamicContext, studioSystemPrompt } from '@/server/agent/prompts';
 import type { AgentTurn } from '@/server/agent/provider';
 import { runAgent } from '@/server/agent/run-agent';
+import type { AgentToolContext } from '@/server/agent/tools';
 
 /** 交流區 (PRD-005 R4, ARC-009 §5.3). One shared thread per key; every leader sees the same posts. */
 
@@ -19,8 +20,19 @@ export const MAX_POST_LENGTH = 2000;
 const HISTORY_POSTS = 30;
 const PAGE_POSTS = 50;
 
+/** Leaves room under the 300 s function limit for saving the reply. */
+export const STUDIO_TIMEOUT_MS = 250_000;
+
 export function isThreadKey(value: string) {
   return value === MAIN_THREAD || /^event:\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+export function eventThreadKey(eventKey: string) {
+  return `event:${eventKey}`;
+}
+
+export function eventKeyOfThread(threadKey: string) {
+  return threadKey.startsWith('event:') ? threadKey.slice('event:'.length) : null;
 }
 
 export async function listThreadPosts(threadKey: string, take = PAGE_POSTS) {
@@ -54,23 +66,26 @@ export async function replyToLeaderPost(postId: string, leaderName: string) {
     take: HISTORY_POSTS,
   });
   const turns = toTurns(history.reverse());
+  const eventKey = eventKeyOfThread(post.threadKey);
+  const context: AgentToolContext = { leaderName, sourcePostId: post.id, eventKey, savedDraftIds: [] };
 
   const result = await runAgent({
     job: 'studio_reply',
     trigger: 'leader',
-    stableSystem: A_QI_STUDIO_PROMPT,
+    stableSystem: studioSystemPrompt(),
     dynamicSystem: dynamicContext([
       `今天是 ${taipeiDateKey()}（台灣時間）。`,
-      post.threadKey === MAIN_THREAD ? '這是交流區的主對話串。' : `這是 ${post.threadKey.slice('event:'.length)} 例會的對話串。`,
+      eventKey ? `這是 ${eventKey} 例會的對話串，eventKey 是 ${eventKey}。` : '這是交流區的主對話串。',
       await memoryPromptText(),
     ]),
     prompt: turns,
     tools: STUDIO_TOOLS,
-    context: { leaderName, sourcePostId: post.id },
-    maxRounds: 6,
-    maxTokens: 4000,
+    context,
+    // Drafting a seat map takes several tool calls and a long tool input.
+    maxRounds: 10,
+    maxTokens: 16_000,
     effort: 'medium',
-    timeoutMs: 100_000,
+    timeoutMs: STUDIO_TIMEOUT_MS,
   });
 
   const reply =
@@ -90,7 +105,7 @@ export async function replyToLeaderPost(postId: string, leaderName: string) {
       kind: reply.kind,
       body: reply.body.slice(0, 8000),
       replyToId: post.id,
-      draftId: null,
+      draftId: context.savedDraftIds?.at(-1) ?? null,
       noteIds: [],
       runId: reply.runId,
     },
@@ -98,8 +113,18 @@ export async function replyToLeaderPost(postId: string, leaderName: string) {
 }
 
 /** A post 阿麒 writes on its own (reports, notices). */
-export function postAsAQi(threadKey: string, kind: string, body: string) {
+export function postAsAQi(threadKey: string, kind: string, body: string, links: { draftId?: string | null; runId?: string | null } = {}) {
   return prisma.agentPost.create({
-    data: { threadKey, author: A_QI_AUTHOR, authorRole: 'a_qi', kind, body, replyToId: null, draftId: null, noteIds: [], runId: null },
+    data: {
+      threadKey,
+      author: A_QI_AUTHOR,
+      authorRole: 'a_qi',
+      kind,
+      body,
+      replyToId: null,
+      draftId: links.draftId ?? null,
+      noteIds: [],
+      runId: links.runId ?? null,
+    },
   });
 }

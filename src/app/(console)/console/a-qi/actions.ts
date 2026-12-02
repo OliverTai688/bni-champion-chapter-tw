@@ -5,6 +5,8 @@ import { A_QI_BASE_PROMPT } from '@/server/agent/prompts';
 import { runAgent } from '@/server/agent/run-agent';
 import { currentTimeTool } from '@/server/agent/tools';
 import { prisma } from '@/server/db/prisma';
+import { adoptSeatDraft, discardSeatDraft } from '@/server/a-qi/drafts';
+import { runMeetingPrep } from '@/server/a-qi/meeting-prep';
 import { MAX_MEMORY_LENGTH, isMemoryScope } from '@/server/a-qi/memory';
 import { MAIN_THREAD, MAX_POST_LENGTH, isThreadKey, replyToLeaderPost } from '@/server/a-qi/studio';
 import { fail, isObjectId, ok, text, type ActionState } from '@/server/tbx/action';
@@ -53,9 +55,9 @@ export async function postToThreadAction(_prev: ActionState, formData: FormData)
     const post = await prisma.agentPost.create({
       data: { threadKey, author, authorRole: 'leader', kind: 'instruction', body, replyToId: null, draftId: null, noteIds: [], runId: null },
     });
-    revalidatePath('/console/a-qi');
+    revalidatePath('/console/a-qi', 'layout');
     await replyToLeaderPost(post.id, author);
-    revalidatePath('/console/a-qi');
+    revalidatePath('/console/a-qi', 'layout');
     revalidatePath('/console/a-qi/memory');
     return ok('');
   } catch (error) {
@@ -119,6 +121,49 @@ export async function deleteMemoryAction(_prev: ActionState, formData: FormData)
     });
     revalidatePath('/console/a-qi/memory');
     return ok('已刪除。');
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** 「現在排」: 阿麒 drafts one meeting's seat map now and reports in that meeting's thread. */
+export async function runMeetingPrepAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const viewer = await requireLeader();
+    const eventKey = text(formData, 'eventKey');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(eventKey)) throw new Error('找不到這場例會。');
+    const result = await runMeetingPrep({ eventKey, trigger: 'leader', leaderName: viewer.leaderName || '幹部' });
+    revalidatePath('/console/a-qi', 'layout');
+    if (result.status === 'ok') return ok('草稿做好了，阿麒的說明在下面的對話串。');
+    return fail(new Error(result.message));
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** A leader adopts a seat draft: it is checked again and saved as a new official seat map version. */
+export async function adoptDraftAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const viewer = await requireLeader();
+    const id = text(formData, 'id');
+    if (!isObjectId(id)) throw new Error('找不到這份草稿。');
+    const result = await adoptSeatDraft(id, viewer.leaderName || '幹部', { overwrite: text(formData, 'overwrite') === '1' });
+    revalidatePath('/console/a-qi', 'layout');
+    revalidatePath('/console/events', 'layout');
+    return ok(`已採用，正式座位表現在是第 ${result.seatMapVersion} 版。`);
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function discardDraftAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const viewer = await requireLeader();
+    const id = text(formData, 'id');
+    if (!isObjectId(id)) throw new Error('找不到這份草稿。');
+    await discardSeatDraft(id, viewer.leaderName || '幹部');
+    revalidatePath('/console/a-qi', 'layout');
+    return ok('已標成不採用。');
   } catch (error) {
     return fail(error);
   }

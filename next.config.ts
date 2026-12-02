@@ -1,10 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // The AI seating API serves the chapter rule book from docs/rule.md.
+  // The seating playbook is read at run time by the AI seating API and 阿麒 (ARC-009 §6).
   outputFileTracingIncludes: {
-    "/api/mcp": ["./docs/rule.md"],
-    "/api/v1/ai/**": ["./docs/rule.md"],
+    "/api/mcp": ["./docs/02_architecture-and-rules/seating-playbook.md"],
+    "/api/v1/ai/**": ["./docs/02_architecture-and-rules/seating-playbook.md"],
+    "/api/cron/a-qi/**": ["./docs/02_architecture-and-rules/seating-playbook.md"],
+    "/console/a-qi": ["./docs/02_architecture-and-rules/seating-playbook.md"],
+    "/console/a-qi/**": ["./docs/02_architecture-and-rules/seating-playbook.md"],
   },
   // The older pages now live in the chamber toolbox. Every old address keeps
   // working: printed QR codes point at /w/<slug>, which /e/<key> also resolves.

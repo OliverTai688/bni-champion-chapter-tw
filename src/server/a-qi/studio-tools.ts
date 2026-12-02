@@ -2,13 +2,24 @@ import 'server-only';
 
 import { prisma } from '@/server/db/prisma';
 import { MAX_MEMORY_LENGTH, MEMORY_SCOPES, isMemoryScope } from '@/server/a-qi/memory';
-import { getSeatingContext, listAiEvents } from '@/server/ai/seating-service';
+import {
+  draftContent,
+  draftReasons,
+  draftReport,
+  evaluateSeatDraft,
+  getOpenSeatDraft,
+  saveSeatDraft,
+  type SeatDraftReport,
+} from '@/server/a-qi/drafts';
+import { AiInputError, SEAT_TYPES, getSeatingContext, listAiEvents, previousGridSnapshot } from '@/server/ai/seating-service';
+import { getEventByKey } from '@/server/tbx/events';
 import { currentTimeTool, objectSchema, type AgentTool } from '@/server/agent/tools';
 import { taipeiDateKey } from '@/lib/tbx/labels';
 
 /**
- * The `studio` tool set for this batch (ARC-009 §7.1): read-only tools plus `propose_memory`,
- * which only writes 阿麒's own memory table. Nothing here writes seat maps or sends LINE messages.
+ * The `studio` tool set (ARC-009 §7.1): read-only tools, `propose_memory` and the seat draft tools.
+ * They only write 阿麒's own tables (memory, drafts). Nothing here writes the official seat map or
+ * sends LINE messages: adopting a draft is a leader's server action.
  */
 
 function asObject(input: unknown): Record<string, unknown> {
@@ -43,12 +54,159 @@ function addDays(dateKey: string, days: number) {
 
 const seatingContextTool: AgentTool = {
   name: 'get_seating_context',
-  description: '取得一場活動的座位資訊：出席與請假、會員的產業和目標客戶、目前的座位表、座位規則。eventKey 從 list_events 取得。',
+  description:
+    '取得一場例會排座位需要的資料：出席、請假、代理、來賓（行業、引薦人、執事）、會員的產業和目標客戶、這場目前的正式座位表，以及上一場例會的座位表（主持團、會員順序、英雄榜的起點）。eventKey 從 list_events 取得。',
   inputSchema: objectSchema({ eventKey: { type: 'string', description: '活動的 eventKey，例如 2026-12-03' } }),
   async run(input) {
     const eventKey = stringField(input, 'eventKey', 40);
     if (!eventKey) throw new Error('請提供 eventKey。');
-    return JSON.stringify(await getSeatingContext(eventKey));
+    const context = await getSeatingContext(eventKey);
+    const previousWeek = context.grid ? null : await previousGridSnapshot(eventKey);
+    // The playbook is already in the system prompt; leave the rule text and spatial plan out.
+    return JSON.stringify({
+      event: context.event,
+      members: context.members,
+      attendance: context.attendance,
+      currentGrid: context.grid
+        ? { version: context.grid.version, topRoles: context.grid.topRoles, rows: context.grid.rows, heroes: context.grid.heroes }
+        : null,
+      previousWeek,
+      note: context.grid
+        ? '這場已經有正式座位表（currentGrid）。草稿以它為起點，只做需要的修改。'
+        : '這場還沒有正式座位表。以 previousWeek 為起點：主持團和會員順序沿用，再依這週的出席、來賓、代理調整。',
+    });
+  },
+};
+
+const seatSchema = {
+  type: 'object',
+  properties: {
+    name: { type: 'string', description: '姓名；空字串表示空位' },
+    type: { type: 'string', enum: [...SEAT_TYPES], description: 'member 會員、guest 來賓、host 執事、proxy 代理人、sound 音控、duty 值日生、photo 攝影' },
+    guestNumber: { type: 'string', description: '來賓的賓號，例如 賓1；不是來賓就填空字串' },
+    hostFor: { type: 'string', description: '執事負責的賓號，例如 賓1；不是執事就填空字串' },
+  },
+  required: ['name', 'type', 'guestNumber', 'hostFor'],
+  additionalProperties: false,
+};
+
+const arrangementSchema = {
+  type: 'object',
+  description: '整份座位表',
+  properties: {
+    topRoles: {
+      type: 'array',
+      description: '主持團 5 人：活動協調、財務秘書、主席、副主席、教育協調',
+      items: {
+        type: 'object',
+        properties: { role: { type: 'string' }, name: { type: 'string' } },
+        required: ['role', 'name'],
+        additionalProperties: false,
+      },
+    },
+    rows: { type: 'array', description: '由前到後的每一列，每列 4 格（欄 0 到 3）', items: { type: 'array', items: seatSchema } },
+    heroes: { type: 'array', description: '英雄榜，依序；沒有就給空陣列', items: { type: 'string' } },
+  },
+  required: ['topRoles', 'rows', 'heroes'],
+  additionalProperties: false,
+};
+
+function reportForModel(report: SeatDraftReport) {
+  return {
+    ok: report.ok,
+    score: report.score,
+    problems: [
+      ...report.ruleIssues.map((issue) => ({ severity: issue.severity, seat: issue.seat ?? null, message: `${issue.title}：${issue.message}` })),
+      ...report.attendanceIssues.map((issue) => ({ severity: issue.severity, seat: issue.seat ?? null, message: issue.message })),
+    ].slice(0, 40),
+  };
+}
+
+function inputError(error: unknown): never {
+  if (error instanceof AiInputError) throw new Error(error.message);
+  throw error;
+}
+
+const getSeatDraftTool: AgentTool = {
+  name: 'get_seat_draft',
+  description: '取得一場例會目前待採用的座位表草稿（最新一版）：內容、檢查結果、理由、需要決定的事。修改草稿前先讀。',
+  inputSchema: objectSchema({ eventKey: { type: 'string', description: '活動的 eventKey' } }),
+  async run(input) {
+    const eventKey = stringField(input, 'eventKey', 40);
+    const event = eventKey ? await getEventByKey(eventKey) : null;
+    if (!event) throw new Error('找不到這場活動。');
+    const draft = await getOpenSeatDraft(event.id);
+    if (!draft) return JSON.stringify({ draft: null, note: '這場沒有待採用的草稿。' });
+    const report = draftReport(draft);
+    return JSON.stringify({
+      draft: {
+        id: draft.id,
+        version: draft.version,
+        summary: draft.summary,
+        arrangement: draftContent(draft),
+        rationale: draftReasons(draft),
+        openQuestions: draft.openQuestions,
+        check: report ? reportForModel(report) : null,
+      },
+    });
+  },
+};
+
+const checkSeatDraftTool: AgentTool = {
+  name: 'check_seat_draft',
+  description: '檢查一份座位表安排（不會存）：重複的人、請假的人、代理、執事位置、分會規則。存成草稿前先檢查，有 error 就修正。',
+  inputSchema: objectSchema({ eventKey: { type: 'string', description: '活動的 eventKey' }, arrangement: arrangementSchema }),
+  async run(input) {
+    const eventKey = stringField(input, 'eventKey', 40);
+    if (!eventKey) throw new Error('請提供 eventKey。');
+    const { report } = await evaluateSeatDraft(eventKey, asObject(input).arrangement).catch(inputError);
+    return JSON.stringify(reportForModel(report));
+  },
+};
+
+const saveSeatDraftTool: AgentTool = {
+  name: 'save_seat_draft',
+  description:
+    '把座位表存成新一版草稿（舊的草稿會標成被取代）。草稿不會影響正式座位表，要幹部在網站上按「採用」才會生效。每個特別安排都要寫理由。',
+  inputSchema: objectSchema({
+    eventKey: { type: 'string', description: '活動的 eventKey' },
+    arrangement: arrangementSchema,
+    summary: { type: 'string', description: '給幹部看的說明，兩三句：這版做了什麼、跟上週或上一版差在哪' },
+    rationale: {
+      type: 'array',
+      description: '每個特別安排的理由：來賓、執事、引薦人、攝影、新會員、代理、和上週不同的移動',
+      items: {
+        type: 'object',
+        properties: {
+          target: { type: 'string', description: '誰或哪個位置，例如「賓1 蕭竹彧」' },
+          reason: { type: 'string', description: '為什麼這樣排；來賓請引用來賓行業和旁邊會員的行業或目標客戶' },
+        },
+        required: ['target', 'reason'],
+        additionalProperties: false,
+      },
+    },
+    openQuestions: { type: 'array', description: '需要幹部決定或補資料的事；沒有就給空陣列', items: { type: 'string' } },
+  }),
+  async run(input, context) {
+    const fields = asObject(input);
+    const eventKey = stringField(input, 'eventKey', 40);
+    if (!eventKey) throw new Error('請提供 eventKey。');
+    const { draft, report } = await saveSeatDraft({
+      eventKey,
+      arrangement: fields.arrangement,
+      summary: fields.summary,
+      rationale: fields.rationale,
+      openQuestions: fields.openQuestions,
+      runId: context.runId ?? null,
+    }).catch(inputError);
+    context.savedDraftIds?.push(draft.id);
+    return JSON.stringify({
+      saved: true,
+      draftId: draft.id,
+      version: draft.version,
+      check: reportForModel(report),
+      note: report.ok ? '已存成草稿，等幹部採用。' : '已存成草稿，但檢查沒有全部通過。回覆時要列出沒通過的項目。',
+    });
   },
 };
 
@@ -164,4 +322,7 @@ export const STUDIO_TOOLS: AgentTool[] = [
   searchGroupMessagesTool,
   listMemoriesTool,
   proposeMemoryTool,
+  getSeatDraftTool,
+  checkSeatDraftTool,
+  saveSeatDraftTool,
 ];

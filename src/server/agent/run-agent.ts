@@ -108,6 +108,8 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
   });
 
   const tools = input.tools ?? [];
+  // The same object (and savedDraftIds array) the caller passed, so tools can report back.
+  const context: AgentToolContext = Object.assign(input.context ?? {}, { runId: run.id });
   const model = modelFor(config.provider);
   const turns: AgentTurn[] = typeof input.prompt === 'string' ? [{ role: 'user', text: input.prompt }] : [...input.prompt];
   const maxRounds = input.maxRounds ?? DEFAULT_MAX_ROUNDS;
@@ -154,7 +156,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
         const results: AgentToolResult[] = await Promise.all(
           response.assistant.toolCalls.map(async (call) => ({
             toolCallId: call.id,
-            ...(await runTool(tools, call.name, call.input, input.context ?? {})),
+            ...(await runTool(tools, call.name, call.input, context)),
           })),
         );
         turns.push({ role: 'tool_results', results });

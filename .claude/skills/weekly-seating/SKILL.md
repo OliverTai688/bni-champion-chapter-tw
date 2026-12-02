@@ -46,28 +46,14 @@ Copy the previous week's file and edit. Export `ROSTER_MMDD` and `LAYOUT_MMDD`.
 Header comment: date, head team, duties, guests with industry/referrer/執事,
 new members, proxies, heroes. Grid is usually 9 rows x 4, no empty seats.
 
-Room geometry (see `scripts/grid-to-floor-plan.mjs`): grid column c is bench
-排 c+1, grid row r is seat r+1 along it, row 0 at the front. 一排/二排 face each
-other across 長桌 A, 三排/四排 across 長桌 B. **"Next to" someone means the same
-column, adjacent row** (same bench). Same row, neighbouring column is across
-the table, not beside.
-
-Placement rules:
-
-- Head table `topRoles` (5): 活動協調, 財務秘書, 主席, 副主席, 教育協調. Acting
-  roles keep the role name; note "代理主席" in the header comment.
-- Guests in the front rows, `isGuest`, `guestNumber: '賓N'`.
-- Each guest's 執事 directly behind (row + 1, same column), `isHost`, `hostFor: '賓N'`.
-- The referrer sits beside their guests.
-- 值日生 `isDuty` and 聲控 `isSound` at the front of column 3.
-- **攝影 `isPhoto`: middle aisle, towards the back** — column 1 (二排) or 2 (三排),
-  back half of the rows, ahead of the proxy row.
-- New members directly behind their mentors (陳軾 behind 王柏詠, 陳平 behind 蘇冠霖).
-- Mina 陳宜均 directly behind 聲控.
-- 新夥伴 next to whoever the user named (same bench).
-- 代理 in the last row(s), `role: '代理'`.
-- Everyone else keeps last week's relative order.
-- `heroes`: chains flattened in order into one list.
+Placement rules and room geometry live in
+`docs/02_architecture-and-rules/seating-playbook.md`. Read it before editing the
+grid; 阿麒's seat drafts and the AI seating API use the same file, so a rule
+change goes there, not here. In short: head table from last week, 值日/音控 at
+the front of column 3, guests in front with 執事 directly behind and the
+referrer beside them, 攝影 `isPhoto` on the middle aisle towards the back,
+new members behind their mentors, 代理 in the last row, everyone else keeps
+last week's order. In layout files 攝影 is `isPhoto: true` on a member seat.
 
 Then retarget the current week:
 

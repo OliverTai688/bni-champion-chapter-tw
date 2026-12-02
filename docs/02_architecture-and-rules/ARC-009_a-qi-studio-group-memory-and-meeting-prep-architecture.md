@@ -236,6 +236,7 @@ model AgentRun {
 - 新增 `docs/02_architecture-and-rules/seating-playbook.md`：分會的排座位規則（主桌、來賓、執事、攝影、代理、新會員和導師、教室的座位幾何）。內容從 `.claude/skills/weekly-seating/SKILL.md` 的 Placement rules 搬過去。
 - skill 改成引用這份文件。阿麒的系統提示在建置時讀入這份文件，用 `import` 或建置腳本產生 `src/server/agent/seating-playbook.ts`。
 - 規則有變時只改一個地方。
+- 實作（AQ-005）：執行時由 `seatingRules()` 讀入，`next.config.ts` 的 `outputFileTracingIncludes` 負責打包，沒有另外產生 TS 檔。AI 座位 API 和 MCP 也改讀這份；`docs/rule.md` 標為已取代。
 
 ## 7. 安全
 

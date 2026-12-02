@@ -15,6 +15,10 @@ export interface AgentToolContext {
   eventKey?: string | null;
   /** The leader's 交流區 post being answered; set by the server, used as the memory's source. */
   sourcePostId?: string | null;
+  /** Set by runAgent: the AgentRun this work is recorded in. */
+  runId?: string | null;
+  /** Drafts saved during this run, filled by the draft tools so the reply can link to them. */
+  savedDraftIds?: string[];
 }
 
 export interface AgentTool extends AgentToolSpec {

@@ -105,15 +105,16 @@ Status: Not started
 
 ## AQ-005：依情境排座位表草稿
 
-Status: Not started
+Status: Implemented locally（2026-12-02，branch `feat/a-qi-studio`）；未部署。報告：`docs/2_agent-input/generated/agent-loop/reports/a-qi-aq005-seat-drafts-20261202.md`
 
-- [ ] `docs/02_architecture-and-rules/seating-playbook.md`：從 `weekly-seating` skill 搬出排座位規則。skill 改成引用這份文件，阿麒也讀它（ARC-009 §6）。
-- [ ] Prisma：`AgentDraft`。
-- [ ] `/api/cron/a-qi/meeting-prep` 和交流區的「現在排」（ARC-009 §5.2）。
-- [ ] 草稿頁：唯讀座位圖、每個安排的理由、驗證結果、需要決定的事。
-- [ ] 交流區可以要求修改草稿，產生新版本。
-- [ ] 「採用」：server action 重新驗證，再呼叫 `saveGridArrangement`，建立新的座位表版本和操作紀錄。
-- [ ] 用 11/26 的實際資料做一次對照：阿麒的草稿 vs 實際排法，記錄差異。
+- [x] `docs/02_architecture-and-rules/seating-playbook.md`：從 `weekly-seating` skill 搬出排座位規則。skill 改成引用這份文件，阿麒和 AI 座位 API 也讀它（ARC-009 §6）。
+- [x] Prisma：`AgentDraft`。
+- [x] `/api/cron/a-qi/meeting-prep`（每天 18:00）和例會頁的「現在排」（ARC-009 §5.2）。
+- [x] 草稿頁：唯讀座位圖、每個安排的理由、驗證結果、需要決定的事。
+- [x] 例會對話串可以要求修改草稿，產生新版本，舊版標為 superseded。
+- [x] 「採用」：server action 重新驗證，再呼叫 `saveGridArrangement`，建立新的座位表版本和操作紀錄。正式座位表在草稿之後改過時要確認覆蓋。
+- [ ] 正式資料庫建立 `AgentDraft` 索引、設定 `CRON_SECRET`、部署。
+- [ ] 對照：改用 12/03，比較阿麒的草稿和幹部實際排法（MANUAL_REQUIRED）。11/26 已有正式座位表，阿麒會從它開始，比不出差異。
 
 驗收：ACC-007 §5。
 

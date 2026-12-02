@@ -1,6 +1,6 @@
 # BNI 長冠軍分會 — 座位排列規則手冊
 
-> 此文件為 Claude 排座位的唯一規則來源。每次收到排座位指令時，應先查閱本文件確認規則，再建立新的 `layout-MMDD.ts`。
+> 已由 `docs/02_architecture-and-rules/seating-playbook.md` 取代（2026-12-02）。本文件保留作歷史參考，規則不一致時以 playbook 為準。
 
 ---
 

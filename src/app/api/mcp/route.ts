@@ -25,7 +25,7 @@ const seatSchema = {
       type: 'object',
       properties: {
         name: { type: 'string' },
-        type: { type: 'string', enum: [...SEAT_TYPES], description: 'member 會員、guest 來賓、host 執事、proxy 代理人、sound 音控、duty 值日生' },
+        type: { type: 'string', enum: [...SEAT_TYPES], description: 'member 會員、guest 來賓、host 執事、proxy 代理人、sound 音控、duty 值日生、photo 攝影' },
         guestNumber: { type: 'string', description: '來賓編號，例如 賓1（type=guest）' },
         hostFor: { type: 'string', description: '執事服務的來賓編號，例如 賓1（type=host）' },
       },

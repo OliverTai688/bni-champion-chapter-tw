@@ -742,3 +742,30 @@ model AgentMemory {
 
   @@index([scope, isActive])
 }
+
+// 阿麒做的草稿（PRD-005 R5, ARC-009 §3.3）。幹部按「採用」才會變成正式資料。
+model AgentDraft {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  kind          String // seat_map（之後：guest_list | announcement | one_to_one | tool_proposal）
+  sessionId     String?   @db.ObjectId
+  eventKey      String? // 例會的 weekId，例如 2026-12-03
+  title         String
+  summary       String // 阿麒對這版草稿的說明
+  content       Json // seat_map：{ topRoles, rows, heroes }（GridArrangementInput）
+  rationale     Json? // [{ target, reason }]
+  validation    Json? // evaluateGridArrangement 的 report
+  openQuestions String[] // 需要幹部決定的事
+  status        String // draft | adopted | discarded | superseded
+  version       Int       @default(1)
+  parentId      String?   @db.ObjectId // 從哪一版改來的
+  baseVersion   Int? // 做草稿時正式座位表的版本，採用時用來檢查是否被改過
+  runId         String?   @db.ObjectId
+  createdBy     String // "阿麒"
+  adoptedBy     String?
+  adoptedAt     DateTime?
+  resultRef     Json? // 採用後的結果，例如 { seatMapVersion }
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([sessionId, kind, status])
+}

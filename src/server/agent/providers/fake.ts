@@ -23,6 +23,39 @@ export const fakeModel: AgentModel = {
       return required.length === 0;
     });
 
+    // A seat request walks the draft flow: read the context, then save last week's grid as a draft.
+    const lastCall = [...request.turns].reverse().find((turn) => turn.role === 'assistant' && turn.toolCalls.length > 0);
+    const lastCallName = lastCall && lastCall.role === 'assistant' ? lastCall.toolCalls[0]?.name : null;
+    const userText = [...request.turns].reverse().find((turn) => turn.role === 'user');
+    const wantsSeats = Boolean(userText && userText.role === 'user' && /座位/.test(userText.text));
+    const eventKey = /eventKey 是 (\d{4}-\d{2}-\d{2})/.exec(request.dynamicSystem ?? '')?.[1];
+    if (wantsSeats && eventKey && request.tools.some((tool) => tool.name === 'save_seat_draft')) {
+      if (!alreadyCalled) {
+        const call = { id: `fake-${Date.now()}`, name: 'get_seating_context', input: { eventKey } };
+        return { assistant: { role: 'assistant', text: '', toolCalls: [call], raw: [call] }, stopReason: 'tool_use', usage, model: `fake:${request.model}` };
+      }
+      if (lastCallName === 'get_seating_context') {
+        const result = [...request.turns].reverse().find((turn) => turn.role === 'tool_results');
+        const data = result && result.role === 'tool_results' ? JSON.parse(result.results[0]?.content ?? '{}') : {};
+        const base = data.currentGrid ?? data.previousWeek ?? { topRoles: [], rows: [], heroes: [] };
+        const rows = (base.rows as Array<Array<Record<string, string> | null>>).map((row) =>
+          row.map((seat) => ({ name: seat?.name ?? '', type: seat?.type ?? 'member', guestNumber: seat?.guestNumber ?? '', hostFor: seat?.hostFor ?? '' })),
+        );
+        const call = {
+          id: `fake-${Date.now()}`,
+          name: 'save_seat_draft',
+          input: {
+            eventKey,
+            arrangement: { topRoles: base.topRoles, rows, heroes: base.heroes ?? [] },
+            summary: '（測試草稿）沿用上一版的座位。',
+            rationale: [{ target: '全部座位', reason: '測試用：沿用上一版。' }],
+            openQuestions: ['（測試）攝影是誰？'],
+          },
+        };
+        return { assistant: { role: 'assistant', text: '', toolCalls: [call], raw: [call] }, stopReason: 'tool_use', usage, model: `fake:${request.model}` };
+      }
+    }
+
     // A lasting preference in the last user turn goes to propose_memory, to exercise the memory flow.
     const lastUser = [...request.turns].reverse().find((turn) => turn.role === 'user');
     const preference = lastUser && lastUser.role === 'user' && lastUser.text.includes('以後') ? lastUser.text.replace(/^【[^】]*】/, '') : null;

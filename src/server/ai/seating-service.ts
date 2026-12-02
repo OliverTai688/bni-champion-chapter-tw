@@ -28,11 +28,13 @@ export class AiInputError extends Error {
 }
 
 let cachedRules: string | null = null;
-/** The chapter's seating rule book (docs/rule.md). */
+export const SEATING_PLAYBOOK_PATH = path.join('docs', '02_architecture-and-rules', 'seating-playbook.md');
+
+/** The chapter's seating playbook, shared with the weekly-seating skill and 阿麒 (ARC-009 §6). */
 export function seatingRules() {
   if (cachedRules === null) {
     try {
-      cachedRules = readFileSync(path.join(process.cwd(), 'docs', 'rule.md'), 'utf8');
+      cachedRules = readFileSync(path.join(process.cwd(), SEATING_PLAYBOOK_PATH), 'utf8');
     } catch {
       cachedRules = '';
     }
@@ -40,7 +42,7 @@ export function seatingRules() {
   return cachedRules;
 }
 
-export const SEAT_TYPES = ['member', 'guest', 'host', 'proxy', 'sound', 'duty'] as const;
+export const SEAT_TYPES = ['member', 'guest', 'host', 'proxy', 'sound', 'duty', 'photo'] as const;
 export type SeatType = (typeof SEAT_TYPES)[number];
 
 export interface AiSeat {
@@ -56,6 +58,7 @@ function seatTypeOf(seat: SeatData): SeatType {
   if (seat.isHost) return 'host';
   if (seat.isSound) return 'sound';
   if (seat.isDuty) return 'duty';
+  if (seat.isPhoto) return 'photo';
   if (seat.role === '代理') return 'proxy';
   return 'member';
 }
@@ -201,6 +204,31 @@ export async function getSeatingContext(eventKey: string) {
   };
 }
 
+/**
+ * The saved grid of the newest weekly meeting before `eventKey` that has one: the starting point
+ * for a new week (head table, member order, heroes).
+ */
+export async function previousGridSnapshot(eventKey: string) {
+  const sessions = await prisma.meetingSession.findMany({
+    where: { weekId: { lt: eventKey } },
+    orderBy: { weekId: 'desc' },
+    take: 8,
+    select: { id: true, weekId: true },
+  });
+  for (const session of sessions) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(session.weekId)) continue;
+    const editor = await loadSeatingEditorState(session.weekId);
+    if (!editor || editor.loadedFrom !== 'database') continue;
+    return {
+      eventKey: session.weekId,
+      topRoles: editor.layout.topRoles.map((seat) => ({ role: seat.role ?? '', name: seat.name })),
+      rows: chunk(editor.layout.mainGrid.flat().map(toAiSeat), GRID_COLUMNS),
+      heroes: editor.heroes,
+    };
+  }
+  return null;
+}
+
 function chunk<T>(items: T[], size: number) {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
@@ -243,6 +271,7 @@ function toSeatData(seat: AiSeat | null, index: number, previous: Map<string, Se
   if (seat.type === 'host') return { ...base, isHost: true, hostFor: seat.hostFor, role: before?.role && before.role !== '代理' ? before.role : undefined };
   if (seat.type === 'sound') return { ...base, isSound: true };
   if (seat.type === 'duty') return { ...base, isDuty: true };
+  if (seat.type === 'photo') return { ...base, isPhoto: true, role: before?.role && before.role !== '代理' ? before.role : undefined };
   if (seat.type === 'proxy') return { ...base, role: '代理' };
   return { ...base, role: before?.role && before.role !== '代理' ? before.role : undefined };
 }
