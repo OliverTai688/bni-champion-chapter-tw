@@ -15,7 +15,7 @@ import type { AgentToolContext } from '@/server/agent/tools';
 import { getChatMemberName, pushMessage, replyMessage, text, type ChatKind } from '@/server/line/messaging';
 
 /**
- * @阿麒 in a LINE group that leaders opened for AI (aiChatEnabled). The conversation is kept as
+ * @阿麒 in a LINE group with AI on (aiChatEnabled: on when 阿麒 joins, leaders can turn it off). The conversation is kept as
  * AgentPost rows in thread `line:<chatId>`, so 阿麒 remembers what the group said to it.
  * Who is talking comes from LINE's userId and MemberIdentity, never from the message text.
  */

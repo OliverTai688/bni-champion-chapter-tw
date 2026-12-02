@@ -19,8 +19,9 @@ import { answerGroupMention } from '@/server/a-qi/line-chat';
 
 /**
  * What 阿麒 does with each webhook event (PRD-003 R3, R4; ARC-008 §5.2).
- * 1:1 chats get quick commands; groups stay quiet unless 阿麒 is mentioned. In groups leaders opened
- * for AI (aiChatEnabled), an @阿麒 gets an AI answer (src/server/a-qi/line-chat.ts).
+ * 1:1 chats get quick commands; groups stay quiet unless 阿麒 is mentioned. In groups with AI on
+ * (aiChatEnabled: on by default when 阿麒 joins, leaders can turn it off), an @阿麒 gets an AI answer
+ * (src/server/a-qi/line-chat.ts).
  * Recorded groups have every message saved for 阿麒工作室 (PRD-005 R2).
  * Who is talking comes only from LINE's userId and MemberIdentity, never from message text.
  */
@@ -257,14 +258,16 @@ export async function handleLineEvent(event: LineEvent, origin: string) {
 
   if (event.type === 'join') {
     // The join message tells the group about recording, so recording starts now (PRD-005 R2.1).
-    const chat = await upsertChat(kind, chatLineId, { leftAt: null, archiveEnabled: true, recordingAnnouncedAt: new Date() });
+    let chat = await upsertChat(kind, chatLineId, { leftAt: null, archiveEnabled: true, recordingAnnouncedAt: new Date() });
+    // @阿麒 AI answers are on by default in groups 阿麒 joins. A group a leader turned off (false) stays off on a rejoin.
+    if (chat.aiChatEnabled === null) chat = await prisma.lineChat.update({ where: { id: chat.id }, data: { aiChatEnabled: true } });
     refreshChatSummaryLater(chat);
     await logOperation({ actorRole: 'system', actorName: '阿麒', action: 'line_bot_joined', targetType: 'LineChat', targetId: chat.id, metadata: { kind } });
     return reply(event, [
       text(
         [
           '大家好，我是阿麒，長冠軍商會的 AI 同行夥伴。',
-          '我會安靜待在群組裡，不會刷訊息；需要我的時候請 @阿麒。',
+          '我會安靜待在群組裡，不會刷訊息；需要我的時候請 @阿麒，可以問例會資料、活動連結，或請我排座位表草稿。',
           '',
           RECORDING_NOTICE,
           '',

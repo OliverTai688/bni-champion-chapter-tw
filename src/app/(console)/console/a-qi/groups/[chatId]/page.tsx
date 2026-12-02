@@ -106,7 +106,7 @@ export default async function AQiGroupPage({ params, searchParams }: { params: P
               {group.aiChatEnabled ? <span className="tb-chip tb-chip-present">開啟</span> : <span className="tb-chip tb-chip-plain">關閉</span>}
             </p>
             <p className="text-xs text-tb-muted">
-              開啟後，在這個群組 @阿麒 會由 AI 回覆，可以問例會資料、要阿麒排座位表草稿。回覆群組裡所有人都看得到，所以只在幹部或工作群組開啟。阿麒看不到其他群組的訊息，草稿一樣要幹部在網站上採用。
+              阿麒加入的新群組預設開啟。開啟時，在這個群組 @阿麒 會由 AI 回覆，可以問例會資料、要阿麒排座位表草稿。回覆群組裡所有人都看得到，有來賓或外部人士的群組可以在這裡關閉。阿麒看不到其他群組的訊息，草稿一樣要幹部在網站上採用。
             </p>
             {group.leftAt ? null : (
               <ActionForm action={setAiChatAction}>

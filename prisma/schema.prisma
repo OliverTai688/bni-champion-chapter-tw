@@ -632,7 +632,7 @@ model LineChat {
   name                 String?
   // Recording group messages (PRD-005 R2). Groups 阿麒 joins after AQ-001 start recorded, because the join message says so.
   archiveEnabled       Boolean   @default(false)
-  // Leaders allow AI answers when someone @阿麒 in this group (null = off). The group sees every answer.
+  // AI answers when someone @阿麒 in this group (null = off). Set true when 阿麒 joins; leaders can turn it off. The group sees every answer.
   aiChatEnabled        Boolean?
   // When this group was told that 阿麒 records it (join message or the one-time announcement, PRD-005 R2.1, R2.5).
   recordingAnnouncedAt DateTime?
