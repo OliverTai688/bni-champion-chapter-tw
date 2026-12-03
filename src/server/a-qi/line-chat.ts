@@ -166,9 +166,11 @@ async function runLineChat(input: {
   let messages: LineMessage[] = splitForLine(body).map(text);
   let withCard = false;
   const card = context.reminderCard;
-  if (card && card.ids.length > 0 && result.status === 'ok' && !draftId) {
-    const rows = await prisma.reminder.findMany({ where: { id: { in: card.ids } }, orderBy: { createdAt: 'asc' } });
-    if (rows.length > 0) {
+  if (card && (card.ids.length > 0 || card.kind === 'list') && result.status === 'ok' && !draftId) {
+    const found = await prisma.reminder.findMany({ where: { id: { in: card.ids } } });
+    // Keep the order the tool chose (open first, then recently sent).
+    const rows = card.ids.map((id) => found.find((row) => row.id === id)).filter((row): row is NonNullable<typeof row> => Boolean(row));
+    if (rows.length > 0 || card.kind === 'list') {
       const say = oneLine(body);
       messages = [card.kind === 'added' ? addedCard(rows, chat, input.origin, say) : listCard(rows, chat, input.origin, say)];
       withCard = true;

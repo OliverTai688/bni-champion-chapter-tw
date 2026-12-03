@@ -10,6 +10,7 @@ import {
   changeReminderStatus,
   createReminders,
   readAssignees,
+  remindersForCard,
   updateReminder,
   whenText,
   type ReminderActor,
@@ -158,7 +159,11 @@ const listRemindersTool: AgentTool = {
   async run(input, context) {
     const raw = asObject(input);
     const rows = await chatReminders(context, raw.open !== false);
-    if (raw.show === true) context.reminderCard = { kind: 'list', ids: rows.filter((row) => OPEN_STATUSES.includes(row.status as never)).map((row) => row.id) };
+    if (raw.show === true) {
+      const chat = await prisma.lineChat.findUnique({ where: { id: chatOf(context) }, select: { kind: true } });
+      const card = chat?.kind === 'user' ? await remindersForCard({ memberId: actorOf(context).memberId as string }) : await remindersForCard({ chatId: chatOf(context) });
+      context.reminderCard = { kind: 'list', ids: card.rows.map((row) => row.id) };
+    }
     return JSON.stringify(
       rows.map((row) => ({
         id: row.id,

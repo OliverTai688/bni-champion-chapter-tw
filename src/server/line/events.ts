@@ -17,7 +17,7 @@ import {
 import { pushMessage, replyMessage, text, textWithButtons, type LineMessage } from '@/server/line/messaging';
 import { answerDirectMessage, answerGroupMention } from '@/server/a-qi/line-chat';
 import { REMINDER_POSTBACK, detailMessage, doneMessage, listCard } from '@/server/reminders/flex';
-import { NOT_ALLOWED, canManage, changeReminderStatus, isOpen, listChatReminders, listMemberReminders, type MentionRef } from '@/server/reminders/service';
+import { NOT_ALLOWED, canManage, changeReminderStatus, isOpen, remindersForCard, type MentionRef } from '@/server/reminders/service';
 
 /**
  * What 阿麒 does with each webhook event (PRD-003 R3, R4; ARC-008 §5.2).
@@ -76,6 +76,14 @@ const DELETE_MINE_POSTBACK = 'a-qi:delete-my-group-messages';
 
 function matches(value: string, words: string[]) {
   return words.includes(normalize(value));
+}
+
+/** 「顯示這個群組的所有提醒」「看一下提醒」「提醒清單」: a request for the list, not a new reminder (no date in it). */
+function asksForReminderList(value: string) {
+  const plain = normalize(value.replace(/@\S*阿麒\S*/g, ''));
+  if (matches(plain, COMMANDS.reminders)) return true;
+  if (/\d{1,2}[/月.]\d{1,2}|每天|每週|明天|後天|下週/.test(plain)) return false;
+  return /^(請|幫我|麻煩)?(顯示|列出|看|查|查看|看一下|給我看)?(這個群組|群組|我)?的?(所有|全部)?(的)?提醒(列表|清單|有哪些|有什麼)?(嗎|呢)?$/.test(plain);
 }
 
 function helpText(origin: string) {
@@ -204,10 +212,10 @@ async function handleUserText(event: LineEvent, userId: string, value: string, o
     ]);
   }
 
-  if (matches(value, COMMANDS.reminders)) {
+  if (asksForReminderList(value)) {
     if (!member) return reply(event, [text(bindText(origin))]);
     const chat = await upsertChat('user', userId);
-    return replyCard(event, listCard(await listMemberReminders(member.id, { open: true, take: 20 }), chat, origin), '/me/reminders', origin);
+    return replyCard(event, listCard((await remindersForCard({ memberId: member.id })).rows, chat, origin), '/me/reminders', origin);
   }
 
   // Reminder requests go to 阿麒 (PRD-008): the reminder is for this member or other partners.
@@ -311,8 +319,8 @@ async function handleGroupText(
   if (mentioned && matches(value.replace(/@\S*阿麒\S*/g, ''), COMMANDS.seat)) {
     return reply(event, [text(await groupSeatMapText(origin))]);
   }
-  if (mentioned && matches(value.replace(/@\S*阿麒\S*/g, ''), COMMANDS.reminders)) {
-    return replyCard(event, listCard(await listChatReminders(chat.id, { open: true, take: 20 }), chat, origin), `/reminders/${chat.id}`, origin);
+  if (mentioned && asksForReminderList(value)) {
+    return replyCard(event, listCard((await remindersForCard({ chatId: chat.id })).rows, chat, origin), `/reminders/${chat.id}`, origin);
   }
   if (mentioned && chat.aiChatEnabled && !chat.leftAt) {
     const source = event.source;

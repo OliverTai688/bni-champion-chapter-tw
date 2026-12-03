@@ -3,7 +3,7 @@ import 'server-only';
 import type { Reminder } from '@prisma/client';
 import { A_QI_ADD_FRIEND_URL, LIFF_ID } from '@/lib/line-client';
 import type { LineFlexMessage, LineQuickReplyItem, LineTextMessage } from '@/server/line/messaging';
-import { assigneeText, readAssignees, readRule, whenText } from '@/server/reminders/service';
+import { REMINDER_STATUS_LABEL, assigneeText, isOpen, readAssignees, readRule, whenText } from '@/server/reminders/service';
 import { formatSlot, taipeiParts } from '@/lib/reminders/schedule';
 
 /**
@@ -29,6 +29,8 @@ const C = {
   pillDateInk: '#7A5A1E',
   pillDaily: '#E4EEEC',
   pillDailyInk: '#4F7774',
+  pillDone: '#ECE7DC',
+  pillDoneInk: '#9A8E78',
   glyph: '#FEFAEF',
 };
 
@@ -64,11 +66,13 @@ function whoShort(reminder: Reminder) {
 }
 
 function needsLook(reminder: Reminder) {
+  if (!isOpen(reminder.status)) return false;
   return reminder.needsReview.length > 0 || readAssignees(reminder.assignees).some((person) => !person.matched || !person.lineUserId || person.reachable === false);
 }
 
 /** The date pill: next reminder day, 「每天」 for daily ones. */
 function pill(reminder: Reminder) {
+  if (!isOpen(reminder.status)) return { label: REMINDER_STATUS_LABEL[reminder.status] ?? '—', bg: C.pillDone, ink: C.pillDoneInk };
   const rule = readRule(reminder.rule);
   if (rule.kind === 'daily') return { label: '每天', bg: C.pillDaily, ink: C.pillDailyInk };
   if (rule.kind === 'weekly') return { label: '每週', bg: C.pillDaily, ink: C.pillDailyInk };
@@ -100,7 +104,7 @@ function row(reminder: Reminder, origin: string) {
       paddingBottom: '3px',
       contents: [text(date.label, { size: 'xxs', weight: 'bold', color: date.ink, align: 'center' })],
     },
-    text(reminder.task, { flex: 1, gravity: 'center', wrap: false }),
+    text(reminder.task, { flex: 1, gravity: 'center', wrap: false, color: isOpen(reminder.status) ? C.ink : C.sub }),
     text(whoShort(reminder), { size: 'xxs', color: C.sub, flex: 0, gravity: 'center', align: 'end' }),
   ];
   if (needsLook(reminder)) contents.push({ ...icon(origin, 'circle-alert-terra', '14px'), gravity: 'center' });
@@ -258,10 +262,13 @@ export function addedCard(reminders: Reminder[], chat: { id: string; kind: strin
 
 /** 「提醒列表」: open reminders of this chat (PRD-008 R2.4). */
 export function listCard(reminders: Reminder[], chat: { id: string; kind: string }, origin: string, say?: string | null) {
+  const open = reminders.filter((reminder) => isOpen(reminder.status)).length;
+  const done = reminders.length - open;
+  const status = open > 0 ? `${open} 件待提醒${done > 0 ? `・${done} 件最近已提醒` : ''}・點一行看細節` : done > 0 ? `沒有待提醒的事・最近已提醒 ${done} 件` : '沒有待提醒的事';
   return table({
     origin,
     title: chat.kind === 'user' ? '你的提醒' : '這個群組的提醒',
-    subtitle: say?.trim() ? say : reminders.length > 0 ? `${reminders.length} 件還沒完成・點一行看細節` : '沒有待提醒的事',
+    subtitle: say?.trim() ? say : status,
     badge: null,
     reminders,
     note: lookNote(reminders),

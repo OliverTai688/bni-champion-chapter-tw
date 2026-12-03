@@ -411,6 +411,24 @@ export async function listChatReminders(chatId: string, options: { open?: boolea
   });
 }
 
+/**
+ * Rows for a 「提醒列表」 card: open reminders first, then ones sent or missed in the last 7 days, so a
+ * group whose reminders all went out still sees them (marked 已提醒).
+ */
+export async function remindersForCard(scope: { chatId: string } | { memberId: string }, now = new Date()) {
+  const where: Prisma.ReminderWhereInput =
+    'chatId' in scope ? { chatId: scope.chatId } : { OR: [{ assigneeMemberIds: { has: scope.memberId } }, { createdByMemberId: scope.memberId }] };
+  const [open, recent] = await Promise.all([
+    prisma.reminder.findMany({ where: { ...where, status: { in: [...OPEN_STATUSES] } }, orderBy: [{ nextRemindAt: 'asc' }], take: 20 }),
+    prisma.reminder.findMany({
+      where: { ...where, status: { in: ['sent', 'missed'] }, updatedAt: { gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) } },
+      orderBy: { updatedAt: 'desc' },
+      take: 8,
+    }),
+  ]);
+  return { rows: [...open, ...recent], openCount: open.length };
+}
+
 export async function listMemberReminders(memberId: string, options: { open?: boolean; take?: number } = {}) {
   return prisma.reminder.findMany({
     where: {
