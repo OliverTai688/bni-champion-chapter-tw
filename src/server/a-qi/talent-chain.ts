@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { AgentNote, Prisma } from '@prisma/client';
 import {
+  chainNotices,
   guestKey,
   looksLikeTalentChain,
   mergeChainEntries,
@@ -456,6 +457,11 @@ export interface ChainDateView {
   updatedAt: Date | null;
 }
 
+/** Older notes may hold a line written to 阿麒 among the notices; readers never see it. */
+function cleanChainNote(data: ChainNoteData): ChainNoteData {
+  return { title: data.title ?? null, footer: chainNotices(data.footer ?? []), links: data.links ?? [] };
+}
+
 export async function chainForDate(eventKey: string): Promise<ChainDateView> {
   const [notes, chainNote, session] = await Promise.all([
     prisma.agentNote.findMany({ where: { kind: GUEST_KIND, eventKey, status: { in: OPEN_STATUSES } }, orderBy: { createdAt: 'asc' } }),
@@ -494,7 +500,7 @@ export async function chainForDate(eventKey: string): Promise<ChainDateView> {
     eventKey,
     hasMeeting: Boolean(session),
     guests,
-    chain: chainNote ? ((chainNote.data ?? null) as ChainNoteData | null) : null,
+    chain: chainNote?.data ? cleanChainNote(chainNote.data as unknown as ChainNoteData) : null,
     updatedAt: times.length > 0 ? new Date(Math.max(...times.map((time) => time.getTime()))) : null,
   };
 }

@@ -57,14 +57,14 @@ export default async function ChainPage({ params, searchParams }: { params: Para
   const [view, dates] = await Promise.all([chainForDate(date), listChainDates()]);
   const focus = typeof query.focus === 'string' && /^[a-f0-9]{24}$/i.test(query.focus) ? query.focus : null;
   const copyFirst = query.copy === '1';
-  const text = view.guests.length > 0 ? formatChain({ eventKey: date, entries: view.guests.map(asChainEntry) }) : '';
+  const text = view.guests.length > 0 ? formatChain({ eventKey: date, entries: view.guests.map(asChainEntry), notices: view.chain?.footer, links: view.chain?.links }) : '';
   const others = dates.filter((item) => item.eventKey !== date);
 
   const copySection =
     view.guests.length > 0 ? (
       <section className="tb-card flex flex-col gap-2 p-4" id="copy">
         <h2 className="text-sm font-bold">複製接龍文字</h2>
-        <p className="text-xs text-tb-muted">照群組原本的格式，編號從 1 開始，可以直接貼回 LINE。</p>
+        <p className="text-xs text-tb-muted">照群組原本的格式（含注意事項和問卷連結），編號從 1 開始，可以直接貼回 LINE。</p>
         <CopyChain text={text} autoFocus={copyFirst} />
       </section>
     ) : null;

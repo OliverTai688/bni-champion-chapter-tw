@@ -322,7 +322,7 @@ export function parseTalentChains(text: string, options: { today: string }): Par
       const found = line.match(URL);
       if (found) links.push(...found);
       const rest = clean(line.replace(URL, ''));
-      if (rest && !DECORATION.test(rest)) footer.push(rest);
+      if (rest && !DECORATION.test(rest) && !isRequestToAQi(rest)) footer.push(rest);
     }
     return {
       eventKey: written ?? nextMeetingDate(options.today),
@@ -432,7 +432,26 @@ export function mergeChainEntries(existing: ChainEntry[], incoming: ChainEntry[]
 // ---------------------------------------------------------------------------
 
 /** The chain as the group writes it, numbered from 1, ready to paste back into LINE. */
-export function formatChain(chain: { eventKey: string; entries: ChainEntry[] }): string {
+/**
+ * A line someone wrote to 阿麒 after the chain ("在這邊，幫我整理成簡易了解的版本"), not a notice for the
+ * group. Left out of the notices so 複製接龍文字 only has what the group's chain has.
+ */
+const REQUEST_TO_A_QI = /阿麒|幫我|麻煩你|請你|你可以|可否|可以幫|整理成|統整/;
+
+export function isRequestToAQi(line: string) {
+  return REQUEST_TO_A_QI.test(line);
+}
+
+/** The notices that follow a chain (問卷, 行前通知), without lines addressed to 阿麒. */
+export function chainNotices(lines: string[]) {
+  return lines.filter((line) => line.trim() && !isRequestToAQi(line));
+}
+
+/**
+ * The chain in the group's own template, ready to paste into LINE: title, column list, the guests
+ * numbered from 1, then the notices and, after a blank line, the links (owner, 2026-12-03).
+ */
+export function formatChain(chain: { eventKey: string; entries: ChainEntry[]; notices?: string[]; links?: string[] }): string {
   const [year, month, day] = chain.eventKey.split('-').map(Number);
   const header = DEFAULT_COLUMNS.map((column) => COLUMN_TITLES[column]).join('/');
   const rows = chain.entries.map((entry, index) => {
@@ -442,7 +461,16 @@ export function formatChain(chain: { eventKey: string; entries: ChainEntry[] }):
     const cells = [name, entry.industry, entry.referrer, entry.relationIndex, entry.joinIntent, `${purpose}${notes}`];
     return `${index + 1}. ${cells.map((cell) => (cell === null || cell === undefined ? '' : String(cell))).join('/')}`;
   });
-  return [`${year}.${month}.${day} 人才接龍🔥`, header, '', ...rows].join('\n');
+  const notices = chainNotices(chain.notices ?? []);
+  const links = chain.links ?? [];
+  return [
+    `${year}.${month}.${day} 人才接龍🔥`,
+    header,
+    '',
+    ...rows,
+    ...(notices.length > 0 ? ['', ...notices] : []),
+    ...(links.length > 0 ? ['', ...links] : []),
+  ].join('\n');
 }
 
 // ---------------------------------------------------------------------------

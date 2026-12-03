@@ -335,3 +335,42 @@ test('chain request: guests, chains and other questions are not requests to look
     assert.equal(chainRequest(text, TODAY), undefined, text);
   }
 });
+
+test('copy text: the group template with notices and the form link, no line written to 阿麒', () => {
+  const [chain] = parseTalentChains(PUBLIC_CHAIN, { today: TODAY });
+  assert.ok(!chain.footer.some((line) => line.includes('幫我整理')));
+  assert.equal(
+    formatChain({ eventKey: chain.eventKey, entries: chain.entries, notices: chain.footer, links: chain.links }),
+    [
+      '2026.12.10 人才接龍🔥',
+      '姓名/專業別/引薦人/關係指數/加入意願/尋求合作',
+      '',
+      '1. 艾小蓉Eliza/Balance Project 身心靈健康產業發展平台/Mecco/1/3/認識BNI與人脈交流',
+      '2. 顏小佩Penny/汽車添加劑，機器設備/子宜/3/3/認識長冠軍',
+      '3. 陳小中/木工/志誠/4/2/聽簡報，認識工程組',
+      '',
+      '太重要‼️請注意⚠️',
+      '1。請給來賓填寫以下問卷填寫，填完之後請回覆副主席，感謝',
+      '2。前一天請給來賓行前通知（在記事本裡面）',
+      '',
+      'https://forms.gle/example123',
+    ].join('\n'),
+  );
+});
+
+test('copy text parses back to the same guests, notices and link', () => {
+  const [chain] = parseTalentChains(PUBLIC_CHAIN, { today: TODAY });
+  const text = formatChain({ eventKey: chain.eventKey, entries: chain.entries, notices: chain.footer, links: chain.links });
+  const [again] = parseTalentChains(text, { today: TODAY });
+  assert.deepEqual(again.entries.map((entry) => entry.guestName), chain.entries.map((entry) => entry.guestName));
+  assert.deepEqual(again.footer, chain.footer);
+  assert.deepEqual(again.links, chain.links);
+});
+
+test('notices kept, lines to 阿麒 dropped (older stored notes too)', async () => {
+  const { chainNotices } = await import('../src/lib/a-qi/talent-chain.ts');
+  assert.deepEqual(
+    chainNotices(['太重要‼️請注意⚠️', '1。請給來賓填寫以下問卷', '在這邊，幫我整理成簡易了解的版本', '@阿麒 謝謝', '']),
+    ['太重要‼️請注意⚠️', '1。請給來賓填寫以下問卷'],
+  );
+});

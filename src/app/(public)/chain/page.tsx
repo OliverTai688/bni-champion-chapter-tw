@@ -46,13 +46,13 @@ export default async function UpcomingChainsPage({ searchParams }: { searchParam
   const views = (await upcomingChains()).filter((view) => view.guests.length > 0);
   const total = views.reduce((sum, view) => sum + view.guests.length, 0);
   const copyFirst = query.copy === '1';
-  const text = views.map((view) => formatChain({ eventKey: view.eventKey, entries: view.guests.map(asChainEntry) })).join('\n\n');
+  const text = views.map((view) => formatChain({ eventKey: view.eventKey, entries: view.guests.map(asChainEntry), notices: view.chain?.footer, links: view.chain?.links })).join('\n\n');
 
   const copySection =
     views.length > 0 ? (
       <section className="tb-card flex flex-col gap-2 p-4" id="copy">
         <h2 className="text-sm font-bold">複製接龍文字</h2>
-        <p className="text-xs text-tb-muted">今天以後每一天各一段，照群組原本的格式，可以直接貼回 LINE。</p>
+        <p className="text-xs text-tb-muted">今天以後每一天各一段，照群組原本的格式（含注意事項和問卷連結），可以直接貼回 LINE。</p>
         <CopyChain text={text} autoFocus={copyFirst} />
       </section>
     ) : null;
