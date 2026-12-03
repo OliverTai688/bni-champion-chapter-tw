@@ -1,7 +1,7 @@
 # PLN-012：阿麒接龍簿與座位交代批次計畫
 
 Date: 2026-12-03
-Status: In progress（TC-001～TC-004 已上線；TC-005 本機完成，尚未上線）
+Status: In progress（TC-001～TC-005 已上線 2026-12-03；TC-006 等 Q5）
 Related: PRD-009、ARC-012、ACC-011、PLN-008 AQ-004
 
 照順序做，每批可以單獨上線。這些是 AQ-004（讀群組整理事項）的第一部分：先做接龍和座位交代，其他事項（請假、代理、群組用途）之後照同一個 `AgentNote` 加。每批結束跑：
@@ -79,7 +79,7 @@ Status: 基本版 Shipped（2026-12-03，commit 063e4f3，和 TC-003 一起）
 
 ## TC-005 後台與匯入
 
-Status: Implemented locally（2026-12-03）
+Status: Shipped（2026-12-03，commit 34971ba）
 
 - [x] 不另開分頁：`出席與代理` 頁的「來賓」上面加「人才接龍」卡片（`attendance/page.tsx`、`attendance/chain-actions.ts`）。整批「匯入 N 位為來賓」（只有已確認的）、逐位「匯入／對上」、「不採用」；狀態：未匯入、待確認、已匯入、已在來賓名單。都要 `requireLeader()`。
 - [x] `importChainGuests`：建立 `Participation kind=guest`（沿用 `addGuest`），引薦人、執事對到會員；對不到的和關係／意願、目的寫進備註；名字已經是來賓的只對上；來賓被刪掉的可以再匯入；`OperationLog talent_chain_imported` 只寫數量。`dismissChainGuest` 標不採用。
