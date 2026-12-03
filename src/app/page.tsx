@@ -1,4 +1,7 @@
+import { headers } from 'next/headers';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { isLineInAppBrowser } from '@/lib/line-client';
 import { CalendarCheck, ShieldCheck, UserRound } from 'lucide-react';
 import { formatEventDate } from '@/lib/tbx/labels';
 import { getFocusEvent } from '@/server/tbx/events';
@@ -6,7 +9,23 @@ import { getViewer } from '@/server/tbx/viewer';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Home() {
+/**
+ * LIFF links (https://liff.line.me/<id>/<path>) opened outside the LINE app — LINE on a computer opens them in
+ * the normal browser — land here as `/?liff.state=/<path>`. Inside LINE, the LIFF SDK forwards them (LiffBoot);
+ * elsewhere nothing would, so send the browser to the path. Only same-site paths are followed.
+ */
+async function forwardLiffState(searchParams: SearchParams) {
+  const raw = (await searchParams)['liff.state'];
+  const target = Array.isArray(raw) ? raw[0] : raw;
+  if (!target || !target.startsWith('/') || target.startsWith('//') || target.includes('\\')) return;
+  if (isLineInAppBrowser((await headers()).get('user-agent'))) return;
+  redirect(target);
+}
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function Home({ searchParams }: { searchParams: SearchParams }) {
+  await forwardLiffState(searchParams);
   const [viewer, event] = await Promise.all([
     getViewer().catch(() => null),
     getFocusEvent({ publicOnly: true }).catch(() => null),
