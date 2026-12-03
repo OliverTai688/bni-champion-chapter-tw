@@ -136,10 +136,11 @@ Q1、Q2 照建議預設；Q3 關係指數、加入意願會員都看得到；Q4 
 - 驗證：`test:talent-chain` 21 項（含完整模板比對、再解析一次結果相同）；用正式站 12/10 資料（唯讀）產生的文字和擁有者給的模板一致，只差分隔符號、編號統一，來賓之間不空行。
 - 上線（擁有者同意）：commit 39ca133 push main，Vercel production Ready（42 秒），不用動資料庫。`/`、`/chain`、`/chain/2026-12-10`、`/console/a-qi` 都是 200，沒登入看不到接龍內容。另一個工作階段同時在改阿麒預算的檔案，沒有一起 commit。
 
-## TC-006（本機完成，尚未上線）
+## TC-006（已上線 2026-12-03，commit 35775f2）
 
 - Q5：LINE 群組推播照人數算則數，來賓接待組 28 人，每週推一次一個月約 112～140 則（免費 200 則）。擁有者選「不推播，有人問才回」。
 - 「@阿麒 明天來賓」等說法：webhook 直接回一張卡片（reply，不計額度，不經過 AI），列那場例會的來賓和執事；例會的來賓加上接龍還沒匯入的。
 - 修正：欄位列最後是「執事」時，只寫目的的那一格不再當成執事（本機資料庫測試抓到）。
 - 驗證：`test:talent-chain` 24 項；本機資料庫來賓名單和卡片；真實 12/3、12/10 接龍重跑結果不變；eslint、tsc、`git diff --check`、build 通過。
 - 注意：這個資料夾裡另一個工作階段有 2 個還沒 push 的 commit（阿麒預算、角色設定），上線時不能一起推出去。
+- 上線（擁有者同意「只推我的」）：本機 main 有另一個工作階段 2 個還沒 push 的 commit，所以從 origin/main 開暫時 worktree，只套這次的 9 個檔案，commit 35775f2 推上 main；本機 main 也放一個內容相同的 commit（patch-id 相同，那個工作階段 rebase 時會自動略過）。Vercel production Ready；`/`、`/chain`、`/console/a-qi`、`/console/events/2026-12-03/attendance` 都是 200。
