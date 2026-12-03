@@ -1,7 +1,7 @@
 # PLN-012：阿麒接龍簿與座位交代批次計畫
 
 Date: 2026-12-03
-Status: In progress（TC-001～TC-005 已上線；TC-006 本機完成，尚未上線）
+Status: Shipped（TC-001～TC-006 已上線 2026-12-03）
 Related: PRD-009、ARC-012、ACC-011、PLN-008 AQ-004
 
 照順序做，每批可以單獨上線。這些是 AQ-004（讀群組整理事項）的第一部分：先做接龍和座位交代，其他事項（請假、代理、群組用途）之後照同一個 `AgentNote` 加。每批結束跑：
@@ -90,7 +90,7 @@ Status: Shipped（2026-12-03，commit 34971ba）
 
 ## TC-006 例會的來賓和執事（Q5：回覆，不推播）
 
-Status: Implemented locally（2026-12-03）
+Status: Shipped（2026-12-03，commit 35775f2）
 
 - [x] `guestListRequest`（有測試）：「@阿麒 明天來賓」「這週來賓」「下週來賓」「12/10 來賓」「執事」→ 那場例會的日期；「來賓接龍」、加來賓、其他問題不算。
 - [x] `meetingGuestList`：例會的來賓（Participation）加上接龍裡還沒匯入的，執事、引薦人對到會員；例會頁公開時給座位表連結。
