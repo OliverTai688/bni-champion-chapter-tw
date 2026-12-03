@@ -56,7 +56,7 @@ export async function runMeetingPrep(input: { eventKey: string; trigger: AgentTr
   });
 
   if (result.status === 'not_configured') return { status: 'not_configured', message: AI_NOT_CONFIGURED_TEXT };
-  if (result.status === 'skipped_budget') return { status: 'skipped_budget', message: '今天的 AI 用量已經到上限，自動準備先跳過。' };
+  if (result.status === 'skipped_budget') return { status: 'skipped_budget', message: result.message };
 
   const draftId = context.savedDraftIds?.at(-1) ?? null;
   if (result.status === 'failed') {

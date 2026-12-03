@@ -8,6 +8,7 @@ import { listPrepMeetings } from '@/server/a-qi/meeting-prep';
 import { listChainDates } from '@/server/a-qi/talent-chain';
 import { MAIN_THREAD, listThreadPosts } from '@/server/a-qi/studio';
 import { AI_NOT_CONFIGURED_TEXT } from '@/server/agent/config';
+import { formatUsd } from '@/server/agent/pricing';
 import { getAgentStatus } from '@/server/agent/runs';
 import { isLeader } from '@/server/tbx/viewer';
 import { DraftChip } from './draft-chip';
@@ -15,10 +16,6 @@ import { AQiThread } from './thread';
 
 // 阿麒 answers inside the posting request (a seat draft can take a minute or two).
 export const maxDuration = 300;
-
-function formatTokens(value: number) {
-  return value >= 10_000 ? `${Math.round(value / 1000).toLocaleString('zh-TW')}k` : value.toLocaleString('zh-TW');
-}
 
 export default async function AQiStudioPage() {
   if (!(await isLeader())) return <LeaderOnlyNotice />;
@@ -55,11 +52,14 @@ export default async function AQiStudioPage() {
             {status.configured ? (
               <div className="flex flex-col gap-2">
                 <Stat
-                  value={formatTokens(status.tokensToday)}
-                  total={formatTokens(status.dailyTokenBudget)}
-                  label="今天的 token 用量"
-                  tone={status.tokensToday >= status.dailyTokenBudget ? 'bad' : undefined}
+                  value={formatUsd(status.thisMonth.totalUsd)}
+                  total={formatUsd(status.monthlyBudgetUsd)}
+                  label="本月 AI 費用"
+                  tone={status.thisMonth.totalUsd >= status.monthlyBudgetUsd * 0.8 ? 'gold' : undefined}
                 />
+                <p className="text-xs text-tb-muted">
+                  夥伴聊天 {formatUsd(status.thisMonth.chatUsd)} / {formatUsd(status.chatBudgetUsd)}・行政工作 {formatUsd(status.thisMonth.adminUsd)}
+                </p>
                 <Link href="/console/a-qi/status" className="text-xs">
                   看每一次工作的紀錄
                 </Link>

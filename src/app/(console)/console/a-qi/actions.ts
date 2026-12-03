@@ -32,7 +32,7 @@ export async function checkAgentAction(): Promise<ActionState> {
     revalidatePath('/console/a-qi');
     if (result.status === 'not_configured') return fail(new Error(result.text));
     if (result.status === 'failed') return fail(new Error(result.error));
-    if (result.status === 'skipped_budget') return fail(new Error('今天的用量已經到上限。'));
+    if (result.status === 'skipped_budget') return fail(new Error(result.message));
     return ok(`阿麒（${result.model}）：${result.text}`);
   } catch (error) {
     return fail(error);

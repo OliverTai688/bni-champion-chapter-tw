@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>阿麒發展三階段</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a plan shown to chapter members, calm and clear
+   IDEA a route map with three stations, like a chapter's yearly roadmap printed for the meeting wall
+   PICTURE the route across the page; station 1 carries the monthly budget bar split into a locked admin reserve and chat
+   COLOUR white ground, chapter red #b3121c band and chat, charcoal #26272b for the protected admin share, gold #e0a31a for the 80% trigger
+   TYPE Noto Sans TC 900 display + Noto Sans TC
+   LAYOUT laptop: red title band, then three stations in a row (first one twice as wide); phone: stations stack along a vertical line */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#1d1d20,#f2f2f4);--soft:light-dark(#5c5d63,#b4b5bb);--line:light-dark(#e4e4e8,#2c2d33);--panel:light-dark(#f7f6f4,#1b1b1f);--red:light-dark(#b3121c,#e0444c);--band:#b3121c;--admin:light-dark(#26272b,#d9dade);--admin-ink:light-dark(#ffffff,#16161a);--gold:#e0a31a}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.top{background:var(--band);color:#fff}
+.top .in,.main .in{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,52px);line-height:1.08;letter-spacing:-.02em;font-weight:900;margin:0 0 12px;text-wrap:balance}
+.lede{font-size:18px;max-width:46em;margin:0;opacity:.95}
+.route{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:28px;position:relative}
+.route::before{content:"";position:absolute;left:24px;right:24px;top:23px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--red) 0 50%,var(--line) 50%)}
+.stop{position:relative;display:flex;flex-direction:column}
+.dot{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:22px;background:var(--bg);border:6px solid var(--line);color:var(--soft);position:relative;z-index:1}
+.stop.now .dot{background:var(--red);border-color:var(--red);color:#fff}
+.when{font-size:14px;color:var(--soft);margin:14px 0 2px;font-weight:500}
+.now .when{color:var(--red);font-weight:700}
+h2{font-size:24px;line-height:1.2;margin:0 0 12px;font-weight:900}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;flex:1}
+.now .card{border-color:color-mix(in srgb,var(--red) 40%,var(--line));border-width:2px}
+ul{margin:0;padding-left:1.2em}
+li{margin:6px 0}
+li b{font-weight:700}
+.meter{margin:4px 0 22px}
+.meter .cap{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.meter .cap strong{font-size:clamp(30px,3.4vw,40px);font-weight:900;line-height:1;white-space:nowrap}
+.meter .cap span{color:var(--soft);font-size:14px}
+.bar{position:relative;display:flex;height:64px;border-radius:10px;overflow:visible}
+.seg{display:flex;flex-direction:column;justify-content:center;padding:0 14px;font-size:14px;line-height:1.3}
+.seg b{font-size:17px;white-space:nowrap}
+.seg.admin{width:30%;background:var(--admin);color:var(--admin-ink);border-radius:10px 0 0 10px;position:relative}
+.seg.chat{width:70%;background:var(--red);color:#fff;border-radius:0 10px 10px 0}
+.seg.admin::after{content:"";position:absolute;right:-2px;top:-6px;bottom:-6px;width:4px;background:var(--bg)}
+.mark{position:absolute;left:80%;top:-8px;bottom:-8px;border-left:3px dashed var(--gold)}
+.marklabel{position:absolute;left:80%;top:100%;margin-top:12px;transform:translateX(-50%);font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap;background:var(--bg);border:2px solid var(--gold);border-radius:999px;padding:1px 10px}
+.legend{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 18px;margin-top:46px}
+.legend div{font-size:15px;line-height:1.5}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.rest{margin-top:16px;padding:12px 14px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);font-size:15px}
+.trigger{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:10px;border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--bg));margin-bottom:14px;font-size:15px}
+.trigger strong{display:block;font-size:20px;line-height:1.25}
+.ref{margin-top:14px;font-size:14px;color:var(--soft)}
+.ref b{color:var(--ink);white-space:nowrap}
+.foot{border-top:1px solid var(--line);color:var(--soft);font-size:13px;padding-top:16px;margin-top:32px}
+.nw{white-space:nowrap}
+@media(max-width:900px){
+.route{grid-template-columns:minmax(0,1fr);gap:22px;padding-left:70px}
+.route::before{left:23px;right:auto;top:26px;bottom:26px;width:6px;height:auto;background:linear-gradient(180deg,var(--red) 0 42%,var(--line) 42%)}
+.dot{position:absolute;left:-70px;top:0}
+.when{margin-top:12px}
+}
+@media(max-width:600px){
+.route{padding-left:56px}
+.route::before{left:17px}
+.dot{left:-56px;width:40px;height:40px;font-size:18px;border-width:5px}
+.card{padding:16px}
+.legend{grid-template-columns:minmax(0,1fr)}
+.seg{padding:0 10px}
+.seg.admin span{display:none}
+}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="in">
+    <h1>阿麒和長冠軍分會一起長大的三個階段</h1>
+    <p class="lede">先由宇星贊助，大家盡量用；用量穩定變多了，再帶著數據跟分會談預算。</p>
+  </div>
+</header>
+
+<main class="band main">
+  <div class="in">
+    <div class="route">
+
+      <section class="stop now">
+        <div class="dot">1</div>
+        <p class="when">現在開始</p>
+        <h2>導入期：宇星個人贊助</h2>
+        <div class="card">
+          <div class="meter">
+            <div class="cap"><strong>每月上限 US$50</strong><span>約 NT$1,600，不會超過</span></div>
+            <div class="bar" role="img" aria-label="每月 50 美元，30% 保留給行政工作，70% 給聊天，80% 處是檢視門檻">
+              <div class="seg admin"><b>行政保留</b><span>US$15</span></div>
+              <div class="seg chat"><b>聊天互動 US$35</b><span>約 1,300 則回覆</span></div>
+              <div class="mark"></div>
+              <div class="marklabel">80% = US$40</div>
+            </div>
+            <div class="legend">
+              <div><i style="background:var(--admin)"></i><b>行政保留：聊天吃不到</b><br>排座位、會議準備、提醒、幹部交流區</div>
+              <div><i style="background:var(--red)"></i><b>聊天互動：大家盡量用</b><br>群組和私訊 @阿麒，每則約 NT$0.8</div>
+            </div>
+          </div>
+          <div class="rest">聊天額度用完：阿麒會說<b>「需要休息，下個月 1 號回來」</b>，行政工作照常進行。</div>
+        </div>
+      </section>
+
+      <section class="stop">
+        <div class="dot">2</div>
+        <p class="when">用量變多時</p>
+        <h2>檢視期：帶數據來談</h2>
+        <div class="card">
+          <div class="trigger"><div><strong>連續兩個月用到上限的 80%</strong>每月 US$40 以上</div></div>
+          <ul>
+            <li>帶用量和效益數據跟幹部討論</li>
+            <li>多少夥伴在用、發了幾則提醒、幹部省下多少時間</li>
+            <li>還沒到門檻，就維持第一階段</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="stop">
+        <div class="dot">3</div>
+        <p class="when">分會同意後</p>
+        <h2>合作期：分會編預算</h2>
+        <div class="card">
+          <ul>
+            <li><b>實支實付</b>，只付實際用掉的 AI 費用</li>
+            <li><b>設年度上限</b>，由分會決定金額</li>
+            <li>宇星繼續開發和維運，不另外收費</li>
+            <li>每季給財務帳單和用量報告</li>
+          </ul>
+          <p class="ref">參考：每月 US$50，一年約 <b>US$600（約 NT$19,200）</b>。之後如果需要群組推播，LINE 方案一起評估。</p>
+        </div>
+      </section>
+
+    </div>
+    <p class="foot">每則回覆的費用依 2026 年 12 月 2–3 日的實際用量估算；匯率以 1 USD ≈ NT$32 計，實際會隨使用方式和匯率變動。</p>
+  </div>
+</main>
+</body>
+</html>

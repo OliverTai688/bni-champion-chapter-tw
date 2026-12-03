@@ -698,6 +698,8 @@ model AgentRun {
   id               String    @id @default(auto()) @map("_id") @db.ObjectId
   job              String // digest | meeting_prep | studio_reply | line_reply | check
   trigger          String // cron | leader | webhook
+  // 每月預算的哪一格：chat（夥伴聊天）| admin（行政保留）。舊紀錄沒有這欄，line_reply 算 chat，其他算 admin。
+  budgetPool       String?
   provider         String
   model            String
   rounds           Int       @default(0)

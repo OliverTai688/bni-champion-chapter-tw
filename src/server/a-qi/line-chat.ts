@@ -141,6 +141,8 @@ async function runLineChat(input: {
   const result = await runAgent({
     job: 'line_reply',
     trigger: 'leader',
+    // Leaders do the chapter's admin work from LINE too (提醒、人才接龍、來賓), so they spend the admin reserve.
+    pool: context.memberIsLeader ? 'admin' : 'chat',
     stableSystem: studioSystemPrompt(),
     dynamicSystem: dynamicContext([`今天是 ${taipeiDateKey()}（台灣時間）。`, ...input.context, await memoryPromptText()]),
     prompt: toTurns(history),
@@ -159,7 +161,7 @@ async function runLineChat(input: {
       : result.status === 'not_configured'
         ? AI_NOT_CONFIGURED_TEXT
         : result.status === 'skipped_budget'
-          ? '今天的 AI 用量已經到上限，明天再找我。'
+          ? result.message
           : result.error;
   if (draftId) body = `${body}\n\n看草稿、採用（幹部）：${linkFor(input.origin, `/console/a-qi/drafts/${draftId}`)}`;
   // PRD-009 R4.3: an unbound person's instruction was recorded; the server adds how to bind, not the model.

@@ -276,10 +276,29 @@ model AgentRun {
   | `AGENT_MODEL_DIGEST` | 讀群組用，例如 `claude-haiku-5-5`。 |
   | `AGENT_MODEL_STUDIO` | 例會準備和交流區用，例如 `claude-sonnet-5-5`。 |
   | `AGENT_DAILY_TOKEN_BUDGET` | 每天的 token 上限。 |
+  | `AGENT_MONTHLY_BUDGET_USD` | 每月費用上限（美元），預設 `50`。 |
+  | `AGENT_ADMIN_RESERVE_USD` | 每月上限裡保留給行政工作的金額，預設 `15`；聊天最多用 `上限 − 保留`。 |
   | `CRON_SECRET` | Vercel Cron 驗證。 |
 
 - 每次呼叫模型前，加總今天的 `AgentRun` token 數。超過預算時，自動工作標成 `skipped_budget`，並在交流區發一次通知。幹部手動觸發的工作照常執行。
 - 系統提示、名冊、座位規則這些固定內容放在提示的前面，使用 prompt caching。
+
+### 8.1 每月預算（2026-12-03）
+
+宇星個人贊助第一階段，每月上限 US$50。分會合作的三個階段見 `docs/05_execution-plans/a-qi-budget-stages.html`。
+
+- 費用 = 每次 `AgentRun` 的 token 數 × 該模型的牌價（`src/server/agent/pricing.ts`，快取寫入用 5 分鐘 TTL 的 1.25 倍）。表上沒有的模型用最貴的價格算。月份用台灣時間。
+- 每次執行記下 `AgentRun.budgetPool`：
+  - `chat`：沒有現任幹部職務的夥伴在 LINE 找阿麒。
+  - `admin`：幹部在 LINE 或交流區的要求、例會準備、連線測試。
+  - 沒有這欄的舊紀錄：`line_reply` 算 `chat`，其他算 `admin`。
+- 呼叫模型前檢查本月費用，預留 US$0.50（一次執行的費用要做完才知道）：
+  - 總費用到上限：所有工作都停，幹部也一樣，回「阿麒需要休息，下個月 1 號回來」。
+  - 聊天費用到 `上限 − 行政保留`：只有夥伴聊天停，幹部的工作照常。所以聊天永遠吃不到行政保留額度。
+  - 停下來的執行記成 `skipped_budget`，`stopReason` 是 `month_chat`、`month_total` 或 `daily`。每種每月在交流區通知一次，寫 `OperationLog`。
+- 每日 token 上限保留，只擋排程工作。
+- `/console/a-qi/status` 顯示本月總費用、聊天、行政、上個月費用。本月和上個月都到上限 80% 時，提示可以跟分會談預算。
+- Anthropic Console 另外設同樣金額的 spend limit 當最後保險。
 
 ## 9. 隱私與安全檢查表
 
