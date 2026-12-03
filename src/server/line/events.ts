@@ -16,8 +16,8 @@ import {
 } from '@/server/line/archive';
 import { pushMessage, replyMessage, text, textWithButtons, type LineMessage } from '@/server/line/messaging';
 import { answerDirectMessage, answerGroupMention } from '@/server/a-qi/line-chat';
-import { REMINDER_POSTBACK, listCard } from '@/server/reminders/flex';
-import { NOT_ALLOWED, changeReminderStatus, listChatReminders, listMemberReminders, type MentionRef } from '@/server/reminders/service';
+import { REMINDER_POSTBACK, detailMessage, doneMessage, listCard } from '@/server/reminders/flex';
+import { NOT_ALLOWED, canManage, changeReminderStatus, isOpen, listChatReminders, listMemberReminders, type MentionRef } from '@/server/reminders/service';
 
 /**
  * What 阿麒 does with each webhook event (PRD-003 R3, R4; ARC-008 §5.2).
@@ -237,8 +237,12 @@ async function handleDeleteMine(event: LineEvent, userId: string) {
   return reply(event, [text(count > 0 ? `已刪除你在群組的 ${count} 則訊息和檔案。` : '我在群組裡沒有記錄到你的訊息。')]);
 }
 
-/** 刪除 / 復原 / 完成 buttons on reminder cards (PRD-008 R4). Who pressed comes from LINE's userId. */
-async function handleReminderPostback(event: LineEvent, userId: string | null, data: string) {
+/**
+ * Taps on reminder cards (PRD-008 R4, RM-006). `menu` shows one reminder with quick replies; 刪除 / 復原 / 完成
+ * change it. Who pressed comes from LINE's userId. Postbacks carry no displayText, so nothing is posted
+ * in the group under the presser's name.
+ */
+async function handleReminderPostback(event: LineEvent, userId: string | null, data: string, origin: string) {
   const match = data.match(REMINDER_POSTBACK);
   if (!match) return;
   if (!userId) return reply(event, [text('看不到是誰按的，請到網站上操作。')]);
@@ -250,15 +254,29 @@ async function handleReminderPostback(event: LineEvent, userId: string | null, d
     leader: member ? await hasActiveLeadershipTerm(member.id) : false,
   };
   const [, verb, id] = match;
+
+  if (verb === 'menu') {
+    const reminder = await prisma.reminder.findUnique({ where: { id } });
+    if (!reminder) return reply(event, [text('找不到這個提醒，可能已經被刪除。')]);
+    // In a group, only that group's reminders; in a private chat, only the person's own.
+    const source = event.source;
+    const chatLineId = source?.type === 'group' ? source.groupId : source?.type === 'room' ? source.roomId : null;
+    if (chatLineId) {
+      const chat = await prisma.lineChat.findUnique({ where: { lineId: chatLineId }, select: { id: true } });
+      if (!chat || chat.id !== reminder.chatId) return;
+    } else if (!canManage(reminder, actor)) {
+      return;
+    }
+    return reply(event, [detailMessage(reminder, origin, isOpen(reminder.status) || reminder.status === 'sent' || reminder.status === 'missed')]);
+  }
+
   const action = verb === 'del' ? 'cancel' : verb === 'undo' ? 'restore' : 'done';
   const result = await changeReminderStatus(id, action, actor);
   if (result.error !== undefined) return reply(event, [text(result.error === NOT_ALLOWED ? `${NOT_ALLOWED}要先綁定姓名的話，請私訊阿麒。` : result.error)]);
   const task = result.reminder.task;
-  if (action === 'cancel') {
-    return reply(event, [textWithButtons(`已刪除提醒「${task}」。`, [{ label: '復原', data: `rem:undo:${id}` }])]);
-  }
-  if (action === 'restore') return reply(event, [text(`已復原提醒「${task}」。`)]);
-  return reply(event, [text(`👍 「${task}」標成完成了，不會再提醒。`)]);
+  if (action === 'cancel') return reply(event, [doneMessage(`已刪除「${task}」。`, origin, id)]);
+  if (action === 'restore') return reply(event, [doneMessage(`已復原「${task}」。`, origin)]);
+  return reply(event, [doneMessage(`「${task}」完成了，不會再提醒。`, origin)]);
 }
 
 /** People @-mentioned in a group message (not 阿麒), matched to members when LINE gives their userId. */
@@ -333,7 +351,7 @@ export async function handleLineEvent(event: LineEvent, origin: string) {
     }
     if (event.type === 'postback') {
       if (event.postback?.data === DELETE_MINE_POSTBACK) return handleDeleteMine(event, source.userId);
-      if (event.postback?.data?.startsWith('rem:')) return handleReminderPostback(event, source.userId, event.postback.data);
+      if (event.postback?.data?.startsWith('rem:')) return handleReminderPostback(event, source.userId, event.postback.data, origin);
       return;
     }
     if (event.type === 'message') {
@@ -379,7 +397,7 @@ export async function handleLineEvent(event: LineEvent, origin: string) {
   }
   if (event.type === 'postback') {
     const data = event.postback?.data ?? '';
-    if (data.startsWith('rem:')) return handleReminderPostback(event, source.userId ?? null, data);
+    if (data.startsWith('rem:')) return handleReminderPostback(event, source.userId ?? null, data, origin);
     return;
   }
   if (event.type !== 'message' || !event.message) return;

@@ -2,21 +2,37 @@ import 'server-only';
 
 import type { Reminder } from '@prisma/client';
 import { A_QI_ADD_FRIEND_URL, LIFF_ID } from '@/lib/line-client';
-import type { LineFlexMessage } from '@/server/line/messaging';
-import { assigneeText, readAssignees, whenText } from '@/server/reminders/service';
+import type { LineFlexMessage, LineQuickReplyItem, LineTextMessage } from '@/server/line/messaging';
+import { assigneeText, readAssignees, readRule, whenText } from '@/server/reminders/service';
+import { formatSlot, taipeiParts } from '@/lib/reminders/schedule';
 
 /**
- * LINE cards for reminders (PRD-008 R2, ARC-011 §5). The server builds the JSON; the model never writes it.
- * Postback data: `rem:del:<id>`, `rem:undo:<id>`, `rem:done:<id>` (handled in src/server/line/events.ts).
+ * 阿麒's reminder cards (PRD-008 R2, RM-006, UIP-003). One card per answer, one line per reminder, so a
+ * reply fits on one phone screen. Colours come from 阿麒's rich menu; icons are Lucide icons rendered to
+ * PNG by scripts/build-line-icons.mjs (Flex cannot show SVG). The server builds the JSON, never the model.
+ *
+ * Postback data (handled in src/server/line/events.ts), all without displayText so a tap posts nothing
+ * in the group: `rem:menu:<id>` (details + quick replies), `rem:del`, `rem:undo`, `rem:done`.
  */
 
-const MAX_ROWS = 10;
-const MUTED = '#666666';
-const WARN = '#C25E00';
-const DANGER = '#B3261E';
-const GOLD = '#B8860B';
+const MAX_ROWS = 8;
 
-export const REMINDER_POSTBACK = /^rem:(del|undo|done):([a-f0-9]{24})$/i;
+const C = {
+  paper: '#F6EFDF',
+  card: '#FBF7EE',
+  ink: '#45352A',
+  sub: '#88775B',
+  line: '#E2D3AE',
+  terra: '#C46A47',
+  teal: '#6F9894',
+  pillDate: '#F1E4C6',
+  pillDateInk: '#7A5A1E',
+  pillDaily: '#E4EEEC',
+  pillDailyInk: '#4F7774',
+  glyph: '#FEFAEF',
+};
+
+export const REMINDER_POSTBACK = /^rem:(menu|del|undo|done):([a-f0-9]{24})$/i;
 
 /** Opens inside LINE through LIFF, so the viewer is signed in automatically. */
 export function liffLink(origin: string, path: string) {
@@ -27,66 +43,166 @@ export function reminderPagePath(chat: { id: string; kind: string }) {
   return chat.kind === 'user' ? '/me/reminders' : `/reminders/${chat.id}`;
 }
 
-function textBlock(text: string, options: Record<string, unknown> = {}) {
-  return { type: 'text', text: text || '—', wrap: true, size: 'xs', color: MUTED, ...options };
+/** Images must be https; LINE fetches them from the site. */
+function asset(origin: string, file: string) {
+  return `${origin.replace(/^http:\/\//, 'https://')}/line/${file}`;
 }
 
 function clip(value: string, max: number) {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
-type RowAction = 'delete' | 'done' | null;
-
-function row(reminder: Reminder, action: RowAction, extra?: string) {
-  const assignees = readAssignees(reminder.assignees);
-  const left = [
-    textBlock(clip(reminder.task, 80), { size: 'sm', weight: 'bold', color: '#111111' }),
-    textBlock(`👤 ${clip(assigneeText(assignees, reminder.createdByName), 80)}`),
-    textBlock(`⏰ ${whenText(reminder)}`),
-    ...(reminder.note ? [textBlock(clip(reminder.note, 80))] : []),
-    ...(extra ? [textBlock(extra)] : []),
-    ...(reminder.needsReview.length > 0 ? [textBlock(`請確認：${clip(reminder.needsReview.join('、'), 80)}`, { color: WARN })] : []),
-  ];
-  const contents: Record<string, unknown>[] = [{ type: 'box', layout: 'vertical', flex: 5, spacing: 'xs', contents: left }];
-  if (action) {
-    const isDone = action === 'done';
-    contents.push({
-      type: 'text',
-      text: isDone ? '完成' : '刪除',
-      size: 'sm',
-      weight: 'bold',
-      color: isDone ? GOLD : DANGER,
-      flex: 1,
-      align: 'end',
-      gravity: 'center',
-      action: {
-        type: 'postback',
-        label: isDone ? '完成' : '刪除',
-        data: `rem:${isDone ? 'done' : 'del'}:${reminder.id}`,
-        displayText: `${isDone ? '完成' : '刪除提醒'}：${clip(reminder.task, 30)}`,
-      },
-    });
-  }
-  return { type: 'box', layout: 'horizontal', spacing: 'sm', contents };
+/** 「陳泓睿」→「泓睿」; other names stay, cut short. */
+function shortName(name: string) {
+  return /^[一-鿿]{3}$/.test(name) ? name.slice(1) : clip(name, 6);
 }
 
-function card(input: {
+function whoShort(reminder: Reminder) {
+  const people = readAssignees(reminder.assignees);
+  if (people.length === 0) return shortName(reminder.createdByName);
+  return people.length === 1 ? shortName(people[0].name) : `${shortName(people[0].name)}+${people.length - 1}`;
+}
+
+function needsLook(reminder: Reminder) {
+  return reminder.needsReview.length > 0 || readAssignees(reminder.assignees).some((person) => !person.matched || !person.lineUserId || person.reachable === false);
+}
+
+/** The date pill: next reminder day, 「每天」 for daily ones. */
+function pill(reminder: Reminder) {
+  const rule = readRule(reminder.rule);
+  if (rule.kind === 'daily') return { label: '每天', bg: C.pillDaily, ink: C.pillDailyInk };
+  if (rule.kind === 'weekly') return { label: '每週', bg: C.pillDaily, ink: C.pillDailyInk };
+  const when = reminder.nextRemindAt ?? null;
+  const key = when ? taipeiParts(when).dateKey : (reminder.dueOn ?? null);
+  const label = key ? `${Number(key.slice(5, 7))}/${Number(key.slice(8, 10))}` : '—';
+  return { label, bg: C.pillDate, ink: C.pillDateInk };
+}
+
+function text(value: string, options: Record<string, unknown> = {}) {
+  return { type: 'text', text: value || '—', size: 'sm', color: C.ink, ...options };
+}
+
+function icon(origin: string, file: string, size: string) {
+  return { type: 'image', url: asset(origin, `icons/${file}.png`), size, aspectMode: 'fit', aspectRatio: '1:1', flex: 0 };
+}
+
+function row(reminder: Reminder, origin: string) {
+  const date = pill(reminder);
+  const contents: Record<string, unknown>[] = [
+    {
+      type: 'box',
+      layout: 'vertical',
+      width: '42px',
+      flex: 0,
+      cornerRadius: '7px',
+      backgroundColor: date.bg,
+      paddingTop: '3px',
+      paddingBottom: '3px',
+      contents: [text(date.label, { size: 'xxs', weight: 'bold', color: date.ink, align: 'center' })],
+    },
+    text(reminder.task, { flex: 1, gravity: 'center', wrap: false }),
+    text(whoShort(reminder), { size: 'xxs', color: C.sub, flex: 0, gravity: 'center', align: 'end' }),
+  ];
+  if (needsLook(reminder)) contents.push({ ...icon(origin, 'circle-alert-terra', '14px'), gravity: 'center' });
+  return {
+    type: 'box',
+    layout: 'horizontal',
+    spacing: 'sm',
+    alignItems: 'center',
+    paddingTop: '5px',
+    paddingBottom: '5px',
+    contents,
+    action: { type: 'postback', label: '看細節', data: `rem:menu:${reminder.id}` },
+  };
+}
+
+function header(origin: string, title: string, subtitle: string, badge: string | null) {
+  const picture = badge
+    ? { ...icon(origin, badge, '38px') }
+    : {
+        type: 'box',
+        layout: 'vertical',
+        width: '38px',
+        height: '38px',
+        flex: 0,
+        cornerRadius: '19px',
+        borderWidth: '2px',
+        borderColor: C.teal,
+        contents: [{ type: 'image', url: asset(origin, 'a-qi-avatar.png'), size: 'full', aspectMode: 'cover', aspectRatio: '1:1' }],
+      };
+  return {
+    type: 'box',
+    layout: 'horizontal',
+    spacing: 'md',
+    alignItems: 'center',
+    backgroundColor: C.paper,
+    paddingAll: '12px',
+    contents: [
+      picture,
+      {
+        type: 'box',
+        layout: 'vertical',
+        flex: 1,
+        contents: [
+          text(clip(title, 30), { size: 'md', weight: 'bold' }),
+          text(clip(subtitle, 70), { size: 'xxs', color: C.sub, wrap: true, maxLines: 2 }),
+        ],
+      },
+    ],
+  };
+}
+
+function button(origin: string, label: string, uri: string, dark: boolean) {
+  return {
+    type: 'box',
+    layout: 'horizontal',
+    spacing: 'sm',
+    justifyContent: 'center',
+    alignItems: 'center',
+    height: '38px',
+    cornerRadius: '12px',
+    backgroundColor: dark ? C.ink : C.card,
+    borderWidth: dark ? undefined : '1px',
+    borderColor: dark ? undefined : C.line,
+    contents: [
+      icon(origin, dark ? 'list-checks-glyph' : 'list-checks-ink', '16px'),
+      text(label, { size: 'sm', weight: 'bold', color: dark ? C.glyph : C.ink, flex: 0 }),
+    ],
+    action: { type: 'uri', label: clip(label, 20), uri },
+  };
+}
+
+function table(input: {
+  origin: string;
   title: string;
   subtitle: string;
+  badge: string | null;
   reminders: Reminder[];
-  action: RowAction;
-  buttons: Array<{ label: string; uri: string; primary?: boolean }>;
+  note: string | null;
+  button: { label: string; uri: string; dark: boolean };
   altText: string;
-  extra?: (reminder: Reminder) => string | undefined;
 }): LineFlexMessage {
   const shown = input.reminders.slice(0, MAX_ROWS);
   const body: Record<string, unknown>[] = [];
   shown.forEach((reminder, index) => {
-    if (index > 0) body.push({ type: 'separator' });
-    body.push(row(reminder, input.action, input.extra?.(reminder)));
+    if (index > 0) body.push({ type: 'separator', color: C.line });
+    body.push(row(reminder, input.origin));
   });
-  if (shown.length === 0) body.push(textBlock('目前沒有提醒。', { size: 'sm' }));
-  if (input.reminders.length > shown.length) body.push(textBlock(`還有 ${input.reminders.length - shown.length} 件，到網站看全部。`));
+  if (shown.length === 0) body.push(text('目前沒有待提醒的事。', { size: 'xs', color: C.sub, margin: 'md' }));
+  if (input.reminders.length > shown.length) {
+    body.push(text(`還有 ${input.reminders.length - shown.length} 件，到網站看全部`, { size: 'xxs', color: C.sub, margin: 'sm' }));
+  }
+  const footer: Record<string, unknown>[] = [];
+  if (input.note) {
+    footer.push({
+      type: 'box',
+      layout: 'horizontal',
+      spacing: 'xs',
+      alignItems: 'center',
+      contents: [icon(input.origin, 'circle-alert-terra', '13px'), text(input.note, { size: 'xxs', color: C.terra, flex: 1 })],
+    });
+  }
+  footer.push(button(input.origin, input.button.label, input.button.uri, input.button.dark));
 
   return {
     type: 'flex',
@@ -94,28 +210,10 @@ function card(input: {
     contents: {
       type: 'bubble',
       size: 'mega',
-      header: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'xs',
-        contents: [
-          { type: 'text', text: input.title, weight: 'bold', size: 'md', color: '#111111', wrap: true },
-          textBlock(input.subtitle),
-        ],
-      },
-      body: { type: 'box', layout: 'vertical', spacing: 'md', contents: body },
-      footer: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'sm',
-        contents: input.buttons.map((button) => ({
-          type: 'button',
-          style: button.primary ? 'primary' : 'secondary',
-          color: button.primary ? '#06C755' : undefined,
-          height: 'sm',
-          action: { type: 'uri', label: clip(button.label, 20), uri: button.uri },
-        })),
-      },
+      styles: { header: { backgroundColor: C.paper }, body: { backgroundColor: C.card }, footer: { backgroundColor: C.card } },
+      header: { ...header(input.origin, input.title, input.subtitle, input.badge), paddingAll: '12px' },
+      body: { type: 'box', layout: 'vertical', paddingStart: '12px', paddingEnd: '12px', paddingTop: '6px', paddingBottom: '4px', contents: body },
+      footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingStart: '12px', paddingEnd: '12px', paddingTop: '4px', paddingBottom: '12px', contents: footer },
     },
   };
 }
@@ -131,49 +229,141 @@ function unreachableNames(reminders: Reminder[]) {
   const names = new Set<string>();
   for (const reminder of reminders) {
     for (const person of readAssignees(reminder.assignees)) {
-      if (person.matched && person.reachable !== true) names.add(person.name);
+      if (person.matched && (!person.lineUserId || person.reachable === false)) names.add(shortName(person.name));
     }
   }
   return [...names];
 }
 
-/** Reply after reminders were added (PRD-008 R2.1). */
-export function addedCard(reminders: Reminder[], chat: { id: string; kind: string }, origin: string) {
+function lookNote(reminders: Reminder[]) {
+  const count = reminders.filter(needsLook).length;
+  return count > 0 ? `${count} 件要確認，點那一行看細節` : null;
+}
+
+/** Reply after reminders were added (PRD-008 R2.1). `say` is 阿麒's one-line answer. */
+export function addedCard(reminders: Reminder[], chat: { id: string; kind: string }, origin: string, say?: string | null) {
   const missing = unreachableNames(reminders);
-  return card({
+  const fallback = missing.length > 0 ? `時間到我會私訊負責人。${missing.join('、')}還收不到，請先加我好友。` : '時間到我會私訊負責人。';
+  return table({
+    origin,
     title: `已加入 ${reminders.length} 個提醒`,
-    subtitle: missing.length > 0 ? `時間到阿麒會私訊負責人。${clip(missing.join('、'), 40)} 要先加阿麒好友才收得到。` : '時間到阿麒會私訊負責人。',
+    subtitle: say?.trim() ? say : fallback,
+    badge: null,
     reminders,
-    action: 'delete',
+    note: lookNote(reminders),
+    button: { label: '查看全部／管理', uri: liffLink(origin, reminderPagePath(chat)), dark: true },
     altText: `已加入 ${reminders.length} 個提醒：${summary(reminders)}`,
-    buttons: [
-      { label: '查看全部提醒', uri: liffLink(origin, reminderPagePath(chat)), primary: true },
-      ...(missing.length > 0 ? [{ label: '加阿麒好友', uri: A_QI_ADD_FRIEND_URL }] : []),
-    ],
   });
 }
 
 /** 「提醒列表」: open reminders of this chat (PRD-008 R2.4). */
-export function listCard(reminders: Reminder[], chat: { id: string; kind: string }, origin: string) {
-  return card({
+export function listCard(reminders: Reminder[], chat: { id: string; kind: string }, origin: string, say?: string | null) {
+  return table({
+    origin,
     title: chat.kind === 'user' ? '你的提醒' : '這個群組的提醒',
-    subtitle: reminders.length > 0 ? `${reminders.length} 件還沒完成` : '沒有待提醒的事',
+    subtitle: say?.trim() ? say : reminders.length > 0 ? `${reminders.length} 件還沒完成・點一行看細節` : '沒有待提醒的事',
+    badge: null,
     reminders,
-    action: 'delete',
+    note: lookNote(reminders),
+    button: { label: '查看全部／管理', uri: liffLink(origin, reminderPagePath(chat)), dark: true },
     altText: reminders.length > 0 ? `提醒列表：${summary(reminders)}` : '目前沒有提醒',
-    buttons: [{ label: '查看全部提醒', uri: liffLink(origin, reminderPagePath(chat)), primary: true }],
   });
 }
 
-/** The private message at reminder time (PRD-008 R3), with a 完成 button on each row. */
-export function dueCard(reminders: Reminder[], chatNames: Map<string, string>, origin: string) {
-  return card({
-    title: `⏰ 提醒你：${reminders.length} 件事`,
-    subtitle: '做完了按「完成」，就不會再提醒。',
-    reminders,
-    action: 'done',
-    altText: `阿麒提醒你：${summary(reminders)}`,
-    extra: (reminder) => `來自 ${chatNames.get(reminder.chatId) ?? '阿麒'}・${reminder.createdByName} 交代`,
-    buttons: [{ label: '我的提醒', uri: liffLink(origin, '/me/reminders'), primary: true }],
+/** The private message at reminder time (PRD-008 R3): task and where it came from, with a 完成 tick per row. */
+export function dueCard(reminders: Reminder[], chatNames: Map<string, string>, origin: string, now = new Date()): LineFlexMessage {
+  const shown = reminders.slice(0, MAX_ROWS);
+  const body: Record<string, unknown>[] = [];
+  shown.forEach((reminder, index) => {
+    if (index > 0) body.push({ type: 'separator', color: C.line });
+    const due = reminder.dueOn ? `${Number(reminder.dueOn.slice(5, 7))}/${Number(reminder.dueOn.slice(8, 10))} 截止` : null;
+    const meta = [chatNames.get(reminder.chatId) ?? '阿麒', `${shortName(reminder.createdByName)}交代`, due].filter(Boolean).join('・');
+    body.push({
+      type: 'box',
+      layout: 'horizontal',
+      spacing: 'sm',
+      alignItems: 'center',
+      paddingTop: '6px',
+      paddingBottom: '6px',
+      action: { type: 'postback', label: '看細節', data: `rem:menu:${reminder.id}` },
+      contents: [
+        { ...icon(origin, 'clock-terra', '14px'), gravity: 'center' },
+        {
+          type: 'box',
+          layout: 'vertical',
+          flex: 1,
+          contents: [text(reminder.task, { wrap: false }), text(meta, { size: 'xxs', color: C.sub, wrap: false })],
+        },
+        {
+          type: 'box',
+          layout: 'vertical',
+          flex: 0,
+          width: '30px',
+          alignItems: 'flex-end',
+          action: { type: 'postback', label: '完成', data: `rem:done:${reminder.id}` },
+          contents: [icon(origin, 'circle-check-teal', '22px')],
+        },
+      ],
+    });
   });
+  if (reminders.length > shown.length) body.push(text(`還有 ${reminders.length - shown.length} 件，到「我的提醒」看`, { size: 'xxs', color: C.sub, margin: 'sm' }));
+  const today = formatSlot(now).split(' ')[0];
+
+  return {
+    type: 'flex',
+    altText: clip(`阿麒提醒你：${summary(reminders)}`, 300),
+    contents: {
+      type: 'bubble',
+      size: 'mega',
+      styles: { header: { backgroundColor: C.paper }, body: { backgroundColor: C.card }, footer: { backgroundColor: C.card } },
+      header: header(origin, `今天有 ${reminders.length} 件事`, `${today}・做完了按右邊的勾`, 'badge-bell-terra'),
+      body: { type: 'box', layout: 'vertical', paddingStart: '12px', paddingEnd: '12px', paddingTop: '6px', paddingBottom: '4px', contents: body },
+      footer: {
+        type: 'box',
+        layout: 'vertical',
+        paddingStart: '12px',
+        paddingEnd: '12px',
+        paddingTop: '4px',
+        paddingBottom: '12px',
+        contents: [button(origin, '我的提醒', liffLink(origin, '/me/reminders'), false)],
+      },
+    },
+  };
+}
+
+function quickItem(origin: string, iconFile: string, label: string, action: LineQuickReplyItem['action']): LineQuickReplyItem {
+  return { type: 'action', imageUrl: asset(origin, `icons/${iconFile}.png`), action: { ...action, label } } as LineQuickReplyItem;
+}
+
+/** Tapping a row: the whole reminder in a short text, with 完成／刪除／改時間 as quick replies (they vanish after use). */
+export function detailMessage(reminder: Reminder, origin: string, open: boolean): LineTextMessage {
+  const people = readAssignees(reminder.assignees);
+  const lines = [
+    reminder.task,
+    `負責：${assigneeText(people, reminder.createdByName)}`,
+    `提醒：${whenText(reminder)}`,
+    reminder.note ? `備註：${reminder.note}` : null,
+    reminder.needsReview.length > 0 ? `要確認：${reminder.needsReview.join('、')}` : null,
+    people.some((person) => person.matched && (!person.lineUserId || person.reachable === false))
+      ? '還收不到的人，請先加阿麒好友，並用 LINE 登入網站選自己的名字。'
+      : null,
+  ].filter(Boolean);
+  const items: LineQuickReplyItem[] = open
+    ? [
+        quickItem(origin, 'circle-check-teal', '完成', { type: 'postback', label: '完成', data: `rem:done:${reminder.id}` }),
+        quickItem(origin, 'trash-terra', '刪除', { type: 'postback', label: '刪除', data: `rem:del:${reminder.id}` }),
+        quickItem(origin, 'pencil-sub', '改時間', { type: 'uri', label: '改時間', uri: liffLink(origin, `/reminders/${reminder.chatId}`) }),
+      ]
+    : [quickItem(origin, 'rotate-teal', '復原', { type: 'postback', label: '復原', data: `rem:undo:${reminder.id}` })];
+  if (people.some((person) => person.matched && person.reachable === false)) {
+    items.push(quickItem(origin, 'user-plus-ochre', '加阿麒好友', { type: 'uri', label: '加阿麒好友', uri: A_QI_ADD_FRIEND_URL }));
+  }
+  return { type: 'text', text: lines.join('\n'), quickReply: { items } };
+}
+
+/** Short confirmation after a button, with 復原 as a quick reply when something was deleted. */
+export function doneMessage(value: string, origin: string, undoId?: string): LineTextMessage {
+  return undoId
+    ? { type: 'text', text: value, quickReply: { items: [quickItem(origin, 'rotate-teal', '復原', { type: 'postback', label: '復原', data: `rem:undo:${undoId}` })] } }
+    : { type: 'text', text: value };
 }

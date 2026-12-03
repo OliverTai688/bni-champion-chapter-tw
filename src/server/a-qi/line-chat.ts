@@ -60,7 +60,7 @@ function mentionLines(mentions: MentionRef[]) {
 }
 
 const REMINDER_GUIDE =
-  '提醒：有人請你提醒事情，用 add_reminders 建立，時間到阿麒會私訊負責人（不在群組發）。一則訊息有幾件事就拆幾件。建立、列出、修改後，系統會自動附上表格卡片，你的文字只要一兩句，不要重複列內容。要看提醒、刪除、完成、改時間，用 list_reminders、close_reminders、update_reminder。';
+  '提醒：有人請你提醒事情，用 add_reminders 建立，時間到阿麒會私訊負責人（不在群組發）。一則訊息有幾件事就拆幾件。建立、列出、修改後，系統只會送出一張表格卡片，你的回覆會變成卡片標題下的一句話：只寫一句、30 字以內，不要列內容；有要確認的事就在這一句裡問。要看提醒、刪除、完成、改時間，用 list_reminders、close_reminders、update_reminder。';
 
 async function runLineChat(input: {
   chat: LineChat;
@@ -162,21 +162,33 @@ async function runLineChat(input: {
     },
   });
 
-  const messages: LineMessage[] = splitForLine(body).map(text);
+  // With a reminder card the answer is only the card (RM-006: one phone screen); 阿麒's sentence goes in its header.
+  let messages: LineMessage[] = splitForLine(body).map(text);
+  let withCard = false;
   const card = context.reminderCard;
-  if (card && card.ids.length > 0) {
+  if (card && card.ids.length > 0 && result.status === 'ok' && !draftId) {
     const rows = await prisma.reminder.findMany({ where: { id: { in: card.ids } }, orderBy: { createdAt: 'asc' } });
-    if (rows.length > 0) messages.push(card.kind === 'added' ? addedCard(rows, chat, input.origin) : listCard(rows, chat, input.origin));
+    if (rows.length > 0) {
+      const say = oneLine(body);
+      messages = [card.kind === 'added' ? addedCard(rows, chat, input.origin, say) : listCard(rows, chat, input.origin, say)];
+      withCard = true;
+    }
   }
   try {
     await send(messages.slice(0, 5));
   } catch (error) {
     // A rejected card must not swallow the answer: send the text alone, with the page link.
-    if (messages.length === splitForLine(body).length) throw error;
+    if (!withCard) throw error;
     console.error('[a-qi] card rejected, sending text only', error instanceof Error ? error.message : 'unknown');
     const page = chat.kind === 'user' ? '/me/reminders' : `/reminders/${chat.id}`;
     await pushMessage(chat.lineId, [...splitForLine(body).map(text), text(`提醒列表：${liffLink(input.origin, page)}`)].slice(0, 5));
   }
+}
+
+/** 阿麒's answer squeezed into the card header, at most two lines (the card itself lists the reminders). */
+function oneLine(value: string) {
+  const flat = value.replace(/\s*\n+\s*/g, ' ').replace(/^[-・\s]+/, '').trim();
+  return flat.length > 68 ? `${flat.slice(0, 67)}…` : flat;
 }
 
 export async function answerGroupMention(input: {

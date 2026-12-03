@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Bell, CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
+import { Bell, CheckCircle2, CircleAlert, Clock3, RotateCcw, Trash2, UserRound } from 'lucide-react';
 import { ActionForm, ConfirmSubmit, SubmitButton } from '@/components/tbx/client';
 import { Empty } from '@/components/tbx/ui';
 import { formatDateTime } from '@/lib/tbx/labels';
@@ -68,11 +68,20 @@ export function ReminderList({
               <Bell className="mt-0.5 h-4 w-4 shrink-0 text-tb-gold" aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-bold leading-snug">{reminder.task}</div>
-                <div className="mt-1 text-xs text-tb-muted">👤 {reminder.who}</div>
-                <div className="text-xs text-tb-muted">⏰ {reminder.when}</div>
+                <div className="mt-1 flex items-start gap-1 text-xs text-tb-muted">
+                  <UserRound className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {reminder.who}
+                </div>
+                <div className="flex items-start gap-1 text-xs text-tb-muted">
+                  <Clock3 className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {reminder.when}
+                </div>
                 {reminder.note ? <div className="text-xs text-tb-muted">{reminder.note}</div> : null}
                 {reminder.needsReview.length > 0 && open ? (
-                  <div className="text-xs font-semibold text-tb-warn">請確認：{reminder.needsReview.join('、')}</div>
+                  <div className="flex items-start gap-1 text-xs font-semibold text-tb-warn">
+                    <CircleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    請確認：{reminder.needsReview.join('、')}
+                  </div>
                 ) : null}
                 {reminder.skipReason ? <div className="text-xs font-semibold text-tb-warn">上次未送達：{reminder.skipReason}</div> : null}
                 <div className="mt-1 text-xs text-tb-faint">

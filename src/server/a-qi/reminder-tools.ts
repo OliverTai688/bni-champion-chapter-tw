@@ -76,7 +76,7 @@ function ruleOf(row: Record<string, unknown>): RuleInput {
 const addRemindersTool: AgentTool = {
   name: 'add_reminders',
   description:
-    '有人請你提醒事情時用（例如「12/9 前要追成長組長」「每天提醒 Ray」「提醒我 12/6 前放上流程」）。一則訊息裡有幾件事就拆成幾個 items，每件一個負責人清單。時間到阿麒會私訊每位負責人。建立後系統會自動在回覆後面附上表格卡片，你的文字只要一兩句。',
+    '有人請你提醒事情時用（例如「12/9 前要追成長組長」「每天提醒 Ray」「提醒我 12/6 前放上流程」）。一則訊息裡有幾件事就拆成幾個 items，每件一個負責人清單。時間到阿麒會私訊每位負責人。建立後系統只送出一張表格卡片，你的回覆會放在卡片標題下，只寫一句。',
   strict: false,
   inputSchema: objectSchema({
     items: {
@@ -126,7 +126,7 @@ const addRemindersTool: AgentTool = {
       notCreated: result.skipped,
       alreadyInAnotherGroup: result.duplicates,
       note:
-        '卡片會自動附在回覆後面，列出事項、負責人、時間，所以文字只要一兩句，不要再列一次。notCreated 要說原因；alreadyInAnotherGroup 要問對方是不是也要在這裡提醒（是的話用 allowDuplicate: true 再加一次）。負責人標「未加阿麒好友」的，提醒他加阿麒好友才收得到。',
+        '系統只會送出一張卡片，列出事項、負責人、時間；你的回覆會放在卡片標題下，只寫一句（30 字內），不要再列一次。notCreated 要說原因；alreadyInAnotherGroup 要問對方是不是也要在這裡提醒（是的話用 allowDuplicate: true 再加一次）。負責人標「未加阿麒好友」的，提醒他加阿麒好友才收得到。',
     });
   },
 };

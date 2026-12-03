@@ -116,3 +116,4 @@ Keep filenames lowercase after the prefix and use hyphens.
 - `docs/02_architecture-and-rules/ARC-011_a-qi-group-reminders-architecture.md` - Reminder and ReminderDelivery models, mention capture, reminder tools, Flex and textV2 formats, 10-minute cron, push quota guard, LIFF group-member access.
 - `docs/05_execution-plans/PLN-011_a-qi-group-reminders-batch-plan.md` - batches RM-000 (decisions) to RM-005.
 - `docs/08_acceptance-and-qa/ACC-010_a-qi-group-reminders-acceptance.md` - acceptance checklist.
+- `docs/04_ui-proposals/UIP-003_a-qi-reminder-cards.html` - design of the compact reminder cards in 阿麒's style, Lucide icons (RM-006).

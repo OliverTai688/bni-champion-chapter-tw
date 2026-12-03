@@ -30,10 +30,24 @@ export async function deliverDueReminders(origin: string, now = new Date()) {
   const slot = slotKey(now);
   const outcomes = new Map<string, Outcome[]>(due.map((reminder) => [reminder.id, []]));
 
+  // Members who bound LINE after the reminder was made still get it: look their LINE account up now.
+  const unboundIds = [
+    ...new Set(due.flatMap((reminder) => readAssignees(reminder.assignees).filter((person) => person.memberId && !person.lineUserId).map((person) => person.memberId as string))),
+  ];
+  const lineByMember = new Map(
+    unboundIds.length > 0
+      ? (await prisma.memberIdentity.findMany({ where: { provider: 'line', memberId: { in: unboundIds } }, select: { memberId: true, subject: true } })).map(
+          (identity) => [identity.memberId, identity.subject] as const,
+        )
+      : [],
+  );
+
   // Who gets what: one private message per LINE account, listing all of their reminders.
   const byRecipient = new Map<string, { memberId: string | null; reminders: Reminder[] }>();
   for (const reminder of due) {
-    const people = readAssignees(reminder.assignees);
+    const people = readAssignees(reminder.assignees).map((person) =>
+      person.lineUserId || !person.memberId ? person : { ...person, lineUserId: lineByMember.get(person.memberId) ?? null },
+    );
     const reachable = people.filter((person) => person.lineUserId);
     if (reachable.length === 0) outcomes.get(reminder.id)?.push('no_line');
     for (const person of reachable) {

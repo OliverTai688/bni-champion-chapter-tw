@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UIP-003 阿麒提醒卡片（設計稿）</title>
+<style>
+:root { --paper:#F6EFDF; --paper2:#FBF7EE; --ink:#45352A; --sub:#88775B; --faint:#B3A385; --line:#E2D3AE; --terra:#C46A47; --teal:#6F9894; --ochre:#C9952F; --glyph:#FEFAEF; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:-apple-system,'PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif; background:#ECE6D8; color:var(--ink); }
+header.doc { max-width:1240px; margin:0 auto; padding:28px 24px 8px; }
+header.doc h1 { font-size:22px; margin:0 0 6px; }
+header.doc p { margin:4px 0; color:var(--sub); font-size:14px; line-height:1.6; }
+.grid { max-width:1240px; margin:0 auto; padding:16px 24px 48px; display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:28px; }
+.screen h2 { font-size:15px; margin:0 0 4px; }
+.screen .cap { font-size:12.5px; color:var(--sub); margin:0 0 10px; line-height:1.5; }
+.phone { width:375px; height:667px; border-radius:36px; background:#111; padding:12px; box-shadow:0 18px 40px rgba(69,53,42,.25); position:relative; }
+.chat { width:100%; height:100%; border-radius:26px; overflow:hidden; background:#9DB2C9; display:flex; flex-direction:column; }
+.bar { height:52px; background:#F7F7F7; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:15px; color:#222; border-bottom:1px solid #ddd; flex:none; }
+.msgs { flex:1; overflow:auto; padding:12px 10px 10px; display:flex; flex-direction:column; gap:10px; }
+.me { align-self:flex-end; max-width:78%; background:#8DE055; color:#111; border-radius:16px; padding:8px 11px; font-size:14px; line-height:1.45; }
+.me .at { color:#1B6BD9; }
+.bot { display:flex; gap:7px; align-items:flex-start; }
+.bot .av { width:34px; height:34px; border-radius:50%; flex:none; background:url(../01_product-requirements/assets/a-qi-v1.webp) center/cover; box-shadow:0 0 0 2px var(--teal); }
+.bot .name { font-size:11px; color:#2b3a4a; margin:0 0 3px 2px; }
+.text { background:#fff; border-radius:16px; padding:9px 12px; font-size:14px; line-height:1.5; max-width:250px; white-space:pre-line; }
+.text a { color:#1B6BD9; text-decoration:none; }
+/* Flex bubble (mega ≈ 300px) */
+.bubble { width:286px; border-radius:18px; overflow:hidden; background:var(--paper2); box-shadow:0 1px 0 rgba(0,0,0,.05); }
+.bh { background:var(--paper); padding:13px 14px 11px; display:flex; gap:10px; align-items:center; border-bottom:1px solid var(--line); }
+.bh .avatar { width:38px; height:38px; border-radius:50%; flex:none; background:url(../01_product-requirements/assets/a-qi-v1.webp) center/cover; box-shadow:0 0 0 2px var(--teal); }
+.badge { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; box-shadow:0 0 0 3px rgba(255,255,255,.55); }
+.bh .t { font-size:15.5px; font-weight:700; letter-spacing:.02em; }
+.bh .s { font-size:11.5px; color:var(--sub); margin-top:2px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.bb { padding:6px 12px 4px; }
+.row { display:flex; align-items:center; gap:8px; padding:6px 2px; border-bottom:1px dashed var(--line); cursor:pointer; }
+.row:last-child { border-bottom:0; }
+.row:hover { background:rgba(201,149,47,.07); }
+.pill { width:44px; flex:none; border-radius:9px; text-align:center; padding:3px 0 2px; line-height:1.05; }
+.pill b { display:flex; align-items:center; justify-content:center; gap:2px; font-size:12px; font-weight:700; }
+.pill small { display:block; font-size:9.5px; opacity:.85; margin-top:1px; }
+.task { flex:1; min-width:0; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.who { flex:none; font-size:11.5px; color:var(--sub); max-width:52px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.warn { display:flex; flex:none; }
+.row.two { align-items:flex-start; padding:8px 2px; }
+.row.two .col { flex:1; min-width:0; }
+.row.two .meta { font-size:11px; color:var(--sub); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dot { display:flex; margin-top:2px; }
+.done { display:flex; margin-top:1px; }
+.bf { padding:6px 12px 12px; }
+.note { display:flex; gap:6px; align-items:center; font-size:11.5px; color:var(--terra); padding:2px 2px 9px; }
+.btn { display:flex; align-items:center; justify-content:center; gap:6px; background:var(--ink); color:var(--glyph); border-radius:12px; height:38px; font-size:13.5px; font-weight:600; letter-spacing:.04em; }
+.btn.light { background:transparent; color:var(--ink); box-shadow:inset 0 0 0 1px var(--line); margin-top:7px; }
+.qr { flex:none; background:#F3F3F3; border-top:1px solid #ddd; padding:8px; display:flex; gap:6px; overflow:auto; }
+.chip { display:flex; align-items:center; gap:5px; background:#fff; border:1px solid #cfcfcf; border-radius:18px; padding:6px 11px; font-size:13px; white-space:nowrap; }
+.input { flex:none; height:44px; background:#fff; border-top:1px solid #ddd; display:flex; align-items:center; padding:0 12px; color:#aaa; font-size:13px; }
+.measure { font-size:11.5px; color:var(--sub); margin-top:8px; }
+.legend { max-width:1240px; margin:0 auto; padding:0 24px 40px; font-size:13px; color:var(--sub); line-height:1.7; }
+.legend code { background:#fff8; padding:1px 5px; border-radius:4px; }
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>UIP-003 阿麒提醒卡片（設計稿，RM-006）</h1>
+  <p>目標：不管幾件提醒，阿麒的回覆都在一個手機畫面內。配色取自阿麒的圖文選單：奶油紙、深褐墨色、赭紅、霧藍綠、金黃，細金線分隔；圖示全部用 Lucide。</p>
+  <p>這裡只用 LINE Flex Message 做得到的版型（方框、圓角、文字、圖片）。Lucide 圖示在 LINE 裡會是預先產生的 PNG（白色線條＋彩色圓底，和圖文選單一樣），放在網站上。點卡片上的任一行可以看細節。</p>
+</header>
+
+<div class="grid">
+
+<section class="screen">
+  <h2>① 群組：一次加入 7 件</h2>
+  <p class="cap">只送一張卡片，沒有另外的文字泡泡。每件一行：日期｜事項｜負責人；要確認的事行尾加 ⓘ。</p>
+  <div class="phone"><div class="chat">
+    <div class="bar">長冠軍第24屆領導團隊 (17)</div>
+    <div class="msgs">
+      <div class="me"><span class="at">@阿麒</span> 幫我把又帆 12/3 交代的事加成提醒：1. 每天提醒陳泓睿…（共 7 件）</div>
+      <div class="bot"><div class="av"></div><div>
+        <div class="name">阿麒</div>
+        <div class="bubble" id="added">
+          <div class="bh"><div class="avatar"></div><div><div class="t">已加入 7 個提醒</div><div class="s">時間到我會私訊負責人。子宜、冠霖、志誠還沒綁 LINE，請他們加我好友。</div></div></div>
+          <div class="bb">
+<div class="row" data-tap="0">
+  <div class="pill" style="background:#E7EFEE;color:#4F7774"><b><svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#4F7774" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-repeat" aria-hidden="true"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg>每天</b><small>12/4起</small></div>
+  <div class="task">每天：12/10 重點是培訓分享</div>
+  <div class="who">泓睿</div>
+</div>
+<div class="row" data-tap="1">
+  <div class="pill" style="background:#F1E4C6;color:#7A5A1E"><b>12/5</b><small>週六</small></div>
+  <div class="task">BOD 流程放上公開群組</div>
+  <div class="who">又帆</div>
+</div>
+<div class="row" data-tap="2">
+  <div class="pill" style="background:#F1E4C6;color:#7A5A1E"><b>12/5</b><small>週六</small></div>
+  <div class="task">追志誠：導師向新會員說明 BOD</div>
+  <div class="who">又帆</div>
+</div>
+<div class="row" data-tap="3">
+  <div class="pill" style="background:#F1E4C6;color:#7A5A1E"><b>12/8</b><small>週二</small></div>
+  <div class="task">影片和易拉展素材交給子宜</div>
+  <div class="who">宜均+1</div><span class="warn"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C46A47" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-alert" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg></span>
+</div>
+<div class="row" data-tap="4">
+  <div class="pill" style="background:#F1E4C6;color:#7A5A1E"><b>12/9</b><small>週三</small></div>
+  <div class="task">統籌 BOD 各執掌要做的事</div>
+  <div class="who">泓睿</div>
+</div>
+<div class="row" data-tap="5">
+  <div class="pill" style="background:#F1E4C6;color:#7A5A1E"><b>12/15</b><small>週二</small></div>
+  <div class="task">確認 12/17 BOD 場地佈置</div>
+  <div class="who">冠霖</div><span class="warn"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C46A47" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-alert" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg></span>
+</div>
+<div class="row" data-tap="6">
+  <div class="pill" style="background:#F1E4C6;color:#7A5A1E"><b>12/15</b><small>週二</small></div>
+  <div class="task">確認組員帶哪些產品展示</div>
+  <div class="who">晧日+3</div>
+</div>
+          </div>
+          <div class="bf">
+            <div class="note"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C46A47" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-alert" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg> 2 件要確認，點那一行看細節</div>
+            <div class="btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FEFAEF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list-checks" aria-hidden="true"><path d="M13 5h8"></path><path d="M13 12h8"></path><path d="M13 19h8"></path><path d="m3 17 2 2 4-4"></path><path d="m3 7 2 2 4-4"></path></svg> 查看全部／管理</div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div class="input">Aa</div>
+  </div></div>
+  <p class="measure" id="m-added"></p>
+</section>
+
+<section class="screen">
+  <h2>② 點其中一行</h2>
+  <p class="cap">阿麒回一則短訊息，列出完整內容；下面是快速回覆按鈕（有 Lucide 圖示），按完就消失，不佔畫面。按按鈕不會用你的名義多出一則訊息。</p>
+  <div class="phone"><div class="chat">
+    <div class="bar">長冠軍第24屆領導團隊 (17)</div>
+    <div class="msgs" style="justify-content:flex-end">
+      <div class="bot"><div class="av"></div><div>
+        <div class="name">阿麒</div>
+        <div class="text">影片和易拉展素材交給子宜
+負責：陳宜均、戴宇星
+提醒：12/8（二）、12/9（三）9:00
+要確認：黃子宜還沒綁 LINE，提醒他加阿麒好友</div>
+      </div></div>
+    </div>
+    <div class="qr">
+      <span class="chip"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6F9894" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-check" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> 完成</span>
+      <span class="chip"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#C46A47" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash2 lucide-trash-2" aria-hidden="true"><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> 刪除</span>
+      <span class="chip"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#88775B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-pencil-line" aria-hidden="true"><path d="M13 21h8"></path><path d="m15 5 4 4"></path><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path></svg> 改時間</span>
+      <span class="chip"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#C9952F" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-plus" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" x2="19" y1="8" y2="14"></line><line x1="22" x2="16" y1="11" y2="11"></line></svg> 加阿麒好友</span>
+    </div>
+    <div class="input">Aa</div>
+  </div></div>
+</section>
+
+<section class="screen">
+  <h2>③ 私訊：時間到的提醒</h2>
+  <p class="cap">一個人同一個時段只收一則。右邊的勾就是「完成」，按了這件就不再提醒。</p>
+  <div class="phone"><div class="chat">
+    <div class="bar">阿麒</div>
+    <div class="msgs" style="justify-content:flex-end">
+      <div class="bot"><div class="av"></div><div>
+        <div class="name">阿麒</div>
+        <div class="bubble" id="due">
+          <div class="bh"><span class="badge" style="width:38px;height:38px;background:#C46A47"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#FEFAEF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell-ring" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"></path><path d="M22 8c0-2.3-.8-4.3-2-6"></path><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"></path><path d="M4 2C2.8 3.7 2 5.7 2 8"></path></svg></span><div><div class="t">早安，今天有 3 件事</div><div class="s">12/8（二）・做完了按右邊的勾</div></div></div>
+          <div class="bb">
+<div class="row two">
+  <span class="dot"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C46A47" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock3 lucide-clock-3" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6h4"></path></svg></span>
+  <div class="col"><div class="task">影片和易拉展素材交給子宜</div><div class="meta">領導團隊群組・又帆 交代・12/9 截止</div></div>
+  <span class="done"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6F9894" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-check" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg></span>
+</div>
+<div class="row two">
+  <span class="dot"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C46A47" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock3 lucide-clock-3" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6h4"></path></svg></span>
+  <div class="col"><div class="task">統籌 BOD 各執掌要做的事</div><div class="meta">領導團隊群組・又帆 交代・12/10 截止</div></div>
+  <span class="done"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6F9894" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-check" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg></span>
+</div>
+<div class="row two">
+  <span class="dot"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C46A47" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock3 lucide-clock-3" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6h4"></path></svg></span>
+  <div class="col"><div class="task">每天：12/10 重點是培訓分享</div><div class="meta">領導團隊群組・又帆 交代・每天，到 12/10</div></div>
+  <span class="done"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6F9894" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-check" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg></span>
+</div>
+          </div>
+          <div class="bf"><div class="btn light"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#45352A" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list-checks" aria-hidden="true"><path d="M13 5h8"></path><path d="M13 12h8"></path><path d="M13 19h8"></path><path d="m3 17 2 2 4-4"></path><path d="m3 7 2 2 4-4"></path></svg> 我的提醒</div></div>
+        </div>
+      </div></div>
+    </div>
+    <div class="input">Aa</div>
+  </div></div>
+  <p class="measure" id="m-due"></p>
+</section>
+
+<section class="screen">
+  <h2>④ 一般問答（不變）</h2>
+  <p class="cap">擁有者決定：一般問答照樣完整顯示文字，不截斷。下面只是示意。</p>
+  <div class="phone"><div class="chat">
+    <div class="bar">🏆BNI長冠軍_公開討論區TCC (42)</div>
+    <div class="msgs" style="justify-content:flex-end">
+      <div class="me"><span class="at">@阿麒</span> 這週簡報要交哪些檔案？</div>
+      <div class="bot"><div class="av"></div><div>
+        <div class="name">阿麒</div>
+        <div class="text">這週要收 7 份：
+- 來賓檔（來賓名單、自我介紹）
+- 副主席檔（表揚、30 秒簡報）
+- 秘書財務檔
+- 成長協調檔
+- 教育培訓、主講者、活動檔</div>
+      </div></div>
+    </div>
+    <div class="input">Aa</div>
+  </div></div>
+</section>
+
+</div>
+
+<div class="legend">
+  <p>高度預算：卡片約 420px 以內（手機聊天區約 600px）。卡片寬度照 LINE 的 mega 尺寸（約 300px）。實作時會把真正的 Flex JSON 貼到 LINE Flex Message Simulator 截圖驗證，再到測試群組實機看。</p>
+  <p>圖示（Lucide）：<code>BellRing</code> 提醒、<code>Repeat</code> 每天、<code>CircleAlert</code> 要確認、<code>CircleCheck</code> 完成、<code>Trash2</code> 刪除、<code>PencilLine</code> 改時間、<code>UserPlus</code> 加好友、<code>ListChecks</code> 全部提醒、<code>Clock3</code> 時間到。</p>
+</div>
+
+<script>
+for (const [id, out] of [['added','m-added'],['due','m-due']]) {
+  const el = document.getElementById(id); const m = document.getElementById(out);
+  if (el && m) m.textContent = `卡片高度約 ${Math.round(el.getBoundingClientRect().height)}px（目標 ≤ 420px）`;
+}
+</script>
+</body>
+</html>

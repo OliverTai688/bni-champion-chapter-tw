@@ -14,7 +14,11 @@ const MAX_TEXT_LENGTH = 5000;
 
 export interface LineQuickReplyItem {
   type: 'action';
-  action: { type: 'postback'; label: string; data: string; displayText?: string };
+  /** PNG over https, shown in the quick reply button (阿麒 uses Lucide icons from public/line/icons). */
+  imageUrl?: string;
+  action:
+    | { type: 'postback'; label: string; data: string; displayText?: string }
+    | { type: 'uri'; label: string; uri: string };
 }
 
 export interface LineTextMessage {
