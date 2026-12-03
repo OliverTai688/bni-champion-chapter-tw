@@ -32,6 +32,16 @@ export interface AgentToolContext {
   mentions?: MentionRef[];
   /** Set by the reminder tools: which card to attach after the answer (PRD-008 R2). */
   reminderCard?: { kind: 'added' | 'list'; ids: string[] } | null;
+  /** The recorded LineMessage this answer is about, so notes can point at their source (PRD-009). */
+  lineMessageId?: string | null;
+  /** Who is talking: the member's name, else their LINE name (bound or not). For crediting notes only. */
+  authorName?: string | null;
+  /** The AgentPost holding the request, set for everyone (sourcePostId stays leader/bound-only). */
+  threadPostId?: string | null;
+  /** Set by the talent chain tools: which chain card to send after the answer (PRD-009 R2). */
+  chainCard?: { kind: 'added' | 'list'; eventKey: string; ids: string[] } | { kind: 'upcoming' } | null;
+  /** Set when an unbound person's instruction was recorded: the reply ends with the binding link (PRD-009 R4.3). */
+  bindingHint?: boolean;
 }
 
 export interface AgentTool extends AgentToolSpec {

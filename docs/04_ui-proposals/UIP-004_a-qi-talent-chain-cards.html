@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UIP-004 阿麒接龍卡片（設計稿）</title>
+<style>
+:root { --paper:#F6EFDF; --paper2:#FBF7EE; --ink:#45352A; --sub:#88775B; --faint:#B3A385; --line:#E2D3AE; --terra:#C46A47; --teal:#6F9894; --ochre:#C9952F; --glyph:#FEFAEF; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:-apple-system,'PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif; background:#ECE6D8; color:var(--ink); }
+header.doc { max-width:1240px; margin:0 auto; padding:28px 24px 8px; }
+header.doc h1 { font-size:22px; margin:0 0 6px; }
+header.doc p { margin:4px 0; color:var(--sub); font-size:14px; line-height:1.6; }
+.grid { max-width:1240px; margin:0 auto; padding:16px 24px 48px; display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:28px; }
+.screen h2 { font-size:15px; margin:0 0 4px; }
+.screen .cap { font-size:12.5px; color:var(--sub); margin:0 0 10px; line-height:1.5; }
+.phone { width:375px; height:667px; border-radius:36px; background:#111; padding:12px; box-shadow:0 18px 40px rgba(69,53,42,.25); position:relative; }
+.chat { width:100%; height:100%; border-radius:26px; overflow:hidden; background:#9DB2C9; display:flex; flex-direction:column; }
+.bar { height:52px; background:#F7F7F7; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:15px; color:#222; border-bottom:1px solid #ddd; flex:none; }
+.msgs { flex:1; overflow:auto; padding:12px 10px 10px; display:flex; flex-direction:column; gap:10px; }
+.me { align-self:flex-end; max-width:78%; background:#8DE055; color:#111; border-radius:16px; padding:8px 11px; font-size:14px; line-height:1.45; }
+.me .at { color:#1B6BD9; }
+.bot { display:flex; gap:7px; align-items:flex-start; }
+.bot .av { width:34px; height:34px; border-radius:50%; flex:none; background:url(../01_product-requirements/assets/a-qi-v1.webp) center/cover; box-shadow:0 0 0 2px var(--teal); }
+.bot .name { font-size:11px; color:#2b3a4a; margin:0 0 3px 2px; }
+.text { background:#fff; border-radius:16px; padding:9px 12px; font-size:14px; line-height:1.5; max-width:250px; white-space:pre-line; }
+.text a { color:#1B6BD9; text-decoration:none; }
+/* Flex bubble (mega ≈ 300px) */
+.bubble { width:286px; border-radius:18px; overflow:hidden; background:var(--paper2); box-shadow:0 1px 0 rgba(0,0,0,.05); }
+.bh { background:var(--paper); padding:13px 14px 11px; display:flex; gap:10px; align-items:center; border-bottom:1px solid var(--line); }
+.bh .avatar { width:38px; height:38px; border-radius:50%; flex:none; background:url(../01_product-requirements/assets/a-qi-v1.webp) center/cover; box-shadow:0 0 0 2px var(--teal); }
+.badge { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; box-shadow:0 0 0 3px rgba(255,255,255,.55); }
+.bh .t { font-size:15.5px; font-weight:700; letter-spacing:.02em; }
+.bh .s { font-size:11.5px; color:var(--sub); margin-top:2px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.bb { padding:6px 12px 4px; }
+.row { display:flex; align-items:center; gap:8px; padding:6px 2px; border-bottom:1px dashed var(--line); cursor:pointer; }
+.row:last-child { border-bottom:0; }
+.row:hover { background:rgba(201,149,47,.07); }
+.pill { width:44px; flex:none; border-radius:9px; text-align:center; padding:3px 0 2px; line-height:1.05; }
+.pill b { display:flex; align-items:center; justify-content:center; gap:2px; font-size:12px; font-weight:700; }
+.pill small { display:block; font-size:9.5px; opacity:.85; margin-top:1px; }
+.task { flex:1; min-width:0; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.who { flex:none; font-size:11.5px; color:var(--sub); max-width:52px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.warn { display:flex; flex:none; }
+.row.two { align-items:flex-start; padding:8px 2px; }
+.row.two .col { flex:1; min-width:0; }
+.row.two .meta { font-size:11px; color:var(--sub); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dot { display:flex; margin-top:2px; }
+.done { display:flex; margin-top:1px; }
+.bf { padding:6px 12px 12px; }
+.note { display:flex; gap:6px; align-items:center; font-size:11.5px; color:var(--terra); padding:2px 2px 9px; }
+.btn { display:flex; align-items:center; justify-content:center; gap:6px; background:var(--ink); color:var(--glyph); border-radius:12px; height:38px; font-size:13.5px; font-weight:600; letter-spacing:.04em; }
+.btn.light { background:transparent; color:var(--ink); box-shadow:inset 0 0 0 1px var(--line); margin-top:7px; }
+.qr { flex:none; background:#F3F3F3; border-top:1px solid #ddd; padding:8px; display:flex; gap:6px; overflow:auto; }
+.chip { display:flex; align-items:center; gap:5px; background:#fff; border:1px solid #cfcfcf; border-radius:18px; padding:6px 11px; font-size:13px; white-space:nowrap; }
+.input { flex:none; height:44px; background:#fff; border-top:1px solid #ddd; display:flex; align-items:center; padding:0 12px; color:#aaa; font-size:13px; }
+.measure { font-size:11.5px; color:var(--sub); margin-top:8px; }
+.legend { max-width:1240px; margin:0 auto; padding:0 24px 40px; font-size:13px; color:var(--sub); line-height:1.7; }
+.legend code { background:#fff8; padding:1px 5px; border-radius:4px; }
+
+.num { width:26px; flex:none; border-radius:8px; text-align:center; padding:3px 0; font-size:12px; font-weight:700; background:#F1E4C6; color:#7A5A1E; }
+.row.two .nm { font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row.two .nm small { font-weight:400; color:var(--sub); margin-left:3px; }
+.tag { display:inline-block; font-size:10.5px; border-radius:7px; padding:1px 6px; margin-left:4px; background:#ECE7DC; color:#9A8E78; vertical-align:1px; }
+.btns { display:flex; gap:7px; }
+.btns .btn { flex:1; }
+.btns .btn.light { margin-top:0; }
+.sys { align-self:center; font-size:11.5px; color:#2b3a4a; background:rgba(255,255,255,.55); border-radius:10px; padding:3px 10px; }
+.other { display:flex; gap:7px; align-items:flex-start; }
+.other .av { width:34px; height:34px; border-radius:50%; flex:none; background:#C9B79A; }
+.other .name { font-size:11px; color:#2b3a4a; margin:0 0 3px 2px; }
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>UIP-004 阿麒接龍卡片（設計稿，PLN-012 TC-003）</h1>
+  <p>沿用提醒卡片（UIP-003）的配色和版型：奶油紙、深褐墨色、霧藍綠、金黃，Lucide 圖示預先轉成 PNG。只用 LINE Flex Message 做得到的方框、圓角、文字、圖片。</p>
+  <p>規則：沒 @阿麒 不回；有 @ 才回一張卡片，卡片上方最多一句話。卡片一行一位來賓，第二行小字是專業別、引薦人、執事或分數。注意事項和問卷連結不進卡片，只在接龍頁。來賓姓名都是假的。</p>
+</header>
+<div class="grid">
+<section class="screen"><h2>① 照舊貼接龍：阿麒不出聲</h2><p class="cap">整份複製再加一行也只多收一位。灰色那行是說明，群組裡看不到。</p><div class="phone"><div class="chat"><div class="bar">🏆BNI長冠軍_公開討論區TCC (42)</div><div class="msgs">
+<div class="other"><div class="av"></div><div><div class="name">夥伴 A</div><div class="text">2026.12.10 人才接龍🔥
+姓名/專業別/引薦人/關係指數/加入意願/尋求合作
+1. 艾小蓉Eliza/身心靈平台/Mecco/1/3/認識BNI
+2，顏小佩Penny／汽車添加劑／子宜／3／3／認識長冠軍
+3.陳小中／木工／志誠／4／2／聽簡報</div></div></div>
+<div class="other"><div class="av"></div><div><div class="name">夥伴 B</div><div class="text">（整份複製）…
+4. 丁小四/花藝/小樹/3/4/認識設計業</div></div></div>
+<div class="sys">阿麒不出聲：12/10 收進 4 位（第二則只多 1 位）</div>
+</div><div class="input">Aa</div></div></div></section>
+<section class="screen"><h2>② @阿麒 12/10 接龍：接龍卡片</h2><p class="cap">最多 10 列，超過寫「還有 N 位」。引薦人前後不同的那列標 ⓘ。點一列或「完整接龍」用 LIFF 開 /chain/2026-12-10；「複製接龍文字」開同一頁，複製按鈕在頁面上。</p><div class="phone"><div class="chat"><div class="bar">🏆BNI長冠軍_公開討論區TCC (42)</div><div class="msgs">
+<div class="me"><span class="at">@阿麒</span> 12/10 接龍</div>
+<div class="bot"><div class="av"></div><div><div class="name">阿麒</div><div class="bubble">
+<div class="bh"><span class="badge" style="width:38px;height:38px;background:#6F9894"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FEFAEF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></svg></span><div><div class="t">12/10 人才接龍・4 位</div><div class="s">例會尚未建立｜最後更新 12/3 21:05</div></div></div>
+<div class="bb">
+<div class="row two"><div class="num">1</div><div class="col"><div class="nm">艾小蓉<small>Eliza</small></div><div class="meta">身心靈平台｜引薦 媁淇｜關係 1・意願 3</div></div></div>
+<div class="row two"><div class="num">2</div><div class="col"><div class="nm">顏小佩<small>Penny</small></div><div class="meta">汽車添加劑｜引薦 子宜｜關係 3・意願 3</div></div></div>
+<div class="row two"><div class="num">3</div><div class="col"><div class="nm">陳小中</div><div class="meta">木工｜引薦 志誠？孟婷？｜執事 建豐</div></div><span class="dot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C46A47" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg></span></div>
+<div class="row two"><div class="num">4</div><div class="col"><div class="nm">丁小四</div><div class="meta">花藝｜引薦 冠霖｜關係 3・意願 4</div></div></div>
+</div>
+<div class="bf"><div class="note"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C46A47" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg> 1 位要確認，點那一行到網站看</div>
+<div class="btns"><div class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FEFAEF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></svg> 完整接龍</div><div class="btn light"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#45352A" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg> 複製接龍文字</div></div></div>
+</div></div></div>
+</div><div class="input">Aa</div></div></div></section>
+<section class="screen"><h2>③ @阿麒 一行加來賓：已加入卡片</h2><p class="cap">標題寫日期和第幾位；阿麒的話放在副標題，一句。資料不齊照樣記，缺的留空標「待補」，阿麒只禮貌問一次，不追問。12/17 例會還沒建立也收得進來。</p><div class="phone"><div class="chat"><div class="bar">🏆BNI長冠軍_公開討論區TCC (42)</div><div class="msgs">
+<div class="me"><span class="at">@阿麒</span> 幫我接龍12/17 來賓 某某海南雞飯 江小嬅 柏詠邀約，餐飲，排在柏詠旁邊(執事)</div>
+<div class="bot"><div class="av"></div><div><div class="name">阿麒</div><div class="bubble">
+<div class="bh"><span class="badge" style="width:38px;height:38px;background:#C9952F"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FEFAEF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21a8 8 0 0 1 13.292-6"/><circle cx="10" cy="8" r="5"/><path d="M19 16v6"/><path d="M22 19h-6"/></svg></span><div><div class="t">已加入 12/17 接龍・第 1 位</div><div class="s">記下了！還缺關係指數、加入意願和目的，有確定的再跟我說，不確定也沒關係</div></div></div>
+<div class="bb">
+<div class="row two"><div class="num">1</div><div class="col"><div class="nm">江小嬅<span class="tag">新</span></div><div class="meta">餐飲（某某海南雞飯）｜引薦 柏詠｜執事 柏詠</div><div class="meta" style="color:#C46A47">待補：關係指數、加入意願、目的</div></div></div>
+</div>
+<div class="bf"><div class="btns"><div class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FEFAEF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></svg> 完整接龍</div><div class="btn light"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#45352A" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg> 複製接龍文字</div></div></div>
+</div></div></div>
+</div><div class="input">Aa</div></div></div></section>
+<section class="screen"><h2>④ 座位交代（沒綁定的人）</h2><p class="cap">純文字回覆：先說記了什麼，再附綁定連結。長期規則直接生效（PRD-009 Q4）。</p><div class="phone"><div class="chat"><div class="bar">長冠軍第24屆領導團隊 (17)</div><div class="msgs">
+<div class="me"><span class="at">@阿麒</span> 接下來每週的座位安排：新夥伴甲請排在導師乙旁邊</div>
+<div class="bot"><div class="av"></div><div><div class="name">阿麒</div><div class="text">記下了，之後每週排座位都會照這條：新夥伴甲坐導師乙旁邊。
+
+你還沒綁定姓名，只加好友我認不出你。點這裡用 LINE 登入、選你的姓名，一分鐘就好：
+<a>liff.line.me/…/login?next=/me</a></div></div></div>
+</div><div class="input">Aa</div></div></div></section>
+<section class="screen"><h2>⑤ @阿麒 人才接龍：今天以後全部</h2><p class="cap">不寫日期就列出今天以後所有有接龍的日期，依日期分段；今天以前的不列。這句不經過 AI，直接回卡片。✎ 表示有欄位待補。按鈕開 /chain（全部日期，也能一次複製）。</p><div class="phone"><div class="chat"><div class="bar">🏆BNI長冠軍_公開討論區TCC (42)</div><div class="msgs"><div class="me"><span class="at">@阿麒</span> 人才接龍</div><div class="bot"><div class="av"></div><div><div class="name">阿麒</div><div class="bubble">
+<div class="bh"><span class="badge" style="width:38px;height:38px;background:#6F9894"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FEFAEF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></svg></span><div><div class="t">人才接龍・2 場 5 位</div><div class="s">今天以後：12/10、12/17</div></div></div>
+<div class="bb">
+<div style="display:flex;justify-content:space-between;align-items:baseline;padding:8px 2px 2px;font-weight:700;font-size:13.5px">12/10（四）・4 位<span style="font-weight:400;font-size:11px;color:var(--sub)">例會尚未建立</span></div>
+<div class="row two"><div class="num">1</div><div class="col"><div class="nm">艾小蓉<small>Eliza</small></div><div class="meta">身心靈平台｜引薦 媁淇｜關係 1・意願 3</div></div></div>
+<div class="row two"><div class="num">2</div><div class="col"><div class="nm">顏小佩<small>Penny</small></div><div class="meta">汽車添加劑｜引薦 子宜｜關係 3・意願 3</div></div><span class="dot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#88775B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M13 21h8"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg></span></div>
+<div class="row two"><div class="num">3</div><div class="col"><div class="nm">陳小中</div><div class="meta">木工｜引薦 志誠？孟婷？｜執事 建豐</div></div><span class="dot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C46A47" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg></span></div>
+<div class="row two"><div class="num">4</div><div class="col"><div class="nm">丁小四</div><div class="meta">花藝｜引薦 冠霖｜關係 3・意願 4</div></div><span class="dot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#88775B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M13 21h8"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg></span></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline;padding:8px 2px 2px;font-weight:700;font-size:13.5px">12/17（四）・1 位<span style="font-weight:400;font-size:11px;color:var(--sub)">例會尚未建立</span></div>
+<div class="row two"><div class="num">1</div><div class="col"><div class="nm">江小嬅</div><div class="meta">餐飲｜引薦 柏詠｜執事 柏詠</div></div><span class="dot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#88775B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M13 21h8"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg></span></div>
+</div>
+<div class="bf"><div class="note"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C46A47" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg> 1 位要確認、3 位有欄位待補，點那一行到網站看</div>
+<div class="btns"><div class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FEFAEF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></svg> 完整接龍</div><div class="btn light"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#45352A" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg> 複製接龍文字</div></div></div>
+</div></div></div></div><div class="input">Aa</div></div></div></section>
+</div>
+<p class="legend">實作：<code>src/server/a-qi/chain-flex.ts</code>，工具 <code>record_guest</code>、<code>update_guest</code>、<code>list_chain</code>、<code>record_seating_note</code>。卡片的連結指向 TC-004 的接龍頁 <code>/chain/[date]</code>，所以 TC-003 和 TC-004 一起上線。</p>
+</body>
+</html>

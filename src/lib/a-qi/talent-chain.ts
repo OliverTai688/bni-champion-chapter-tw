@@ -88,6 +88,11 @@ function clean(value: string) {
   return value.replace(EMAIL, '').replace(PHONE, '').replace(/\s+/g, ' ').trim();
 }
 
+/** Removes phone numbers and e-mail addresses (PRD-009 R1.7); also used for guests given to 阿麒 in words. */
+export function stripContacts(value: string) {
+  return clean(value);
+}
+
 function orNull(value: string | null | undefined) {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
@@ -438,4 +443,33 @@ export function formatChain(chain: { eventKey: string; entries: ChainEntry[] }):
     return `${index + 1}. ${cells.map((cell) => (cell === null || cell === undefined ? '' : String(cell))).join('/')}`;
   });
   return [`${year}.${month}.${day} 人才接龍🔥`, header, '', ...rows].join('\n');
+}
+
+// ---------------------------------------------------------------------------
+// "@阿麒 人才接龍": a request to see the chain, answered without AI (PRD-009 R2.3)
+// ---------------------------------------------------------------------------
+
+const CHAIN_REQUEST =
+  /^(?:請|幫我|麻煩)?(?:看|看一下|查|查看|列出|顯示|給我看|有哪些)?(?:目前|現在|最新|之後|未來|接下來|所有|全部)?的?(?:(\d{1,2})[/.月](\d{1,2})日?)?的?(?:人才|來賓)?接龍(?:名單|列表|清單)?(?:有哪些|有什麼|有誰)?(?:嗎|呢)?$/u;
+
+/**
+ * Whether a message only asks to see the talent chain: "人才接龍", "接龍名單", "12/10 接龍".
+ * Returns the date asked for, or null for "every date from today on"; undefined when it is not such a request
+ * (for example "幫我接龍 12/17 來賓 …", which is a guest for 阿麒 to record).
+ */
+export function chainRequest(text: string, today: string): { eventKey: string | null } | undefined {
+  const plain = text
+    .replace(/@\S*阿麒\S*/g, '')
+    .replace(/\p{Extended_Pictographic}|️/gu, '')
+    .replace(/\s+/g, '')
+    .replace(/[?？!！。~～]+$/u, '');
+  if (!plain || plain.length > 24) return undefined;
+  const match = plain.match(CHAIN_REQUEST);
+  if (!match) return undefined;
+  if (!match[1]) return { eventKey: null };
+  const month = Number(match[1]);
+  const day = Number(match[2]);
+  if (month < 1 || month > 12) return undefined;
+  const eventKey = inferYear(month, day, today);
+  return eventKey ? { eventKey } : undefined;
 }

@@ -45,6 +45,9 @@ async function badge(name, file, background, size = 144) {
 await badge('BellRing', 'badge-bell-terra', COLORS.terra);
 await badge('ListChecks', 'badge-list-teal', COLORS.teal);
 await badge('CircleCheck', 'badge-check-teal', COLORS.teal);
+// Talent chain cards (PRD-009, UIP-004).
+await badge('UsersRound', 'badge-users-teal', COLORS.teal);
+await badge('UserRoundPlus', 'badge-user-plus-ochre', COLORS.ochre);
 
 await glyph('CircleAlert', 'circle-alert-terra', COLORS.terra);
 await glyph('CircleCheck', 'circle-check-teal', COLORS.teal);
@@ -57,6 +60,7 @@ await glyph('Trash2', 'trash-terra', COLORS.terra);
 await glyph('PencilLine', 'pencil-sub', COLORS.sub);
 await glyph('UserPlus', 'user-plus-ochre', COLORS.ochre);
 await glyph('RotateCcw', 'rotate-teal', COLORS.teal);
+await glyph('Copy', 'copy-ink', COLORS.ink);
 
 // 阿麒's avatar, cropped to the face and made round (from the character art in PRD-004).
 const source = path.join(process.cwd(), 'docs', '01_product-requirements', 'assets', 'a-qi-v1.webp');

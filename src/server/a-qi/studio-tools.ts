@@ -18,6 +18,8 @@ import { AiInputError, SEAT_TYPES, getSeatingContext, listAiEvents, previousGrid
 import { getEventByKey, isEventPublic } from '@/server/tbx/events';
 import { currentTimeTool, objectSchema, type AgentTool } from '@/server/agent/tools';
 import { REMINDER_TOOLS } from '@/server/a-qi/reminder-tools';
+import { CHAIN_TOOLS } from '@/server/a-qi/chain-tools';
+import { chainForDate, seatingNotesFor } from '@/server/a-qi/talent-chain';
 import { A_QI_ADD_FRIEND_URL } from '@/lib/line-client';
 import { formatEventDate, taipeiDateKey } from '@/lib/tbx/labels';
 
@@ -67,6 +69,8 @@ const seatingContextTool: AgentTool = {
     if (!eventKey) throw new Error('請提供 eventKey。');
     const context = await getSeatingContext(eventKey);
     const previousWeek = context.grid ? null : await previousGridSnapshot(eventKey);
+    // PRD-009 R4.5: guests from the groups' 人才接龍 and seating instructions for this date.
+    const [chain, seatingNotes] = await Promise.all([chainForDate(eventKey), seatingNotesFor(eventKey)]);
     // The playbook is already in the system prompt; leave the rule text and spatial plan out.
     return JSON.stringify({
       event: context.event,
@@ -76,6 +80,20 @@ const seatingContextTool: AgentTool = {
         ? { version: context.grid.version, topRoles: context.grid.topRoles, rows: context.grid.rows, heroes: context.grid.heroes }
         : null,
       previousWeek,
+      talentChain: chain.guests.map((guest) => ({
+        number: guest.number,
+        name: guest.guestName,
+        industry: guest.industry,
+        referrer: guest.referrerMemberName ?? guest.referrer,
+        host: guest.hostMemberName ?? guest.host,
+        notes: guest.notes,
+        pending: guest.pending,
+      })),
+      seatingNotes: seatingNotes.map((note) => ({ text: note.text, by: note.by })),
+      chainNote:
+        chain.guests.length > 0
+          ? 'talentChain 是群組人才接龍收到的來賓。attendance 裡還沒有的來賓也要排進草稿（賓號照接龍順序），並寫進 openQuestions 請幹部確認；pending 的要特別說明。seatingNotes 是這天的座位交代，照做，做不到就寫進 openQuestions。'
+          : null,
       note: context.grid
         ? '這場已經有正式座位表（currentGrid）。草稿以它為起點，只做需要的修改。'
         : '這場還沒有正式座位表。以 previousWeek 為起點：主持團和會員順序沿用，再依這週的出席、來賓、代理調整。',
@@ -448,6 +466,7 @@ export const STUDIO_TOOLS: AgentTool[] = [
   eventLinksTool,
   weeklyDeckGuideTool,
   groupLogTool,
+  ...CHAIN_TOOLS,
 ];
 
 /**

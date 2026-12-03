@@ -14,6 +14,8 @@ import { runAgent } from '@/server/agent/run-agent';
 import type { AgentTool, AgentToolContext } from '@/server/agent/tools';
 import { getChatMemberName, pushMessage, replyMessage, text, type ChatKind, type LineMessage } from '@/server/line/messaging';
 import { addedCard, listCard, liffLink } from '@/server/reminders/flex';
+import { chainCard, chainPagePath, upcomingChainCard } from '@/server/a-qi/chain-flex';
+import { chainForDate, upcomingChains } from '@/server/a-qi/talent-chain';
 import type { MentionRef } from '@/server/reminders/service';
 
 /**
@@ -62,6 +64,9 @@ function mentionLines(mentions: MentionRef[]) {
 const REMINDER_GUIDE =
   '提醒：有人請你提醒事情，用 add_reminders 建立，時間到阿麒會私訊負責人（不在群組發）。一則訊息有幾件事就拆幾件。建立、列出、修改後，系統只會送出一張表格卡片，你的回覆會變成卡片標題下的一句話：只寫一句、30 字以內，不要列內容；有要確認的事就在這一句裡問。要看提醒、刪除、完成、改時間，用 list_reminders、close_reminders、update_reminder。';
 
+const CHAIN_GUIDE =
+  '人才接龍：群組裡照格式貼的接龍，系統已經不出聲地收進接龍簿，不用你再整理或重貼。有人用自己的話交代來賓，用 record_guest；要看名單用 list_chain（show: true 會送出卡片；沒說日期就給空字串，列出今天以後所有日期，今天以前的不列）；改期、取消、補資料用 update_guest；交代座位用 record_seating_note。有卡片時你的回覆只寫一句，不要列名單。來賓資料不齊全時照樣記、缺的留空，用那一句禮貌地問一次缺的欄位；對方沒回或不確定就留空，不要追問。只說工具結果裡真的做到的事，沒呼叫工具就不要說「已經記下／已改好」。';
+
 /** How a member binds LINE to their name, so 阿麒 does not invent another way. */
 function bindingGuide(origin: string) {
   return `綁定 LINE（收得到提醒、能簽到）的方法只有一個：先加阿麒好友，再點 ${liffLink(origin, '/login?next=/me')} 用 LINE 登入，選自己的名字。傳姓名給阿麒不會綁定，不要這樣教。`;
@@ -79,6 +84,7 @@ async function runLineChat(input: {
   context: string[];
   replyToken?: string;
   origin: string;
+  lineMessageId?: string | null;
 }) {
   const started = Date.now();
   const { chat } = input;
@@ -127,6 +133,10 @@ async function runLineChat(input: {
     memberIsLeader: input.memberId ? await hasActiveLeadershipTerm(input.memberId) : false,
     mentions: input.mentions,
     reminderCard: null,
+    lineMessageId: input.lineMessageId ?? null,
+    authorName: input.author,
+    threadPostId: post.id,
+    chainCard: null,
   };
   const result = await runAgent({
     job: 'line_reply',
@@ -152,6 +162,10 @@ async function runLineChat(input: {
           ? '今天的 AI 用量已經到上限，明天再找我。'
           : result.error;
   if (draftId) body = `${body}\n\n看草稿、採用（幹部）：${linkFor(input.origin, `/console/a-qi/drafts/${draftId}`)}`;
+  // PRD-009 R4.3: an unbound person's instruction was recorded; the server adds how to bind, not the model.
+  if (context.bindingHint && result.status === 'ok') {
+    body = `${body}\n\n你還沒綁定姓名，只加好友我認不出你。點這裡用 LINE 登入、選你的名字：${liffLink(input.origin, '/login?next=/me')}`;
+  }
 
   await prisma.agentPost.create({
     data: {
@@ -181,14 +195,30 @@ async function runLineChat(input: {
       withCard = true;
     }
   }
+  // PRD-009 R2: a talent chain card instead of a long list (one card per answer; reminders win if both).
+  const chain = context.chainCard;
+  let chainPage: string | null = null;
+  if (chain && !withCard && result.status === 'ok' && !draftId) {
+    const say = context.bindingHint ? null : oneLine(body);
+    if (chain.kind === 'upcoming') {
+      messages = [upcomingChainCard(await upcomingChains(), input.origin, say)];
+      chainPage = chainPagePath(null);
+    } else {
+      messages = [chainCard(await chainForDate(chain.eventKey), chain.kind, chain.ids, input.origin, say)];
+      chainPage = chainPagePath(chain.eventKey);
+    }
+    if (context.bindingHint) messages.push(text(body));
+    withCard = true;
+  }
   try {
     await send(messages.slice(0, 5));
   } catch (error) {
     // A rejected card must not swallow the answer: send the text alone, with the page link.
     if (!withCard) throw error;
     console.error('[a-qi] card rejected, sending text only', error instanceof Error ? error.message : 'unknown');
-    const page = chat.kind === 'user' ? '/me/reminders' : `/reminders/${chat.id}`;
-    await pushMessage(chat.lineId, [...splitForLine(body).map(text), text(`提醒列表：${liffLink(input.origin, page)}`)].slice(0, 5));
+    const page = chainPage ?? (chat.kind === 'user' ? '/me/reminders' : `/reminders/${chat.id}`);
+    const label = chainPage ? '人才接龍' : '提醒列表';
+    await pushMessage(chat.lineId, [...splitForLine(body).map(text), text(`${label}：${liffLink(input.origin, page)}`)].slice(0, 5));
   }
 }
 
@@ -206,6 +236,8 @@ export async function answerGroupMention(input: {
   mentions: MentionRef[];
   replyToken?: string;
   origin: string;
+  /** The recorded LineMessage of this @阿麒, so guests and seating notes point at their source. */
+  lineMessageId?: string | null;
 }) {
   const { chat } = input;
   const member = input.lineUserId ? await findMemberByLine(input.lineUserId) : null;
@@ -229,7 +261,8 @@ export async function answerGroupMention(input: {
       '回覆要像 LINE 訊息：短、分段清楚、純文字。不要寫出請假原因、電話、email 或私人備註。',
       member
         ? `發問的是分會會員 ${member.displayName}（已綁定）。他直接要你記住的長期慣例或群組用途，可以用 propose_memory 記下。`
-        : '發問的人沒有綁定會員身分，不能幫他記住事情，也不能建立提醒。他請你提醒時，請他先加阿麒好友並綁定姓名，或請已綁定的夥伴交代。',
+        : '發問的人沒有綁定會員身分，不能用 propose_memory，也不能建立提醒。他請你提醒時，請他先綁定姓名，或請已綁定的夥伴交代。但他交代的來賓和座位安排照樣用 record_guest、record_seating_note 記下（擁有者決定）。',
+      CHAIN_GUIDE,
       member && remindersOn ? REMINDER_GUIDE : null,
       bindingGuide(input.origin),
       member && !remindersOn ? '這個群組的幹部關掉了提醒功能。有人請你提醒時，說這個群組沒有開提醒，可以私訊阿麒建立。' : null,
@@ -238,6 +271,7 @@ export async function answerGroupMention(input: {
     ].filter((line): line is string => Boolean(line)),
     replyToken: input.replyToken,
     origin: input.origin,
+    lineMessageId: input.lineMessageId ?? null,
   });
 }
 

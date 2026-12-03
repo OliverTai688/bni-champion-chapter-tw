@@ -19,7 +19,7 @@ import { formatSlot, taipeiParts } from '@/lib/reminders/schedule';
 
 const MAX_ROWS = 8;
 
-const C = {
+export const C = {
   paper: '#F6EFDF',
   card: '#FBF7EE',
   ink: '#45352A',
@@ -52,12 +52,12 @@ function asset(origin: string, file: string) {
   return `${origin.replace(/^http:\/\//, 'https://')}/line/${file}`;
 }
 
-function clip(value: string, max: number) {
+export function clip(value: string, max: number) {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
 /** 「陳泓睿」→「泓睿」; other names stay, cut short. */
-function shortName(name: string) {
+export function shortName(name: string) {
   return /^[一-鿿]{3}$/.test(name) ? name.slice(1) : clip(name, 6);
 }
 
@@ -84,11 +84,11 @@ function pill(reminder: Reminder) {
   return { label, bg: C.pillDate, ink: C.pillDateInk };
 }
 
-function text(value: string, options: Record<string, unknown> = {}) {
+export function text(value: string, options: Record<string, unknown> = {}) {
   return { type: 'text', text: value || '—', size: 'sm', color: C.ink, ...options };
 }
 
-function icon(origin: string, file: string, size: string) {
+export function icon(origin: string, file: string, size: string) {
   return { type: 'image', url: asset(origin, `icons/${file}.png`), size, aspectMode: 'fit', aspectRatio: '1:1', flex: 0 };
 }
 
@@ -122,7 +122,7 @@ function row(reminder: Reminder, origin: string, pagePath: string) {
   };
 }
 
-function header(origin: string, title: string, subtitle: string, badge: string | null) {
+export function header(origin: string, title: string, subtitle: string, badge: string | null) {
   const picture = badge
     ? { ...icon(origin, badge, '38px') }
     : {

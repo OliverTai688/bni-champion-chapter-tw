@@ -311,3 +311,27 @@ test('member names: two possible members or no member stays unmatched', () => {
   assert.equal(who(''), null);
   assert.equal(who(null), null);
 });
+
+const { chainRequest } = await import('../src/lib/a-qi/talent-chain.ts');
+
+test('chain request: every upcoming date, or one date', () => {
+  for (const text of ['@阿麒 人才接龍', '@阿麒 接龍', '@阿麒 人才接龍🔥', '@阿麒 看人才接龍', '@阿麒 目前的人才接龍？', '@阿麒 接龍名單', '@阿麒 人才接龍有哪些']) {
+    assert.deepEqual(chainRequest(text, TODAY), { eventKey: null }, text);
+  }
+  assert.deepEqual(chainRequest('@阿麒 12/10 接龍', TODAY), { eventKey: '2026-12-10' });
+  assert.deepEqual(chainRequest('@阿麒 12/17的人才接龍', TODAY), { eventKey: '2026-12-17' });
+  assert.deepEqual(chainRequest('@阿麒 1/7 人才接龍', '2026-12-30'), { eventKey: '2027-01-07' });
+});
+
+test('chain request: guests, chains and other questions are not requests to look', () => {
+  for (const text of [
+    '@阿麒 你可以幫我接龍12/17 來賓嗎？',
+    '@阿麒 幫我接龍12/17 來賓 某某海南雞飯 王小美 柏詠邀約',
+    '@阿麒 2026.12.10 人才接龍🔥\n1. 甲小一/木工/志誠/4/2/聽簡報',
+    '@阿麒 下一次有人接龍幫我接上去',
+    '@阿麒 座位',
+    '@阿麒 13/40 接龍',
+  ]) {
+    assert.equal(chainRequest(text, TODAY), undefined, text);
+  }
+});

@@ -1,7 +1,8 @@
 import 'server-only';
 
 import { Prisma } from '@prisma/client';
-import { formatEventDate } from '@/lib/tbx/labels';
+import { chainRequest } from '@/lib/a-qi/talent-chain';
+import { formatEventDate, taipeiDateKey } from '@/lib/tbx/labels';
 import { A_QI_ADD_FRIEND_URL, LIFF_ID } from '@/lib/line-client';
 import { findMemberByLine, hasActiveLeadershipTerm } from '@/server/auth/access';
 import { prisma } from '@/server/db/prisma';
@@ -16,6 +17,8 @@ import {
 } from '@/server/line/archive';
 import { pushMessage, replyMessage, text, textWithButtons, type LineMessage } from '@/server/line/messaging';
 import { answerDirectMessage, answerGroupMention } from '@/server/a-qi/line-chat';
+import { chainCard, chainPagePath, upcomingChainCard } from '@/server/a-qi/chain-flex';
+import { chainForDate, upcomingChains } from '@/server/a-qi/talent-chain';
 import { REMINDER_POSTBACK, detailMessage, doneMessage, listCard } from '@/server/reminders/flex';
 import { NOT_ALLOWED, canManage, changeReminderStatus, isOpen, remindersForCard, type MentionRef } from '@/server/reminders/service';
 
@@ -171,13 +174,13 @@ async function reply(event: LineEvent, messages: LineMessage[]) {
 }
 
 /** A reminder card, or a plain link if LINE rejects the card (the reply token is spent either way). */
-async function replyCard(event: LineEvent, card: LineMessage, fallbackPath: string, origin: string) {
+async function replyCard(event: LineEvent, card: LineMessage, fallbackPath: string, origin: string, label = '提醒列表') {
   try {
     await reply(event, [card]);
   } catch (error) {
-    console.error('[line] reminder card rejected', error instanceof Error ? error.message : 'unknown');
+    console.error('[line] card rejected', error instanceof Error ? error.message : 'unknown');
     const to = event.source?.type === 'user' ? event.source.userId : event.source?.type === 'group' ? event.source.groupId : event.source?.roomId;
-    if (to) await pushMessage(to, [text(`提醒列表：${lineLink(origin, fallbackPath)}`)]);
+    if (to) await pushMessage(to, [text(`${label}：${lineLink(origin, fallbackPath)}`)]);
   }
 }
 
@@ -305,6 +308,7 @@ async function handleGroupText(
   value: string,
   mentioned: boolean,
   origin: string,
+  lineMessageId: string | null = null,
 ) {
   if (matches(value, COMMANDS.checkIn)) {
     const today = await getFocusEvent({ publicOnly: true });
@@ -321,6 +325,15 @@ async function handleGroupText(
   if (mentioned && asksForReminderList(value)) {
     return replyCard(event, listCard((await remindersForCard({ chatId: chat.id })).rows, chat, origin), `/reminders/${chat.id}`, origin);
   }
+  // 「@阿麒 人才接龍」: every date from today on, or the one date asked for, as one card without AI (PRD-009 R2.3).
+  // Not in a group made for guests: the chain is for chapter partners.
+  const chainAsk = mentioned && chat.category !== 'guest' ? chainRequest(value, taipeiDateKey()) : undefined;
+  if (chainAsk) {
+    const card = chainAsk.eventKey
+      ? chainCard(await chainForDate(chainAsk.eventKey), 'list', [], origin)
+      : upcomingChainCard(await upcomingChains(), origin);
+    return replyCard(event, card, chainPagePath(chainAsk.eventKey), origin, '人才接龍');
+  }
   if (mentioned && chat.aiChatEnabled && !chat.leftAt) {
     const source = event.source;
     return answerGroupMention({
@@ -331,6 +344,7 @@ async function handleGroupText(
       mentions: event.message ? await mentionsOf(event.message, value) : [],
       replyToken: event.replyToken,
       origin,
+      lineMessageId,
     });
   }
   if (mentioned) {
@@ -412,8 +426,9 @@ export async function handleLineEvent(event: LineEvent, origin: string) {
   const message = event.message;
   const mentioned = Boolean(message.mention?.mentionees?.some((item) => item.isSelf));
   const chat = await upsertChat(kind, chatLineId);
+  let lineMessageId: string | null = null;
   if (chat.archiveEnabled && !chat.leftAt && message.id) {
-    await recordGroupMessage(chat, {
+    lineMessageId = await recordGroupMessage(chat, {
       lineMessageId: message.id,
       type: message.type,
       text: messageText(message),
@@ -426,6 +441,6 @@ export async function handleLineEvent(event: LineEvent, origin: string) {
     });
   }
   if (message.type === 'text' && message.text) {
-    return handleGroupText(event, chat, message.text, mentioned, origin);
+    return handleGroupText(event, chat, message.text, mentioned, origin, lineMessageId);
   }
 }

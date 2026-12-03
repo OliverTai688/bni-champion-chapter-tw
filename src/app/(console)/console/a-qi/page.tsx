@@ -99,7 +99,9 @@ export default async function AQiStudioPage() {
                 {chainDates.map((item) => (
                   <li key={item.eventKey} className="flex flex-col gap-0.5 text-sm">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="tb-num">{item.eventKey.slice(5).replace('-', '/')}</span>
+                      <Link href={`/chain/${item.eventKey}`} className="tb-num">
+                        {item.eventKey.slice(5).replace('-', '/')}
+                      </Link>
                       <span className="flex items-center gap-1">
                         <span className="tb-chip tb-chip-guest">
                           來賓 <span className="tb-num">{item.guests}</span>
@@ -118,7 +120,7 @@ export default async function AQiStudioPage() {
               </ul>
             )}
             <p className="mt-2 text-xs text-tb-faint">
-              阿麒從有記錄的群組不出聲地收錄人才接龍，依例會日期整理，例會還沒建立也收得到。匯入成正式來賓的功能在下一批。
+              阿麒從有記錄的群組不出聲地收錄人才接龍，依例會日期整理（今天以後），例會還沒建立也收得到。點日期看完整接龍；匯入成正式來賓的功能在下一批。
             </p>
           </Card>
         </div>

@@ -66,3 +66,36 @@ Q1、Q2 照建議預設；Q3 關係指數、加入意願會員都看得到；Q4 
 - 下一批 TC-003：先做卡片原型 UIP-004。
 - TC-003 前：卡片原型 UIP-004 給擁有者看。
 - 私訊小樹：由擁有者從 LINE 官方帳號後台的聊天發，或提供推播的方式後由 agent 發。
+
+## TC-003、TC-004 基本版（本機完成，尚未上線）
+
+變更：
+- `src/server/a-qi/chain-tools.ts`（新）：`record_guest`、`list_chain`、`update_guest`、`record_seating_note`。
+- `src/server/a-qi/chain-flex.ts`（新）：接龍卡片、已加入卡片。
+- `src/server/a-qi/talent-chain.ts`：`recordGuests`、`chainForDate`、`updateGuest`（改、移日期、取消）、`recordSeatingNote`（長期規則或單日、更正取代）、`seatingNotesFor`；收錄函式可以沒有來源訊息，並回傳碰到的事項 id。
+- `src/server/a-qi/line-chat.ts`：接龍卡片分支、沒綁定時伺服器加綁定連結、群組背景說明加接龍規則、傳 LineMessage id。
+- `src/server/line/archive.ts`、`events.ts`：`recordGroupMessage` 回傳 id，傳給 @阿麒 的處理。
+- `src/server/a-qi/studio-tools.ts`：工具加進工具組；`get_seating_context` 帶入接龍和座位交代。
+- `src/server/agent/tools.ts`：工具背景多 `lineMessageId`、`authorName`、`threadPostId`、`chainCard`、`bindingHint`。
+- `src/server/reminders/flex.ts`：匯出共用的小元件，提醒卡片本身沒變。
+- `src/app/(public)/chain/[date]/page.tsx`、`src/components/tbx/chain/copy-chain.tsx`（新）：接龍頁。
+- `src/lib/a-qi/talent-chain.ts`：匯出 `stripContacts`。
+- `scripts/build-line-icons.mjs`、`public/line/icons/` 三個新圖示。
+- `docs/04_ui-proposals/UIP-004_a-qi-talent-chain-cards.html`（新）：卡片原型。
+
+驗證：
+- 本機資料庫跑 4 個工具 10 個情境：一行加來賓、再交代一次是更新、列名單不含電話、移到另一天、找不到的來賓回 ok:false、沒綁定的長期規則和綁定提示、更正取代、單日座位交代、已綁定不加綁定提示、過去的日期不收。測試資料已刪。
+- 卡片 JSON 檢查標題、副標、每列連結、按鈕連結（約 3 KB）。
+- 本機瀏覽器 `/chain/2026-12-10`（手機尺寸，假資料）：欄位、待確認、衝突說明、`?copy=1` 複製區在最上面、複製文字格式正確；沒登入只顯示登入。假資料已刪。
+- `test:talent-chain` 16 項、`prisma:validate`、eslint、`git diff --check`、`pnpm run build` 通過。
+
+沒驗到（要上線後在 LINE 做）：
+- 阿麒在真的對話裡會不會選對工具（本機沒有 AI 金鑰）。
+- Flex 卡片在手機和電腦版 LINE 上的樣子。
+- 12/17 柏詠那位來賓：上線後可以用 `recordGuests` 補進 12/17（江小嬅這類一行寫法），需要擁有者同意。
+
+### 擁有者追加（2026-12-03，同一批）
+
+- 「@阿麒 人才接龍」不寫日期：一張卡片列出今天以後全部日期（今天以前不列），不經過 AI；`/chain` 頁同樣列今天以後全部、一次複製。
+- 資料不齊全：照樣記、空欄留白，阿麒禮貌問一次、不追問；卡片和接龍頁標「待補」。
+- 驗證：`test:talent-chain` 18 項；本機資料庫 upcoming（11/26 不列）和待補 6 個情境；本機瀏覽器 `/chain`（沒登入看不到資料）；`pnpm run build` 通過。原型 UIP-004 加了第 ⑤ 個畫面和待補。

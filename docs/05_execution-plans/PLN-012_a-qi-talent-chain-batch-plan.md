@@ -1,7 +1,7 @@
 # PLN-012：阿麒接龍簿與座位交代批次計畫
 
 Date: 2026-12-03
-Status: In progress（TC-001、TC-002 已上線 2026-12-03；下一批 TC-003）
+Status: In progress（TC-001、TC-002 已上線；TC-003 和 TC-004 基本版本機完成，尚未上線）
 Related: PRD-009、ARC-012、ACC-011、PLN-008 AQ-004
 
 照順序做，每批可以單獨上線。這些是 AQ-004（讀群組整理事項）的第一部分：先做接龍和座位交代，其他事項（請假、代理、群組用途）之後照同一個 `AgentNote` 加。每批結束跑：
@@ -51,19 +51,29 @@ Status: Shipped（2026-12-03，commit 397b267；正式站 AgentNote 索引已建
 
 ## TC-003 @阿麒 工具與短回覆
 
-- [ ] 工具 `record_guest`、`update_guest`、`list_chain`、`record_seating_note`（ARC-012 §4）。
-- [ ] 先做卡片原型 `docs/04_ui-proposals/UIP-004_a-qi-talent-chain-cards.html`（已加入卡片、接龍卡片），擁有者確認。
-- [ ] 接龍卡片（Flex，沿用提醒卡片的樣式，PRD-009 R2.1、R2.3）。
-- [ ] 沒綁定的人：座位交代照樣記下，回覆最後加綁定連結 `/login?next=/me`。
-- [ ] 系統提示：只說工具結果裡做到的事；綁定說明改正（只加好友不算）。
-- [ ] `get_seating_context` 帶入接龍來賓和座位備註。
+Status: Implemented locally（2026-12-03）；卡片原型和上線等擁有者確認
+
+- [x] 工具 `record_guest`、`update_guest`、`list_chain`、`record_seating_note`（`src/server/a-qi/chain-tools.ts`），在 LINE 群組和交流區都能用，沒綁定的人也能用（Q4）。
+- [x] 卡片原型 `docs/04_ui-proposals/UIP-004_a-qi-talent-chain-cards.html`（不出聲、接龍卡片、已加入卡片、座位交代）。擁有者還沒看過。
+- [x] 接龍卡片 `src/server/a-qi/chain-flex.ts`：沿用提醒卡片的配色和元件（`flex.ts` 匯出共用的小元件），新圖示 `badge-users-teal`、`badge-user-plus-ochre`、`copy-ink`（`scripts/build-line-icons.mjs`，原本的圖示重產後完全相同）。
+- [x] 沒綁定的人：座位交代照樣記下（長期規則寫 `AgentMemory`，`createdBy` 是他的 LINE 名稱），伺服器在回覆最後加綁定連結，不靠模型。
+- [x] 綁定說明已在 96eb3de 改正（`bindingGuide`）；這批在群組的背景說明加「沒呼叫工具就不要說已經記下」。`prompts.ts` 沒動（另一個工作階段在改服務範圍）。
+- [x] `get_seating_context` 帶入 `talentChain`、`seatingNotes`，並說明 attendance 還沒有的來賓要排進草稿、寫進 openQuestions。
+- [x] webhook 把這則 @阿麒 的 `LineMessage` id 傳給工具，來賓和座位交代都指回來源訊息。
+- [x] 「@阿麒 人才接龍」不寫日期：今天以後所有日期一張卡片（`upcomingChainCard`），不經過 AI（`chainRequest`，有測試）；寫日期就回那一天。`list_chain` 的 eventKey 給空字串也是今天以後全部。來賓群組（category guest）不回。
+- [x] 資料不齊全：照樣記、空欄留白；`record_guest` 回傳 missing，阿麒只禮貌問一次、不追問（R2.2a）。已加入卡片寫「待補：…」，列表卡片那一列加鉛筆圖示，底部寫幾位待補。
 
 驗收：ACC-011 §3。
 
 ## TC-004 接龍頁
 
-- [ ] `/chain/[date]`（LIFF、限會員），前後週切換，「複製成接龍文字」。
-- [ ] DTO 不帶 LINE userId、原文、會員 id。
+Status: 基本版 Implemented locally（2026-12-03），和 TC-003 一起上線（卡片的按鈕連到這頁）
+
+- [x] `/chain/[date]`：會員或幹部才看得到（`getViewer`），沒登入只顯示「用 LINE 登入」；前後週、其他有接龍的日期、注意事項和連結、待確認標示、`?focus=` 標出那一位、`?copy=1` 把複製區放最上面。
+- [x] 「複製接龍文字」（`formatChain`，群組原本的格式）。
+- [x] 頁面資料只有接龍欄位和會員姓名，不帶 LINE userId、原文、會員 id、群組名稱。
+- [x] `/console/a-qi` 人才接龍卡片的日期連到這頁。
+- [x] `/chain`：今天以後全部日期、一次複製全部；各頁「其他日期」和 `/console/a-qi` 都只列今天以後。接龍頁的來賓卡片顯示「待補」。
 
 驗收：ACC-011 §4。
 

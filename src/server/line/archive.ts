@@ -61,14 +61,14 @@ function later(label: string, task: () => Promise<unknown>) {
   }
 }
 
-/** Saves one group message. Duplicate deliveries of the same message are ignored. */
-export async function recordGroupMessage(chat: LineChat, input: GroupMessageInput) {
+/** Saves one group message and returns its id. Duplicate deliveries of the same message are not saved again. */
+export async function recordGroupMessage(chat: LineChat, input: GroupMessageInput): Promise<string> {
   const member = input.lineUserId ? await findMemberByLine(input.lineUserId) : null;
   const attachment = isAttachment(input.type);
   const status = !attachment ? null : input.externalContent || !isR2Configured() ? 'not_stored' : 'pending';
 
   const existing = await prisma.lineMessage.findUnique({ where: { lineMessageId: input.lineMessageId }, select: { id: true } });
-  if (existing) return;
+  if (existing) return existing.id;
 
   const row = await prisma.lineMessage.create({
     data: {
@@ -120,6 +120,7 @@ export async function recordGroupMessage(chat: LineChat, input: GroupMessageInpu
       }
     });
   }
+  return row.id;
 }
 
 /** Non-members: reuse the last name seen in this chat, otherwise ask LINE once. */

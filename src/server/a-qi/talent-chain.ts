@@ -12,6 +12,7 @@ import {
 import { matchMemberName, type RosterMember } from '@/lib/a-qi/member-names';
 import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
+import { MAX_MEMORY_LENGTH } from '@/server/a-qi/memory';
 import { logOperation } from '@/server/tbx/log';
 
 /**
@@ -54,8 +55,18 @@ interface HistoryItem {
   changes?: string[];
 }
 
+/** Where a guest came from: a recorded group message, or an @阿麒 request (messageId may be missing). */
+export interface ChainSource {
+  chatId: string | null;
+  messageId: string | null;
+  authorName: string | null;
+  authorMemberId: string | null;
+}
+
 export interface ChainRecordResult {
   eventKey: string;
+  /** The guest notes this post touched, in the order of its lines. */
+  noteIds: string[];
   dateSource: ParsedChain['dateSource'];
   added: number;
   updated: number;
@@ -115,11 +126,7 @@ async function authorNameFor(lineUserId: string | null, memberName: string | nul
   return known?.senderName ?? null;
 }
 
-async function recordChain(
-  chain: ParsedChain,
-  source: { chatId: string; messageId: string; authorName: string | null; authorMemberId: string | null },
-  roster: RosterMember[],
-): Promise<ChainRecordResult> {
+async function recordChain(chain: ParsedChain, source: ChainSource, roster: RosterMember[]): Promise<ChainRecordResult> {
   const { eventKey } = chain;
   const by = source.authorName ?? '群組成員';
   const at = new Date().toISOString();
@@ -139,9 +146,10 @@ async function recordChain(
   // A date written in the title is trusted; an assumed date waits for a leader.
   const status = chain.dateSource === 'header' ? 'confirmed' : 'pending';
   const confidence = chain.dateSource === 'header' ? 'high' : 'medium';
+  const idByKey = new Map<string, string>([...byKey].map(([key, item]) => [key, item.note.id]));
   for (const entry of merged.added) {
     const data = guestData(entry, roster);
-    await prisma.agentNote.create({
+    const created = await prisma.agentNote.create({
       data: {
         kind: GUEST_KIND,
         eventKey,
@@ -155,12 +163,13 @@ async function recordChain(
         status,
         authorName: source.authorName,
         authorMemberId: source.authorMemberId,
-        sourceMessageIds: [source.messageId],
+        sourceMessageIds: source.messageId ? [source.messageId] : [],
         history: json([{ at, by, action: 'added' } satisfies HistoryItem]),
         reviewedBy: null,
         reviewedAt: null,
       },
     });
+    idByKey.set(guestKey(entry), created.id);
   }
 
   const touched = new Map<string, { after?: ChainEntry; changes: string[]; conflicts: GuestConflict[] }>();
@@ -198,16 +207,17 @@ async function recordChain(
         sessionId: note.sessionId ?? session?.id ?? null,
         // A conflict needs a leader; otherwise keep the status the note had.
         status: newConflicts.length > 0 && note.status === 'confirmed' ? 'pending' : note.status,
-        sourceMessageIds: note.sourceMessageIds.includes(source.messageId) ? undefined : { push: source.messageId },
+        sourceMessageIds: !source.messageId || note.sourceMessageIds.includes(source.messageId) ? undefined : { push: source.messageId },
         history: json([...history(note), { at, by, action, ...(changes.length > 0 ? { changes } : {}) } satisfies HistoryItem]),
       },
     });
   }
 
-  await recordChainNotes(chain, source, session?.id ?? null);
+  if (chain.title || chain.footer.length > 0 || chain.links.length > 0) await recordChainNotes(chain, source, session?.id ?? null);
 
   return {
     eventKey,
+    noteIds: [...new Set(chain.entries.map((entry) => idByKey.get(guestKey(entry))).filter((id): id is string => Boolean(id)))],
     dateSource: chain.dateSource,
     added: merged.added.length,
     updated: merged.updated.length,
@@ -217,7 +227,7 @@ async function recordChain(
 }
 
 /** One note per date for what follows the guests (form link, 行前通知). The latest non-empty version wins. */
-async function recordChainNotes(chain: ParsedChain, source: { chatId: string; messageId: string; authorName: string | null; authorMemberId: string | null }, sessionId: string | null) {
+async function recordChainNotes(chain: ParsedChain, source: ChainSource, sessionId: string | null) {
   const subjectKey = `chain:${chain.eventKey}`;
   const existing = await prisma.agentNote.findFirst({ where: { kind: CHAIN_KIND, subjectKey } });
   const previous = (existing?.data ?? null) as Partial<ChainNoteData> | null;
@@ -241,7 +251,7 @@ async function recordChainNotes(chain: ParsedChain, source: { chatId: string; me
         status: chain.dateSource === 'header' ? 'confirmed' : 'pending',
         authorName: source.authorName,
         authorMemberId: source.authorMemberId,
-        sourceMessageIds: [source.messageId],
+        sourceMessageIds: source.messageId ? [source.messageId] : [],
         history: json([]),
         reviewedBy: null,
         reviewedAt: null,
@@ -254,7 +264,7 @@ async function recordChainNotes(chain: ParsedChain, source: { chatId: string; me
     data: {
       data: json(data),
       sessionId: existing.sessionId ?? sessionId,
-      sourceMessageIds: existing.sourceMessageIds.includes(source.messageId) ? undefined : { push: source.messageId },
+      sourceMessageIds: !source.messageId || existing.sourceMessageIds.includes(source.messageId) ? undefined : { push: source.messageId },
     },
   });
 }
@@ -329,12 +339,13 @@ export interface ChainDateSummary {
   lastUpdatedAt: Date;
 }
 
-/** Dates with a talent chain from a week ago on, for the 阿麒 studio (TC-002, read only). */
-export async function listChainDates(today = taipeiDateKey()): Promise<ChainDateSummary[]> {
-  const from = new Date(`${today}T00:00:00+08:00`);
-  from.setUTCDate(from.getUTCDate() - 7);
+/**
+ * Dates with a talent chain from `from` (default today, Taiwan time) on. The chain is where future
+ * meetings' guests come from, so past dates are left out (owner, 2026-12-03).
+ */
+export async function listChainDates(from = taipeiDateKey()): Promise<ChainDateSummary[]> {
   const notes = await prisma.agentNote.findMany({
-    where: { kind: GUEST_KIND, eventKey: { gte: taipeiDateKey(from) }, status: { in: OPEN_STATUSES } },
+    where: { kind: GUEST_KIND, eventKey: { gte: from }, status: { in: OPEN_STATUSES } },
     select: { eventKey: true, status: true, sessionId: true, updatedAt: true },
   });
   const byDate = new Map<string, ChainDateSummary>();
@@ -357,4 +368,324 @@ export async function listChainDates(today = taipeiDateKey()): Promise<ChainDate
     }
   }
   return [...byDate.values()].sort((a, b) => a.eventKey.localeCompare(b.eventKey));
+}
+
+// ---------------------------------------------------------------------------
+// @阿麒: add, read, change and move guests; seating instructions (PRD-009 R2, R4; ARC-012 §4)
+// ---------------------------------------------------------------------------
+
+export const SEATING_NOTE_KIND = 'seating_note';
+
+async function roster() {
+  return prisma.member.findMany({ where: { isActive: true, category: 'member' }, select: { id: true, displayName: true, aliases: true } });
+}
+
+/**
+ * Guests someone gave 阿麒 in their own words (one line, not the chain format). Merged exactly like a
+ * posted chain, so a guest already in the book is updated, not added twice.
+ */
+export async function recordGuests(input: { eventKey: string; entries: ChainEntry[]; source: ChainSource }): Promise<ChainRecordResult> {
+  const chain: ParsedChain = {
+    eventKey: input.eventKey,
+    dateSource: 'header',
+    title: null,
+    columns: [],
+    columnsSource: 'default',
+    entries: input.entries,
+    footer: [],
+    links: [],
+  };
+  const result = await recordChain(chain, input.source, await roster());
+  await logOperation({
+    actorRole: 'system',
+    actorName: '阿麒',
+    action: 'talent_chain_recorded',
+    targetType: 'AgentNote',
+    targetId: null,
+    metadata: json({ chatId: input.source.chatId, via: 'a_qi_tool', chains: [result] }),
+  });
+  return result;
+}
+
+/** One guest as cards, tools and the chain page show it. No LINE ids, no message text. */
+export interface ChainGuestView {
+  id: string;
+  number: number;
+  guestName: string;
+  englishName: string | null;
+  industry: string | null;
+  referrer: string | null;
+  referrerMemberName: string | null;
+  host: string | null;
+  hostMemberName: string | null;
+  relationIndex: number | null;
+  joinIntent: number | null;
+  purpose: string | null;
+  notes: string[];
+  /** Waits for a leader: assumed date, or a different referrer was posted. */
+  pending: boolean;
+  /** Chain fields still empty, as labels (專業別, 引薦人, …): left blank until someone fills them in. */
+  missing: string[];
+  conflicts: string[];
+  updatedAt: Date;
+}
+
+/** The chain's columns, in the group's order, with the label people use. */
+export const CHAIN_FIELD_LABELS = [
+  ['industry', '專業別'],
+  ['referrer', '引薦人'],
+  ['relationIndex', '關係指數'],
+  ['joinIntent', '加入意願'],
+  ['purpose', '目的'],
+  ['host', '執事'],
+] as const;
+
+export function missingFields(entry: Pick<ChainEntry, 'industry' | 'referrer' | 'relationIndex' | 'joinIntent' | 'purpose' | 'host'>) {
+  return CHAIN_FIELD_LABELS.filter(([field]) => entry[field] === null || entry[field] === '').map(([, label]) => label);
+}
+
+export interface ChainDateView {
+  eventKey: string;
+  hasMeeting: boolean;
+  guests: ChainGuestView[];
+  chain: ChainNoteData | null;
+  updatedAt: Date | null;
+}
+
+export async function chainForDate(eventKey: string): Promise<ChainDateView> {
+  const [notes, chainNote, session] = await Promise.all([
+    prisma.agentNote.findMany({ where: { kind: GUEST_KIND, eventKey, status: { in: OPEN_STATUSES } }, orderBy: { createdAt: 'asc' } }),
+    prisma.agentNote.findFirst({ where: { kind: CHAIN_KIND, subjectKey: `chain:${eventKey}` } }),
+    prisma.meetingSession.findUnique({ where: { weekId: eventKey }, select: { id: true } }),
+  ]);
+  const guests: ChainGuestView[] = [];
+  for (const note of notes) {
+    const data = readGuestData(note);
+    if (!data) continue;
+    const { entry } = data;
+    guests.push({
+      id: note.id,
+      number: guests.length + 1,
+      guestName: entry.guestName,
+      englishName: entry.englishName,
+      industry: entry.industry,
+      referrer: entry.referrer,
+      referrerMemberName: data.referrerMemberName,
+      host: entry.host,
+      hostMemberName: data.hostMemberName,
+      relationIndex: entry.relationIndex,
+      joinIntent: entry.joinIntent,
+      purpose: entry.purpose,
+      notes: entry.notes,
+      pending: note.status === 'pending',
+      missing: missingFields(entry),
+      conflicts: data.conflicts.map((conflict) => `另一則寫引薦人是「${conflict.value}」（${conflict.by}）`),
+      updatedAt: note.updatedAt,
+    });
+  }
+  const times = [...notes.map((note) => note.updatedAt), ...(chainNote ? [chainNote.updatedAt] : [])];
+  return {
+    eventKey,
+    hasMeeting: Boolean(session),
+    guests,
+    chain: chainNote ? ((chainNote.data ?? null) as ChainNoteData | null) : null,
+    updatedAt: times.length > 0 ? new Date(Math.max(...times.map((time) => time.getTime()))) : null,
+  };
+}
+
+function nameKey(value: string) {
+  return value.normalize('NFKC').replace(/[\s()（）]/g, '').toLowerCase();
+}
+
+/** Finds one open guest of a date by name: exact key first, then a unique partial match. */
+async function findGuest(eventKey: string, name: string) {
+  const notes = await prisma.agentNote.findMany({ where: { kind: GUEST_KIND, eventKey, status: { in: OPEN_STATUSES } } });
+  const wanted = nameKey(name);
+  const rows = notes.map((note) => ({ note, data: readGuestData(note) })).filter((row): row is { note: AgentNote; data: GuestNoteData } => row.data !== null);
+  const exact = rows.filter((row) => guestKey(row.data.entry) === wanted || nameKey(`${row.data.entry.guestName}${row.data.entry.englishName ?? ''}`) === wanted);
+  if (exact.length === 1) return exact[0];
+  const loose = rows.filter((row) => wanted.length >= 2 && (nameKey(row.data.entry.guestName).includes(wanted) || nameKey(row.data.entry.englishName ?? '').includes(wanted)));
+  return loose.length === 1 ? loose[0] : null;
+}
+
+export type GuestFieldChanges = Partial<Pick<ChainEntry, 'industry' | 'referrer' | 'host' | 'relationIndex' | 'joinIntent' | 'purpose' | 'englishName'>> & { note?: string | null };
+
+/**
+ * Changes, moves or cancels one guest. Returns what really happened, so 阿麒 only says what was done.
+ * A move keeps the old note as `moved` (history) and records the guest under the new date.
+ */
+export async function updateGuest(input: {
+  eventKey: string;
+  guestName: string;
+  action: 'update' | 'move' | 'cancel';
+  changes: GuestFieldChanges;
+  moveTo: string | null;
+  source: ChainSource;
+}): Promise<{ ok: true; action: string; eventKey: string; noteId: string; changed: string[] } | { ok: false; reason: string }> {
+  const found = await findGuest(input.eventKey, input.guestName);
+  if (!found) return { ok: false, reason: `${input.eventKey} 的接龍裡找不到「${input.guestName}」，或有兩位名字很像。先用 list_chain 看名單。` };
+  const { note, data } = found;
+  const at = new Date().toISOString();
+  const by = input.source.authorName ?? '群組成員';
+  const members = await roster();
+
+  if (input.action === 'cancel') {
+    await prisma.agentNote.update({
+      where: { id: note.id },
+      data: { status: 'dismissed', history: json([...history(note), { at, by, action: 'updated', changes: ['cancelled'] } satisfies HistoryItem]) },
+    });
+    return { ok: true, action: 'cancelled', eventKey: input.eventKey, noteId: note.id, changed: [] };
+  }
+
+  const entry: ChainEntry = { ...data.entry, notes: [...data.entry.notes] };
+  const changed: string[] = [];
+  for (const field of ['industry', 'referrer', 'host', 'purpose', 'englishName'] as const) {
+    const value = input.changes[field];
+    if (typeof value === 'string' && value.trim() && value.trim() !== entry[field]) {
+      entry[field] = value.trim();
+      changed.push(field);
+    }
+  }
+  for (const field of ['relationIndex', 'joinIntent'] as const) {
+    const value = input.changes[field];
+    if (typeof value === 'number' && value >= 1 && value <= 5 && value !== entry[field]) {
+      entry[field] = value;
+      changed.push(field);
+    }
+  }
+  const extra = input.changes.note?.trim();
+  if (extra && !entry.notes.includes(extra)) {
+    entry.notes.push(extra);
+    changed.push('notes');
+  }
+
+  if (input.action === 'move') {
+    if (!input.moveTo || !/^\d{4}-\d{2}-\d{2}$/.test(input.moveTo)) return { ok: false, reason: '要改到哪一天？請給 YYYY-MM-DD。' };
+    if (input.moveTo === input.eventKey) return { ok: false, reason: '新日期和原本的一樣。' };
+    const moved = await recordGuests({ eventKey: input.moveTo, entries: [entry], source: input.source });
+    await prisma.agentNote.update({
+      where: { id: note.id },
+      data: {
+        status: 'moved',
+        history: json([...history(note), { at, by, action: 'updated', changes: [`moved:${input.moveTo}`] } satisfies HistoryItem]),
+      },
+    });
+    return { ok: true, action: 'moved', eventKey: input.moveTo, noteId: moved.noteIds[0] ?? note.id, changed };
+  }
+
+  if (changed.length === 0) return { ok: true, action: 'unchanged', eventKey: input.eventKey, noteId: note.id, changed };
+  // A person correcting the referrer settles an earlier conflict.
+  const conflicts = changed.includes('referrer') ? [] : data.conflicts;
+  const next = guestData(entry, members, conflicts);
+  await prisma.agentNote.update({
+    where: { id: note.id },
+    data: {
+      data: json(next),
+      summary: guestSummary(next),
+      memberId: next.referrerMemberId,
+      status: note.status === 'pending' && conflicts.length === 0 && changed.includes('referrer') ? 'confirmed' : note.status,
+      sourceMessageIds: !input.source.messageId || note.sourceMessageIds.includes(input.source.messageId) ? undefined : { push: input.source.messageId },
+      history: json([...history(note), { at, by, action: 'updated', changes: changed } satisfies HistoryItem]),
+    },
+  });
+  return { ok: true, action: 'updated', eventKey: input.eventKey, noteId: note.id, changed };
+}
+
+export interface SeatingNoteData {
+  text: string;
+  subjects: string[];
+  subjectMemberIds: string[];
+}
+
+/**
+ * A seating instruction from any group (PRD-009 R4). One date → an AgentNote for that date; "every week
+ * from now on" → a seating memory every draft reads. Recorded for bound and unbound people alike (Q4).
+ * A correction replaces the same person's previous instruction of the same kind.
+ */
+export async function recordSeatingNote(input: {
+  eventKey: string | null;
+  text: string;
+  subjects: string[];
+  correction: boolean;
+  source: ChainSource;
+  threadPostId: string | null;
+}): Promise<{ saved: boolean; kind: 'standing' | 'date'; id: string | null; replaced: string | null; reason?: string }> {
+  const text = input.text.trim();
+  if (!text) return { saved: false, kind: input.eventKey ? 'date' : 'standing', id: null, replaced: null, reason: '沒有內容。' };
+  const author = input.source.authorName ?? '群組成員';
+
+  if (!input.eventKey) {
+    if (text.length > MAX_MEMORY_LENGTH) return { saved: false, kind: 'standing', id: null, replaced: null, reason: `長期規則請在 ${MAX_MEMORY_LENGTH} 字以內。` };
+    let replaced: string | null = null;
+    if (input.correction) {
+      const previous = await prisma.agentMemory.findFirst({ where: { scope: 'seating', isActive: true, createdBy: author }, orderBy: { createdAt: 'desc' } });
+      if (previous) {
+        await prisma.agentMemory.update({ where: { id: previous.id }, data: { isActive: false, updatedBy: author } });
+        replaced = previous.text;
+      }
+    }
+    const duplicate = await prisma.agentMemory.findFirst({ where: { isActive: true, text }, select: { id: true } });
+    if (duplicate) return { saved: false, kind: 'standing', id: duplicate.id, replaced, reason: '已經記過同樣的規則。' };
+    const memory = await prisma.agentMemory.create({
+      data: { scope: 'seating', text, sourcePostIds: input.threadPostId ? [input.threadPostId] : [], createdBy: author, updatedBy: null, isActive: true },
+    });
+    return { saved: true, kind: 'standing', id: memory.id, replaced };
+  }
+
+  const at = new Date().toISOString();
+  let replaced: string | null = null;
+  if (input.correction) {
+    const previous = await prisma.agentNote.findFirst({
+      where: { kind: SEATING_NOTE_KIND, eventKey: input.eventKey, status: { in: OPEN_STATUSES }, authorName: author },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (previous) {
+      await prisma.agentNote.update({
+        where: { id: previous.id },
+        data: { status: 'dismissed', history: json([...history(previous), { at, by: author, action: 'updated', changes: ['replaced'] } satisfies HistoryItem]) },
+      });
+      replaced = previous.summary;
+    }
+  }
+  const members = await roster();
+  const matched = input.subjects.map((name) => matchMemberName(name, members)).filter((member): member is RosterMember => member !== null);
+  const session = await prisma.meetingSession.findUnique({ where: { weekId: input.eventKey }, select: { id: true } });
+  const data: SeatingNoteData = { text, subjects: input.subjects.slice(0, 8), subjectMemberIds: [...new Set(matched.map((member) => member.id))] };
+  const note = await prisma.agentNote.create({
+    data: {
+      kind: SEATING_NOTE_KIND,
+      eventKey: input.eventKey,
+      sessionId: session?.id ?? null,
+      chatId: input.source.chatId,
+      memberId: data.subjectMemberIds[0] ?? null,
+      subjectKey: `seat:${input.eventKey}`,
+      summary: text.slice(0, 200),
+      data: json(data),
+      confidence: 'high',
+      status: 'confirmed',
+      authorName: input.source.authorName,
+      authorMemberId: input.source.authorMemberId,
+      sourceMessageIds: input.source.messageId ? [input.source.messageId] : [],
+      history: json([{ at, by: author, action: 'added' } satisfies HistoryItem]),
+      reviewedBy: null,
+      reviewedAt: null,
+    },
+  });
+  return { saved: true, kind: 'date', id: note.id, replaced };
+}
+
+/** Seating instructions for one date, for seat drafts and the chain page. */
+export async function seatingNotesFor(eventKey: string) {
+  const notes = await prisma.agentNote.findMany({
+    where: { kind: SEATING_NOTE_KIND, eventKey, status: { in: OPEN_STATUSES } },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, summary: true, authorName: true, createdAt: true },
+  });
+  return notes.map((note) => ({ id: note.id, text: note.summary, by: note.authorName ?? '群組成員', at: note.createdAt.toISOString() }));
+}
+
+/** Every date from today on that has a talent chain, oldest first (PRD-009 R2.3 "@阿麒 人才接龍"). */
+export async function upcomingChains(today = taipeiDateKey(), limit = 8): Promise<ChainDateView[]> {
+  const dates = (await listChainDates(today)).slice(0, limit);
+  return Promise.all(dates.map((item) => chainForDate(item.eventKey)));
 }
