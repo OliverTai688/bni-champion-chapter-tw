@@ -62,7 +62,7 @@ Q1、Q2 照建議預設；Q3 關係指數、加入意願會員都看得到；Q4 
 
 - 上線紀錄（擁有者同意）：正式站 `create-agent-note-indexes.mjs --write`（ok=1，索引 1→5，0 筆資料）；commit 397b267 push main；Vercel production 部署 Ready（45 秒）；`/`、`/console/a-qi`、`/e/2026-12-03`、`/login` 都是 200，`/console/a-qi` 未登入只顯示登入畫面。
 - 還沒驗：ACC-011 2.1 LINE 實機（在 AI 協助討論區用假名貼一份接龍，確認阿麒不回話、`/console/a-qi` 出現該日期）。
-- 上線前就貼出的接龍（12/10）不會自動補收；要補收需要另外同意（從已記錄的訊息重跑一次）。
+- 補收 12/10（擁有者同意，2026-12-03）：從公開討論區已記錄的那一則訊息重跑 `recordTalentChain`，先 dry run（1 則、只有 12/10、3 位）再寫入。結果：3 筆 `guest`（confirmed，引薦人都對到會員）、1 筆 `talent_chain`（注意事項 4 行、連結 1 個），`OperationLog talent_chain_recorded` 1 筆。12/3 那份（AI 協助討論區）是過去的例會，沒有補。
 - 下一批 TC-003：先做卡片原型 UIP-004。
 - TC-003 前：卡片原型 UIP-004 給擁有者看。
 - 私訊小樹：由擁有者從 LINE 官方帳號後台的聊天發，或提供推播的方式後由 agent 發。
