@@ -8,7 +8,9 @@ import { getEventByKey } from '@/server/tbx/events';
 import { getMeetingRoles } from '@/server/tbx/meeting-roles';
 import { listChapterMembers } from '@/server/tbx/members';
 import { getAttendance } from '@/server/tbx/participation';
+import { chainForDate } from '@/server/a-qi/talent-chain';
 import { quickAttendanceAction, removeGuestAction } from './actions';
+import { dismissChainAction, importChainAction } from './chain-actions';
 import { AddGuestButton, EditAttendanceButton, EditGuestButton } from './attendance-forms';
 
 const FILTERS = [
@@ -32,6 +34,117 @@ function QuickButton({ eventKey, id, intent, label, gold }: { eventKey: string; 
   );
 }
 
+type ChainView = Awaited<ReturnType<typeof chainForDate>>;
+
+/**
+ * The 人才接龍 of this date (PRD-009 R5): guests the groups posted, before they are this meeting's guests.
+ * 「匯入」 turns them into guests below; a name already in the guest list is linked, not added twice.
+ */
+function sameName(value: string) {
+  return value.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+}
+
+function ChainCard({ eventKey, chain, guests }: { eventKey: string; chain: ChainView; guests: Array<{ id: string; displayName: string }> }) {
+  const guestIds = new Set(guests.map((guest) => guest.id));
+  const guestNames = new Set(guests.map((guest) => sameName(guest.displayName)));
+  const imported = (guest: ChainView['guests'][number]) => Boolean(guest.applied && guest.participationId && guestIds.has(guest.participationId));
+  // Registered another way (seat draft, weekly-seating script): 匯入 links it instead of adding a second one.
+  const listed = (guest: ChainView['guests'][number]) => !imported(guest) && guestNames.has(sameName(guest.guestName));
+  const ready = chain.guests.filter((guest) => !imported(guest) && !guest.pending).length;
+  return (
+    <Card
+      title="人才接龍"
+      aside={
+        <div className="flex items-center gap-2">
+          <Link href={`/chain/${eventKey}`} className="text-xs">
+            接龍頁
+          </Link>
+          {ready > 0 ? (
+            <ActionForm action={importChainAction}>
+              <input type="hidden" name="eventKey" value={eventKey} />
+              <SubmitButton className="tb-btn-sm" pendingText="匯入中…">
+                匯入 {ready} 位為來賓
+              </SubmitButton>
+            </ActionForm>
+          ) : null}
+        </div>
+      }
+      bodyClassName="p-0"
+    >
+      <div className="tb-table-wrap">
+        <table className="tb-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>來賓</th>
+              <th>專業別</th>
+              <th>引薦人</th>
+              <th>執事</th>
+              <th>關係／意願</th>
+              <th>狀態</th>
+              <th aria-label="操作" />
+            </tr>
+          </thead>
+          <tbody>
+            {chain.guests.map((guest) => {
+              const done = imported(guest);
+              return (
+                <tr key={guest.id}>
+                  <td className="tb-num text-tb-muted">{guest.number}</td>
+                  <td className="whitespace-nowrap">
+                    <span className="font-bold">{guest.guestName}</span>
+                    {guest.englishName ? <span className="ml-1 text-xs text-tb-muted">{guest.englishName}</span> : null}
+                    {guest.missing.length > 0 ? <div className="text-xs text-tb-faint">待補：{guest.missing.join('、')}</div> : null}
+                    {guest.conflicts.length > 0 ? <div className="text-xs text-tb-faint">{guest.conflicts.join('；')}</div> : null}
+                  </td>
+                  <td className="text-tb-muted">{guest.industry ?? '—'}</td>
+                  <td className="whitespace-nowrap text-tb-muted">{guest.referrerMemberName ?? guest.referrer ?? '—'}</td>
+                  <td className="whitespace-nowrap text-tb-muted">{guest.hostMemberName ?? guest.host ?? '—'}</td>
+                  <td className="tb-num text-tb-muted">
+                    {guest.relationIndex ?? '-'}／{guest.joinIntent ?? '-'}
+                  </td>
+                  <td>
+                    {done ? (
+                      <span className="tb-chip tb-chip-present">已匯入</span>
+                    ) : listed(guest) ? (
+                      <span className="tb-chip tb-chip-guest">已在來賓名單</span>
+                    ) : guest.pending ? (
+                      <span className="tb-chip tb-chip-late">待確認</span>
+                    ) : (
+                      <span className="tb-chip tb-chip-plain">未匯入</span>
+                    )}
+                  </td>
+                  <td>
+                    {done ? null : (
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <ActionForm action={importChainAction} quietSuccess>
+                          <input type="hidden" name="eventKey" value={eventKey} />
+                          <input type="hidden" name="noteId" value={guest.id} />
+                          <SubmitButton plain className="tb-btn-sm" pendingText="匯入…">
+                            {listed(guest) ? '對上' : '匯入'}
+                          </SubmitButton>
+                        </ActionForm>
+                        <ActionForm action={dismissChainAction} quietSuccess>
+                          <input type="hidden" name="eventKey" value={eventKey} />
+                          <input type="hidden" name="noteId" value={guest.id} />
+                          <ConfirmSubmit confirmText="確定不採用">不採用</ConfirmSubmit>
+                        </ActionForm>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="px-4 py-2 text-xs text-tb-faint">
+        群組裡貼的人才接龍，阿麒依日期收錄。匯入後在下面的「來賓」編輯和簽到；名字已經在來賓名單的會直接對上，不會重複。待確認的請逐位確認後按「匯入」。
+      </p>
+    </Card>
+  );
+}
+
 export default async function AttendancePage({
   params,
   searchParams,
@@ -44,7 +157,7 @@ export default async function AttendancePage({
   if (denied) return denied;
   if (!event) notFound();
 
-  const [{ rows, summary }, members] = await Promise.all([getAttendance(event.id), listChapterMembers()]);
+  const [{ rows, summary }, members, chain] = await Promise.all([getAttendance(event.id), listChapterMembers(), chainForDate(event.weekId)]);
   const memberOptions = members.map((member) => ({ id: member.id, name: member.displayName }));
   // After getAttendance: it may create the rows these roles belong to.
   const roles = await getMeetingRoles(event.id);
@@ -178,6 +291,8 @@ export default async function AttendancePage({
           </div>
         )}
       </Card>
+
+      {chain.guests.length > 0 ? <ChainCard eventKey={event.weekId} chain={chain} guests={guests} /> : null}
 
       <Card title="來賓" aside={<AddGuestButton eventKey={event.weekId} members={memberOptions} />} bodyClassName="p-0">
         {guests.length === 0 ? (

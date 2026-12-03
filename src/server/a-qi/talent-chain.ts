@@ -14,6 +14,7 @@ import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { MAX_MEMORY_LENGTH } from '@/server/a-qi/memory';
 import { logOperation } from '@/server/tbx/log';
+import { addGuest } from '@/server/tbx/participation';
 
 /**
  * 阿麒's talent chain book (PRD-009 R1, ARC-012). A 人才接龍 posted in a recorded group is read without
@@ -426,6 +427,9 @@ export interface ChainGuestView {
   pending: boolean;
   /** Chain fields still empty, as labels (專業別, 引薦人, …): left blank until someone fills them in. */
   missing: string[];
+  /** A leader imported this guest into the meeting's guests (TC-005); the Participation it became. */
+  applied: boolean;
+  participationId: string | null;
   conflicts: string[];
   updatedAt: Date;
 }
@@ -479,6 +483,8 @@ export async function chainForDate(eventKey: string): Promise<ChainDateView> {
       notes: entry.notes,
       pending: note.status === 'pending',
       missing: missingFields(entry),
+      applied: note.status === 'applied',
+      participationId: typeof (note.data as { participationId?: unknown } | null)?.participationId === 'string' ? ((note.data as { participationId: string }).participationId) : null,
       conflicts: data.conflicts.map((conflict) => `另一則寫引薦人是「${conflict.value}」（${conflict.by}）`),
       updatedAt: note.updatedAt,
     });
@@ -688,4 +694,126 @@ export async function seatingNotesFor(eventKey: string) {
 export async function upcomingChains(today = taipeiDateKey(), limit = 8): Promise<ChainDateView[]> {
   const dates = (await listChainDates(today)).slice(0, limit);
   return Promise.all(dates.map((item) => chainForDate(item.eventKey)));
+}
+
+// ---------------------------------------------------------------------------
+// Leaders: chain guests → the meeting's guests (PRD-009 R5, TC-005)
+// ---------------------------------------------------------------------------
+
+function sameName(value: string) {
+  return value.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+}
+
+/** What goes into Participation.note: the chain facts a guest row has no column for. */
+function importNote(guest: ChainGuestView) {
+  const parts = [
+    `接龍 #${guest.number}`,
+    guest.englishName,
+    !guest.referrerMemberName && guest.referrer ? `引薦 ${guest.referrer}` : null,
+    !guest.hostMemberName && guest.host ? `執事 ${guest.host}` : null,
+    guest.relationIndex || guest.joinIntent ? `關係 ${guest.relationIndex ?? '-'}・意願 ${guest.joinIntent ?? '-'}` : null,
+    guest.purpose ? `目的 ${guest.purpose}` : null,
+    ...guest.notes,
+  ];
+  return parts.filter(Boolean).join('・').slice(0, 300);
+}
+
+export interface ChainImportResult {
+  created: string[];
+  linked: string[];
+  skipped: Array<{ name: string; reason: string }>;
+}
+
+/**
+ * Turns chain guests of a date into the meeting's guests (Participation kind=guest). A leader's server
+ * action calls this; 阿麒 never does. A guest whose name is already a guest of the meeting (registered by
+ * hand or by an adopted seat draft) is linked, not added twice. `noteIds` limits it to some guests; without
+ * it, every confirmed guest that is not in yet is imported (pending ones wait for a leader to pick them).
+ */
+export async function importChainGuests(input: { eventKey: string; noteIds?: string[]; actorName: string }): Promise<ChainImportResult> {
+  const session = await prisma.meetingSession.findUnique({ where: { weekId: input.eventKey }, select: { id: true } });
+  if (!session) throw new Error('這天的例會還沒建立，建立後才能匯入來賓。');
+  await prisma.agentNote.updateMany({
+    where: { eventKey: input.eventKey, OR: [{ sessionId: null }, { sessionId: { isSet: false } }] },
+    data: { sessionId: session.id },
+  });
+
+  const [view, participations, notes] = await Promise.all([
+    chainForDate(input.eventKey),
+    prisma.participation.findMany({ where: { sessionId: session.id, kind: 'guest' }, select: { id: true, displayName: true } }),
+    prisma.agentNote.findMany({ where: { kind: GUEST_KIND, eventKey: input.eventKey, status: { in: OPEN_STATUSES } } }),
+  ]);
+  const byName = new Map(participations.map((row) => [sameName(row.displayName), row.id]));
+  const stillThere = new Set(participations.map((row) => row.id));
+  const noteById = new Map(notes.map((note) => [note.id, note]));
+  const wanted = input.noteIds ? new Set(input.noteIds) : null;
+  const result: ChainImportResult = { created: [], linked: [], skipped: [] };
+  const at = new Date().toISOString();
+
+  for (const guest of view.guests) {
+    if (wanted && !wanted.has(guest.id)) continue;
+    if (guest.applied && guest.participationId && stillThere.has(guest.participationId)) continue;
+    if (!wanted && guest.pending) {
+      result.skipped.push({ name: guest.guestName, reason: '待確認，請逐位確認後匯入' });
+      continue;
+    }
+    const note = noteById.get(guest.id);
+    const data = note ? readGuestData(note) : null;
+    if (!note || !data) continue;
+
+    let participationId = byName.get(sameName(guest.guestName)) ?? null;
+    if (participationId) {
+      result.linked.push(guest.guestName);
+    } else {
+      const created = await addGuest({
+        sessionId: session.id,
+        displayName: guest.guestName,
+        guestIndustry: guest.industry,
+        hostMemberId: data.hostMemberId,
+        invitedByMemberId: data.referrerMemberId,
+        note: importNote(guest),
+      });
+      participationId = created.id;
+      byName.set(sameName(guest.guestName), created.id);
+      result.created.push(guest.guestName);
+    }
+    await prisma.agentNote.update({
+      where: { id: note.id },
+      data: {
+        status: 'applied',
+        data: json({ ...data, participationId }),
+        reviewedBy: input.actorName,
+        reviewedAt: new Date(),
+        history: json([...history(note), { at, by: input.actorName, action: 'updated', changes: ['imported'] } satisfies HistoryItem]),
+      },
+    });
+  }
+
+  if (result.created.length > 0 || result.linked.length > 0) {
+    await logOperation({
+      sessionId: session.id,
+      actorRole: 'admin',
+      actorName: input.actorName,
+      action: 'talent_chain_imported',
+      targetType: 'Participation',
+      targetId: null,
+      metadata: json({ eventKey: input.eventKey, created: result.created.length, linked: result.linked.length }),
+    });
+  }
+  return result;
+}
+
+/** A leader decides a chain guest will not come (不採用). The note stays as history. */
+export async function dismissChainGuest(input: { eventKey: string; noteId: string; actorName: string }) {
+  const note = await prisma.agentNote.findFirst({ where: { id: input.noteId, kind: GUEST_KIND, eventKey: input.eventKey } });
+  if (!note) throw new Error('找不到這位接龍來賓。');
+  await prisma.agentNote.update({
+    where: { id: note.id },
+    data: {
+      status: 'dismissed',
+      reviewedBy: input.actorName,
+      reviewedAt: new Date(),
+      history: json([...history(note), { at: new Date().toISOString(), by: input.actorName, action: 'updated', changes: ['dismissed'] } satisfies HistoryItem]),
+    },
+  });
 }

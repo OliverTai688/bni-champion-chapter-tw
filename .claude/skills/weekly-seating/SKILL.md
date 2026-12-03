@@ -19,6 +19,13 @@ Run all scripts from the project root:
 
 ## 1. Collect the inputs
 
+First read 阿麒's talent chain book for the date (read only):
+`node .claude/skills/weekly-seating/scripts/chain-guests.mjs --week=YYYY-MM-DD`.
+It lists the guests the LINE groups posted (人才接龍, recorded silently by 阿麒,
+PRD-009) with matched referrer and host, 待確認 flags and the date's seating
+instructions. Use it as the guest list; a chain the user pastes adds to it or
+overrides it. Mention 待確認 guests and seating instructions in the report.
+
 From the user's message (ask only for what is missing and cannot be defaulted):
 
 - Guests: name, industry, referrer (引薦人), 執事 (host). Number them 賓1, 賓2, ...
@@ -67,7 +74,10 @@ Then retarget the current week:
 1. New member, if any: `promote-member.mjs --week=... --name=... --industry=...`
 2. Seat map: `node scripts/seed-current-layout.mjs --dry-run`, then `--write`
    (creates the session if missing, replaces older seed seat maps, bumps the version).
-3. Guests: write `guests.json` in the scratchpad, `add-guests.mjs --week=... --file=...`
+3. Guests: `chain-guests.mjs --week=... --out=<scratchpad>/guests.json` writes the file from the chain
+   book (edit it for guests the user added or changed), then `add-guests.mjs --week=... --file=...`.
+   Guests whose name is already a guest are skipped; the event's 出席與代理 tab then shows them as
+   「已在來賓名單」 in its 人才接龍 card.
 4. Extra 代理 named by the user (not website registrations):
    `set-substitute.mjs --week=... --name=... --proxy=<proxy's name or omit>`.
    Re-run step 2 if the layout changed because of this.

@@ -111,3 +111,14 @@ Q1、Q2 照建議預設；Q3 關係指數、加入意願會員都看得到；Q4 
 - 來源：公開討論區王柏詠兩則 @阿麒（11:04 加來賓、11:05 說餐飲類別和執事），在 TC-003 上線前，所以當時沒收。
 - 用 `recordGuests` 先 dry run 再寫入正式站：1 筆 `guest`（12/17，confirmed），專業別「餐飲（林記海南雞飯）」，引薦人和執事都對到王柏詠，備註「排在柏詠旁邊」，來源指向這兩則訊息；關係指數、加入意願、目的留空（待補）。`OperationLog talent_chain_recorded` 1 筆。
 - 現在接龍簿：12/10 三位、12/17 一位。
+
+## TC-005（本機完成，尚未上線）
+
+變更：
+- `src/server/a-qi/talent-chain.ts`：`importChainGuests`、`dismissChainGuest`；`ChainGuestView` 多 `applied`、`participationId`。
+- `src/app/(console)/console/events/[eventKey]/attendance/page.tsx`、`chain-actions.ts`（新）：人才接龍卡片和幹部操作。
+- `.claude/skills/weekly-seating/scripts/chain-guests.mjs`（新）、`SKILL.md`：從接龍簿讀來賓。
+
+決定：不另開 `/guests` 分頁，放在「出席與代理」頁的來賓表上面；匯入後的編輯、簽到沿用來賓表。sessionId 在匯入時補，不在建立例會的程式加掛鉤。
+
+驗證：本機資料庫匯入 6 個情境、本機瀏覽器按「匯入」；`chain-guests.mjs` 正式站唯讀；`test:talent-chain` 18 項、eslint、tsc、`git diff --check`、`pnpm run build` 通過。測試資料已刪（只刪自己建的測試來賓）。
