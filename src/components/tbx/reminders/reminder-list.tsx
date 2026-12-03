@@ -44,8 +44,11 @@ export function ReminderList({
   emptyTitle = '沒有提醒',
   emptyHint,
   extra,
+  focusId,
 }: {
   reminders: ReminderView[];
+  /** The reminder a LINE card row opened (`?focus=`): shown first and highlighted. */
+  focusId?: string | null;
   /** Ids the viewer may change (creator, assignee or leader). */
   canManage: Set<string>;
   /** Show which group each reminder came from (my reminders, console). */
@@ -56,14 +59,20 @@ export function ReminderList({
   extra?: (reminder: ReminderView) => React.ReactNode;
 }) {
   if (reminders.length === 0) return <Empty title={emptyTitle} hint={emptyHint} />;
+  const ordered = focusId ? [...reminders].sort((a, b) => Number(b.id === focusId) - Number(a.id === focusId)) : reminders;
   return (
     <ul className="tb-card m-0 list-none p-0">
-      {reminders.map((reminder) => {
+      {ordered.map((reminder) => {
         const chat = chatNames?.get(reminder.chatId);
         const open = reminder.status === 'scheduled' || reminder.status === 'reminding';
         const closed = reminder.status === 'done' || reminder.status === 'cancelled';
         return (
-          <li key={reminder.id} className="flex flex-col gap-2 border-b border-tb-line px-4 py-3 last:border-b-0">
+          <li
+            key={reminder.id}
+            id={`r-${reminder.id}`}
+            aria-current={reminder.id === focusId ? 'true' : undefined}
+            className="flex flex-col gap-2 border-b border-tb-line px-4 py-3 last:border-b-0 aria-[current=true]:bg-tb-gold-soft aria-[current=true]:shadow-[inset_3px_0_0_var(--tb-gold)]"
+          >
             <div className="flex items-start gap-3">
               <Bell className="mt-0.5 h-4 w-4 shrink-0 text-tb-gold" aria-hidden="true" />
               <div className="min-w-0 flex-1">

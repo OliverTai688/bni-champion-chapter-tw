@@ -6,14 +6,14 @@ import { getReminderViewer, visibleGroups } from '@/server/reminders/access';
 import { REMINDER_TABS, canManage, listMemberReminders, tabOf, toView } from '@/server/reminders/service';
 import { getViewer } from '@/server/tbx/viewer';
 
-type SearchParams = Promise<{ tab?: string }>;
+type SearchParams = Promise<{ tab?: string; focus?: string }>;
 
 /** Reminders assigned to me or created by me, across groups (PRD-008 R5.5). */
 export default async function MyRemindersPage({ searchParams }: { searchParams: SearchParams }) {
   const viewer = await getViewer();
   const me = viewer.member!;
   const reminderViewer = await getReminderViewer();
-  const tab = tabOf((await searchParams).tab);
+  const params = await searchParams;
 
   const [rows, groups] = await Promise.all([listMemberReminders(me.id, { take: 300 }), visibleGroups(reminderViewer)]);
   const chats = await prisma.lineChat.findMany({ where: { id: { in: [...new Set(rows.map((row) => row.chatId))] } }, select: { id: true, name: true, kind: true } });
@@ -24,6 +24,10 @@ export default async function MyRemindersPage({ searchParams }: { searchParams: 
       chat.kind === 'user' ? { name: '私訊阿麒' } : { name: chat.name ?? 'LINE 群組', href: visible.has(chat.id) ? `/reminders/${chat.id}` : undefined },
     ]),
   );
+  const focusParam = typeof params.focus === 'string' && /^[a-f0-9]{24}$/i.test(params.focus) ? params.focus : null;
+  const focused = focusParam ? rows.find((row) => row.id === focusParam) ?? null : null;
+  // Opened from a LINE card row: show the tab that reminder is in, unless a tab was picked.
+  const tab = tabOf(params.tab ?? (focused ? REMINDER_TABS.find((item) => (item.statuses as readonly string[]).includes(focused.status))?.key : undefined));
   const counts = Object.fromEntries(REMINDER_TABS.map((item) => [item.key, rows.filter((row) => (item.statuses as readonly string[]).includes(row.status)).length]));
   const shown = rows.filter((row) => (tab.statuses as readonly string[]).includes(row.status));
   const actor = reminderViewer.actor;
@@ -45,6 +49,7 @@ export default async function MyRemindersPage({ searchParams }: { searchParams: 
         reminders={shown.map(toView)}
         canManage={manage}
         chatNames={chatNames}
+        focusId={focused?.id ?? null}
         emptyTitle={tab.key === 'open' ? '沒有待提醒的事' : `沒有${tab.label}的提醒`}
         emptyHint={tab.key === 'open' ? '私訊阿麒「提醒我 12/9 前交簡報」，或在群組 @阿麒。' : undefined}
       />

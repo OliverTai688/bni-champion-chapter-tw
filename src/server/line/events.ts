@@ -269,10 +269,9 @@ async function handleReminderPostback(event: LineEvent, userId: string | null, d
     // In a group, only that group's reminders; in a private chat, only the person's own.
     const source = event.source;
     const chatLineId = source?.type === 'group' ? source.groupId : source?.type === 'room' ? source.roomId : null;
-    if (chatLineId) {
-      const chat = await prisma.lineChat.findUnique({ where: { lineId: chatLineId }, select: { id: true } });
-      if (!chat || chat.id !== reminder.chatId) return;
-    } else if (!canManage(reminder, actor)) {
+    // Older group cards: details now live on the website, so post nothing in the group.
+    if (chatLineId) return;
+    if (!canManage(reminder, actor)) {
       return;
     }
     return reply(event, [detailMessage(reminder, origin, isOpen(reminder.status) || reminder.status === 'sent' || reminder.status === 'missed')]);

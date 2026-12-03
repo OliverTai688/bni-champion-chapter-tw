@@ -62,6 +62,11 @@ function mentionLines(mentions: MentionRef[]) {
 const REMINDER_GUIDE =
   '提醒：有人請你提醒事情，用 add_reminders 建立，時間到阿麒會私訊負責人（不在群組發）。一則訊息有幾件事就拆幾件。建立、列出、修改後，系統只會送出一張表格卡片，你的回覆會變成卡片標題下的一句話：只寫一句、30 字以內，不要列內容；有要確認的事就在這一句裡問。要看提醒、刪除、完成、改時間，用 list_reminders、close_reminders、update_reminder。';
 
+/** How a member binds LINE to their name, so 阿麒 does not invent another way. */
+function bindingGuide(origin: string) {
+  return `綁定 LINE（收得到提醒、能簽到）的方法只有一個：先加阿麒好友，再點 ${liffLink(origin, '/login?next=/me')} 用 LINE 登入，選自己的名字。傳姓名給阿麒不會綁定，不要這樣教。`;
+}
+
 async function runLineChat(input: {
   chat: LineChat;
   author: string;
@@ -226,6 +231,7 @@ export async function answerGroupMention(input: {
         ? `發問的是分會會員 ${member.displayName}（已綁定）。他直接要你記住的長期慣例或群組用途，可以用 propose_memory 記下。`
         : '發問的人沒有綁定會員身分，不能幫他記住事情，也不能建立提醒。他請你提醒時，請他先加阿麒好友並綁定姓名，或請已綁定的夥伴交代。',
       member && remindersOn ? REMINDER_GUIDE : null,
+      bindingGuide(input.origin),
       member && !remindersOn ? '這個群組的幹部關掉了提醒功能。有人請你提醒時，說這個群組沒有開提醒，可以私訊阿麒建立。' : null,
       mentionLines(input.mentions),
       '存了座位表草稿時，系統會自動在你的回覆後面附上草稿連結，你不用自己寫網址。',
@@ -257,6 +263,7 @@ export async function answerDirectMessage(input: {
       `這是 ${input.member.displayName} 和阿麒的一對一聊天。`,
       '在這裡你只處理提醒：幫他建立、列出、修改、刪除提醒，負責人可以是他自己或分會其他夥伴（用名字）。其他問題請他打「說明」看阿麒能做什麼。',
       REMINDER_GUIDE,
+      bindingGuide(input.origin),
       '回覆要像 LINE 訊息：短、純文字。',
     ],
     replyToken: input.replyToken,

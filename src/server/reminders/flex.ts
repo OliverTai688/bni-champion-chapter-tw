@@ -11,8 +11,10 @@ import { formatSlot, taipeiParts } from '@/lib/reminders/schedule';
  * reply fits on one phone screen. Colours come from 阿麒's rich menu; icons are Lucide icons rendered to
  * PNG by scripts/build-line-icons.mjs (Flex cannot show SVG). The server builds the JSON, never the model.
  *
- * Postback data (handled in src/server/line/events.ts), all without displayText so a tap posts nothing
- * in the group: `rem:menu:<id>` (details + quick replies), `rem:del`, `rem:undo`, `rem:done`.
+ * Tapping a row opens the reminder on the website (LIFF, `?focus=<id>`), so nothing is posted in a group
+ * (owner, 2026-12-03: no chat clutter). Only the private reminder card keeps a postback: its 完成 tick
+ * (`rem:done:<id>`), whose short reply stays in the person's own chat. Older cards may still send
+ * `rem:menu` / `rem:del` / `rem:undo`; src/server/line/events.ts keeps handling them.
  */
 
 const MAX_ROWS = 8;
@@ -90,7 +92,7 @@ function icon(origin: string, file: string, size: string) {
   return { type: 'image', url: asset(origin, `icons/${file}.png`), size, aspectMode: 'fit', aspectRatio: '1:1', flex: 0 };
 }
 
-function row(reminder: Reminder, origin: string) {
+function row(reminder: Reminder, origin: string, pagePath: string) {
   const date = pill(reminder);
   const contents: Record<string, unknown>[] = [
     {
@@ -116,7 +118,7 @@ function row(reminder: Reminder, origin: string) {
     paddingTop: '5px',
     paddingBottom: '5px',
     contents,
-    action: { type: 'postback', label: '看細節', data: `rem:menu:${reminder.id}` },
+    action: { type: 'uri', label: '看細節', uri: liffLink(origin, `${pagePath}?focus=${reminder.id}`) },
   };
 }
 
@@ -178,6 +180,7 @@ function button(origin: string, label: string, uri: string, dark: boolean) {
 
 function table(input: {
   origin: string;
+  pagePath: string;
   title: string;
   subtitle: string;
   badge: string | null;
@@ -190,7 +193,7 @@ function table(input: {
   const body: Record<string, unknown>[] = [];
   shown.forEach((reminder, index) => {
     if (index > 0) body.push({ type: 'separator', color: C.line });
-    body.push(row(reminder, input.origin));
+    body.push(row(reminder, input.origin, input.pagePath));
   });
   if (shown.length === 0) body.push(text('目前沒有待提醒的事。', { size: 'xs', color: C.sub, margin: 'md' }));
   if (input.reminders.length > shown.length) {
@@ -241,7 +244,7 @@ function unreachableNames(reminders: Reminder[]) {
 
 function lookNote(reminders: Reminder[]) {
   const count = reminders.filter(needsLook).length;
-  return count > 0 ? `${count} 件要確認，點那一行看細節` : null;
+  return count > 0 ? `${count} 件要確認，點那一行到網站看` : null;
 }
 
 /** Reply after reminders were added (PRD-008 R2.1). `say` is 阿麒's one-line answer. */
@@ -250,6 +253,7 @@ export function addedCard(reminders: Reminder[], chat: { id: string; kind: strin
   const fallback = missing.length > 0 ? `時間到我會私訊負責人。${missing.join('、')}還收不到，請先加我好友。` : '時間到我會私訊負責人。';
   return table({
     origin,
+    pagePath: reminderPagePath(chat),
     title: `已加入 ${reminders.length} 個提醒`,
     subtitle: say?.trim() ? say : fallback,
     badge: null,
@@ -264,9 +268,10 @@ export function addedCard(reminders: Reminder[], chat: { id: string; kind: strin
 export function listCard(reminders: Reminder[], chat: { id: string; kind: string }, origin: string, say?: string | null) {
   const open = reminders.filter((reminder) => isOpen(reminder.status)).length;
   const done = reminders.length - open;
-  const status = open > 0 ? `${open} 件待提醒${done > 0 ? `・${done} 件最近已提醒` : ''}・點一行看細節` : done > 0 ? `沒有待提醒的事・最近已提醒 ${done} 件` : '沒有待提醒的事';
+  const status = open > 0 ? `${open} 件待提醒${done > 0 ? `・${done} 件最近已提醒` : ''}・點一行到網站看` : done > 0 ? `沒有待提醒的事・最近已提醒 ${done} 件` : '沒有待提醒的事';
   return table({
     origin,
+    pagePath: reminderPagePath(chat),
     title: chat.kind === 'user' ? '你的提醒' : '這個群組的提醒',
     subtitle: say?.trim() ? say : status,
     badge: null,
@@ -292,7 +297,7 @@ export function dueCard(reminders: Reminder[], chatNames: Map<string, string>, o
       alignItems: 'center',
       paddingTop: '6px',
       paddingBottom: '6px',
-      action: { type: 'postback', label: '看細節', data: `rem:menu:${reminder.id}` },
+      action: { type: 'uri', label: '看細節', uri: liffLink(origin, `/me/reminders?focus=${reminder.id}`) },
       contents: [
         { ...icon(origin, 'clock-terra', '14px'), gravity: 'center' },
         {

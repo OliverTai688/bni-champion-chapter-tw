@@ -11,7 +11,7 @@ import { isObjectId } from '@/server/tbx/action';
 export const metadata: Metadata = { title: '群組提醒 | 長冠軍工具箱', robots: { index: false } };
 
 type Params = Promise<{ chatId: string }>;
-type SearchParams = Promise<{ tab?: string }>;
+type SearchParams = Promise<{ tab?: string; focus?: string }>;
 
 function Shell({ children }: { children: React.ReactNode }) {
   return <main className="mx-auto flex w-full max-w-[560px] flex-col gap-4 px-4 pb-16 pt-6">{children}</main>;
@@ -55,11 +55,15 @@ export default async function GroupRemindersPage({ params, searchParams }: { par
     );
   }
 
-  const tab = tabOf((await searchParams).tab);
+  const query = await searchParams;
   const [rows, groups] = await Promise.all([
     prisma.reminder.findMany({ where: { chatId }, orderBy: [{ nextRemindAt: 'asc' }, { createdAt: 'desc' }], take: 300 }),
     visibleGroups(viewer),
   ]);
+  const focusParam = typeof query.focus === 'string' && /^[a-f0-9]{24}$/i.test(query.focus) ? query.focus : null;
+  const focused = focusParam ? rows.find((row) => row.id === focusParam) ?? null : null;
+  // Opened from a LINE card row: show the tab that reminder is in, unless a tab was picked.
+  const tab = tabOf(query.tab ?? (focused ? REMINDER_TABS.find((item) => (item.statuses as readonly string[]).includes(focused.status))?.key : undefined));
   const counts = Object.fromEntries(REMINDER_TABS.map((item) => [item.key, rows.filter((row) => (item.statuses as readonly string[]).includes(row.status)).length]));
   const shown = rows.filter((row) => (tab.statuses as readonly string[]).includes(row.status));
   const manage = new Set(viewer.actor ? shown.filter((row) => canManage(row, viewer.actor!)).map((row) => row.id) : []);
@@ -95,6 +99,7 @@ export default async function GroupRemindersPage({ params, searchParams }: { par
       <ReminderList
         reminders={shown.map(toView)}
         canManage={manage}
+        focusId={focused?.id ?? null}
         emptyTitle={tab.key === 'open' ? '沒有待提醒的事' : `沒有${tab.label}的提醒`}
         emptyHint={tab.key === 'open' ? '在群組 @阿麒，例如「@阿麒 12/9 前提醒小樹確認場地」。' : undefined}
       />
