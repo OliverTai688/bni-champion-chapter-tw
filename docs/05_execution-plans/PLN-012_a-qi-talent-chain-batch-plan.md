@@ -1,7 +1,7 @@
 # PLN-012：阿麒接龍簿與座位交代批次計畫
 
 Date: 2026-12-03
-Status: In progress（TC-001、TC-002 已上線；TC-003 和 TC-004 基本版本機完成，尚未上線）
+Status: In progress（TC-001～TC-004 已上線 2026-12-03；下一批 TC-005）
 Related: PRD-009、ARC-012、ACC-011、PLN-008 AQ-004
 
 照順序做，每批可以單獨上線。這些是 AQ-004（讀群組整理事項）的第一部分：先做接龍和座位交代，其他事項（請假、代理、群組用途）之後照同一個 `AgentNote` 加。每批結束跑：
@@ -51,7 +51,7 @@ Status: Shipped（2026-12-03，commit 397b267；正式站 AgentNote 索引已建
 
 ## TC-003 @阿麒 工具與短回覆
 
-Status: Implemented locally（2026-12-03）；卡片原型和上線等擁有者確認
+Status: Shipped（2026-12-03，commit 063e4f3；擁有者看過原型後同意上線）
 
 - [x] 工具 `record_guest`、`update_guest`、`list_chain`、`record_seating_note`（`src/server/a-qi/chain-tools.ts`），在 LINE 群組和交流區都能用，沒綁定的人也能用（Q4）。
 - [x] 卡片原型 `docs/04_ui-proposals/UIP-004_a-qi-talent-chain-cards.html`（不出聲、接龍卡片、已加入卡片、座位交代）。擁有者還沒看過。
@@ -67,7 +67,7 @@ Status: Implemented locally（2026-12-03）；卡片原型和上線等擁有者�
 
 ## TC-004 接龍頁
 
-Status: 基本版 Implemented locally（2026-12-03），和 TC-003 一起上線（卡片的按鈕連到這頁）
+Status: 基本版 Shipped（2026-12-03，commit 063e4f3，和 TC-003 一起）
 
 - [x] `/chain/[date]`：會員或幹部才看得到（`getViewer`），沒登入只顯示「用 LINE 登入」；前後週、其他有接龍的日期、注意事項和連結、待確認標示、`?focus=` 標出那一位、`?copy=1` 把複製區放最上面。
 - [x] 「複製接龍文字」（`formatChain`，群組原本的格式）。
