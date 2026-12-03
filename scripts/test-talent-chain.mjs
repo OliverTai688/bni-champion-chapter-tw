@@ -374,3 +374,38 @@ test('notices kept, lines to 阿麒 dropped (older stored notes too)', async () 
     ['太重要‼️請注意⚠️', '1。請給來賓填寫以下問卷'],
   );
 });
+
+const { guestListRequest } = await import('../src/lib/a-qi/talent-chain.ts');
+
+test('guest list request: tomorrow, this week, a date', () => {
+  const WED = '2026-12-09';
+  assert.deepEqual(guestListRequest('@阿麒 明天來賓', WED), { eventKey: '2026-12-10' });
+  assert.deepEqual(guestListRequest('@阿麒 明天的來賓和執事', WED), { eventKey: '2026-12-10' });
+  assert.deepEqual(guestListRequest('@阿麒 來賓名單', WED), { eventKey: '2026-12-10' });
+  assert.deepEqual(guestListRequest('@阿麒 這週來賓有誰？', WED), { eventKey: '2026-12-10' });
+  assert.deepEqual(guestListRequest('@阿麒 執事', WED), { eventKey: '2026-12-10' });
+  assert.deepEqual(guestListRequest('@阿麒 今天來賓', '2026-12-10'), { eventKey: '2026-12-10' });
+  assert.deepEqual(guestListRequest('@阿麒 來賓', '2026-12-10'), { eventKey: '2026-12-10' });
+  assert.deepEqual(guestListRequest('@阿麒 下週來賓', WED), { eventKey: '2026-12-17' });
+  assert.deepEqual(guestListRequest('@阿麒 12/17 來賓', WED), { eventKey: '2026-12-17' });
+});
+
+test('guest list request: the chain, adding a guest and other questions are not it', () => {
+  for (const text of ['@阿麒 來賓接龍', '@阿麒 人才接龍', '@阿麒 幫我接龍12/17 來賓 某某海南雞飯 王小美', '@阿麒 來賓要填問卷嗎', '@阿麒 座位']) {
+    assert.equal(guestListRequest(text, '2026-12-09'), undefined, text);
+  }
+});
+
+test('執事 column: a purpose alone is not a host, a name alone is', () => {
+  const text = '2026.12.3人才接龍🔥\n來賓/專業別/引薦人/關係指數/加入意願/執事\n1.甲小一/木工/小樹/4/2/聽簡報\n2.乙小二/保險/又帆/3/3/廷軒\n3.丙小三/餐飲/柏詠/5/3/認識BNI\n4.丁小四/花藝/子宜/2/2/Mecco';
+  const [chain] = parseTalentChains(text, { today: TODAY });
+  assert.deepEqual(
+    chain.entries.map((entry) => [entry.purpose, entry.host]),
+    [
+      ['聽簡報', null],
+      [null, '廷軒'],
+      ['認識BNI', null],
+      [null, 'Mecco'],
+    ],
+  );
+});
