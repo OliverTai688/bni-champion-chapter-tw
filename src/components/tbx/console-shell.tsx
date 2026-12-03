@@ -3,6 +3,7 @@
 import { signIn } from 'next-auth/react';
 import { useState, type FormEvent } from 'react';
 import {
+  BellRing,
   Bot,
   CalendarDays,
   Gift,
@@ -26,6 +27,7 @@ const ITEMS: Array<{ href: string; label: string; icon: typeof House; exact?: bo
   { href: '/console/members', label: '會員', icon: Users },
   { href: '/console/one-to-ones', label: '一對一', icon: Handshake },
   { href: '/console/a-qi', label: '阿麒', icon: Bot, match: '/console/a-qi' },
+  { href: '/console/reminders', label: '提醒', icon: BellRing },
   { href: '/console/ai', label: 'AI', icon: Sparkles },
   { href: '/console/settings/roles', label: '設定', icon: Settings, match: '/console/settings' },
 ];

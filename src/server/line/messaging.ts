@@ -23,6 +23,26 @@ export interface LineTextMessage {
   quickReply?: { items: LineQuickReplyItem[] };
 }
 
+/** A Flex Message card (reminder tables, PRD-008). Built by the server, never by the model. */
+export interface LineFlexMessage {
+  type: 'flex';
+  altText: string;
+  contents: Record<string, unknown>;
+  quickReply?: { items: LineQuickReplyItem[] };
+}
+
+export type LineMessage = LineTextMessage | LineFlexMessage;
+
+/** A LINE API error with its HTTP status (429 = monthly message limit reached). */
+export class LineApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 function channelSecret() {
   return process.env.LINE_MESSAGING_CHANNEL_SECRET?.trim() || null;
 }
@@ -77,7 +97,7 @@ async function post(path: string, body: unknown) {
   });
   if (!response.ok) {
     // The status is enough to debug; the body can echo message content.
-    throw new Error(`LINE ${path} failed with ${response.status}`);
+    throw new LineApiError(`LINE ${path} failed with ${response.status}`, response.status);
   }
 }
 
@@ -94,16 +114,45 @@ async function getJson<T>(path: string): Promise<T | null> {
 }
 
 /** Free and unlimited, but the token works once and only shortly after the event. */
-export async function replyMessage(replyToken: string, messages: LineTextMessage[]) {
+export async function replyMessage(replyToken: string, messages: LineMessage[]) {
   await post('/message/reply', { replyToken, messages: messages.slice(0, 5) });
 }
 
 /** Counts against the monthly quota; in a group it counts once per member. Use sparingly. */
-export async function pushMessage(to: string, messages: LineTextMessage[]) {
+export async function pushMessage(to: string, messages: LineMessage[]) {
   await post('/message/push', { to, messages: messages.slice(0, 5) });
 }
 
 export type ChatKind = 'group' | 'room';
+
+/**
+ * Whether this LINE user has 阿麒 as a friend (not blocked), so a private message would arrive.
+ * LINE only returns a profile for friends.
+ */
+export async function isFriend(userId: string) {
+  const profile = await getJson<{ userId?: string }>(`/profile/${encodeURIComponent(userId)}`);
+  return Boolean(profile?.userId);
+}
+
+/** Whether a user is in a group right now (LINE returns their profile only while they are). */
+export async function isInChat(kind: ChatKind, chatId: string, userId: string) {
+  const profile = await getJson<{ userId?: string; displayName?: string }>(
+    `/${kind}/${encodeURIComponent(chatId)}/member/${encodeURIComponent(userId)}`,
+  );
+  return Boolean(profile);
+}
+
+/** This month's message limit and use, as LINE counts them. `limit` is null on unlimited plans. */
+export async function getMessageQuota() {
+  const [quota, consumption] = await Promise.all([
+    getJson<{ type?: string; value?: number }>('/message/quota'),
+    getJson<{ totalUsage?: number }>('/message/quota/consumption'),
+  ]);
+  return {
+    limit: quota?.type === 'limited' && typeof quota.value === 'number' ? quota.value : null,
+    used: typeof consumption?.totalUsage === 'number' ? consumption.totalUsage : null,
+  };
+}
 
 /** Group name (rooms have none) and member count, shown in 阿麒工作室. */
 export async function getChatSummary(kind: ChatKind, chatId: string) {

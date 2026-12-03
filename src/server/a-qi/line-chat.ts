@@ -4,19 +4,22 @@ import type { LineChat } from '@prisma/client';
 import { stripMarkdown } from '@/lib/plain-text';
 import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
-import { findMemberByLine } from '@/server/auth/access';
+import { findMemberByLine, hasActiveLeadershipTerm } from '@/server/auth/access';
 import { memoryPromptText } from '@/server/a-qi/memory';
-import { lineGroupTools } from '@/server/a-qi/studio-tools';
+import { lineDirectTools, lineGroupTools } from '@/server/a-qi/studio-tools';
 import { A_QI_AUTHOR, MAX_POST_LENGTH, STUDIO_TIMEOUT_MS, toTurns } from '@/server/a-qi/studio';
 import { AI_NOT_CONFIGURED_TEXT, getAgentConfig } from '@/server/agent/config';
 import { dynamicContext, studioSystemPrompt } from '@/server/agent/prompts';
 import { runAgent } from '@/server/agent/run-agent';
-import type { AgentToolContext } from '@/server/agent/tools';
-import { getChatMemberName, pushMessage, replyMessage, text, type ChatKind } from '@/server/line/messaging';
+import type { AgentTool, AgentToolContext } from '@/server/agent/tools';
+import { getChatMemberName, pushMessage, replyMessage, text, type ChatKind, type LineMessage } from '@/server/line/messaging';
+import { addedCard, listCard, liffLink } from '@/server/reminders/flex';
+import type { MentionRef } from '@/server/reminders/service';
 
 /**
- * @阿麒 in a LINE group with AI on (aiChatEnabled: on when 阿麒 joins, leaders can turn it off). The conversation is kept as
- * AgentPost rows in thread `line:<chatId>`, so 阿麒 remembers what the group said to it.
+ * @阿麒 in a LINE group with AI on (aiChatEnabled: on when 阿麒 joins, leaders can turn it off), and
+ * reminder requests in a private chat with 阿麒 (PRD-008). The conversation is kept as AgentPost rows in
+ * thread `line:<chatId>`, so 阿麒 remembers what was said to it.
  * Who is talking comes from LINE's userId and MemberIdentity, never from the message text.
  */
 
@@ -41,7 +44,7 @@ function withoutMention(value: string) {
 function splitForLine(value: string) {
   const parts: string[] = [];
   let rest = value;
-  while (rest.length > LINE_TEXT_LIMIT && parts.length < 4) {
+  while (rest.length > LINE_TEXT_LIMIT && parts.length < 3) {
     const cut = rest.lastIndexOf('\n', LINE_TEXT_LIMIT) > 1000 ? rest.lastIndexOf('\n', LINE_TEXT_LIMIT) : LINE_TEXT_LIMIT;
     parts.push(rest.slice(0, cut));
     rest = rest.slice(cut).trimStart();
@@ -50,47 +53,53 @@ function splitForLine(value: string) {
   return parts.filter(Boolean);
 }
 
-export async function answerGroupMention(input: {
+function mentionLines(mentions: MentionRef[]) {
+  if (mentions.length === 0) return null;
+  const rows = mentions.map((item) => `${item.text}${item.memberName ? `＝會員 ${item.memberName}` : '（沒有對到會員）'}`);
+  return `這則訊息 @ 了：${rows.join('、')}。指派提醒時，負責人照抄這些 @ 文字。`;
+}
+
+const REMINDER_GUIDE =
+  '提醒：有人請你提醒事情，用 add_reminders 建立，時間到阿麒會私訊負責人（不在群組發）。一則訊息有幾件事就拆幾件。建立、列出、修改後，系統會自動附上表格卡片，你的文字只要一兩句，不要重複列內容。要看提醒、刪除、完成、改時間，用 list_reminders、close_reminders、update_reminder。';
+
+async function runLineChat(input: {
   chat: LineChat;
-  kind: ChatKind;
+  author: string;
+  request: string;
+  memberId: string | null;
+  memberName: string | null;
   lineUserId: string | null;
-  text: string;
+  mentions: MentionRef[];
+  tools: AgentTool[];
+  context: string[];
   replyToken?: string;
   origin: string;
 }) {
   const started = Date.now();
   const { chat } = input;
 
-  const send = async (body: string) => {
-    const messages = splitForLine(body).map(text);
+  const send = async (messages: LineMessage[]) => {
     if (input.replyToken && Date.now() - started < REPLY_WINDOW_MS) {
       try {
         await replyMessage(input.replyToken, messages);
         return;
       } catch (error) {
-        console.error('[a-qi] group reply failed, pushing instead', error instanceof Error ? error.message : 'unknown');
+        console.error('[a-qi] reply failed, pushing instead', error instanceof Error ? error.message : 'unknown');
       }
     }
     await pushMessage(chat.lineId, messages);
   };
 
-  if (!getAgentConfig().configured) return send(AI_NOT_CONFIGURED_TEXT);
-
-  const member = input.lineUserId ? await findMemberByLine(input.lineUserId) : null;
-  const author =
-    member?.displayName ??
-    (input.lineUserId ? await getChatMemberName(input.kind, chat.lineId, input.lineUserId).catch(() => null) : null) ??
-    '群組成員';
-  const request = withoutMention(input.text) || '（只有 @阿麒，沒有內容）';
+  if (!getAgentConfig().configured) return send([text(AI_NOT_CONFIGURED_TEXT)]);
 
   const threadKey = lineThreadKey(chat.id);
   const post = await prisma.agentPost.create({
     data: {
       threadKey,
-      author,
+      author: input.author,
       authorRole: 'member',
       kind: 'instruction',
-      body: request.slice(0, MAX_POST_LENGTH),
+      body: input.request.slice(0, MAX_POST_LENGTH),
       replyToId: null,
       draftId: null,
       noteIds: [],
@@ -102,28 +111,25 @@ export async function answerGroupMention(input: {
   ).reverse();
 
   const context: AgentToolContext = {
-    leaderName: member?.displayName ?? null,
+    leaderName: input.memberName,
     chatId: chat.id,
-    sourcePostId: member ? post.id : null,
+    sourcePostId: input.memberId ? post.id : null,
     origin: input.origin,
     savedDraftIds: [],
+    memberId: input.memberId,
+    memberName: input.memberName,
+    lineUserId: input.lineUserId,
+    memberIsLeader: input.memberId ? await hasActiveLeadershipTerm(input.memberId) : false,
+    mentions: input.mentions,
+    reminderCard: null,
   };
   const result = await runAgent({
     job: 'line_reply',
     trigger: 'leader',
     stableSystem: studioSystemPrompt(),
-    dynamicSystem: dynamicContext([
-      `今天是 ${taipeiDateKey()}（台灣時間）。`,
-      `這是 LINE 群組「${chat.name ?? '未命名群組'}」，有人 @阿麒。你的回覆會發到群組，群組裡所有人都看得到。`,
-      '回覆要像 LINE 訊息：短、分段清楚、純文字。不要寫出請假原因、電話、email 或私人備註。',
-      member
-        ? `發問的是分會會員 ${member.displayName}（已綁定）。他直接要你記住的長期慣例或群組用途，可以用 propose_memory 記下。`
-        : '發問的人沒有綁定會員身分，不能幫他記住事情。',
-      '存了座位表草稿時，系統會自動在你的回覆後面附上草稿連結，你不用自己寫網址。',
-      await memoryPromptText(),
-    ]),
+    dynamicSystem: dynamicContext([`今天是 ${taipeiDateKey()}（台灣時間）。`, ...input.context, await memoryPromptText()]),
     prompt: toTurns(history),
-    tools: lineGroupTools(Boolean(member)),
+    tools: input.tools,
     context,
     maxRounds: 10,
     maxTokens: 16_000,
@@ -155,5 +161,91 @@ export async function answerGroupMention(input: {
       runId: 'runId' in result ? result.runId : null,
     },
   });
-  await send(body);
+
+  const messages: LineMessage[] = splitForLine(body).map(text);
+  const card = context.reminderCard;
+  if (card && card.ids.length > 0) {
+    const rows = await prisma.reminder.findMany({ where: { id: { in: card.ids } }, orderBy: { createdAt: 'asc' } });
+    if (rows.length > 0) messages.push(card.kind === 'added' ? addedCard(rows, chat, input.origin) : listCard(rows, chat, input.origin));
+  }
+  try {
+    await send(messages.slice(0, 5));
+  } catch (error) {
+    // A rejected card must not swallow the answer: send the text alone, with the page link.
+    if (messages.length === splitForLine(body).length) throw error;
+    console.error('[a-qi] card rejected, sending text only', error instanceof Error ? error.message : 'unknown');
+    const page = chat.kind === 'user' ? '/me/reminders' : `/reminders/${chat.id}`;
+    await pushMessage(chat.lineId, [...splitForLine(body).map(text), text(`提醒列表：${liffLink(input.origin, page)}`)].slice(0, 5));
+  }
+}
+
+export async function answerGroupMention(input: {
+  chat: LineChat;
+  kind: ChatKind;
+  lineUserId: string | null;
+  text: string;
+  mentions: MentionRef[];
+  replyToken?: string;
+  origin: string;
+}) {
+  const { chat } = input;
+  const member = input.lineUserId ? await findMemberByLine(input.lineUserId) : null;
+  const author =
+    member?.displayName ??
+    (input.lineUserId ? await getChatMemberName(input.kind, chat.lineId, input.lineUserId).catch(() => null) : null) ??
+    '群組成員';
+  const remindersOn = chat.remindersEnabled !== false;
+
+  return runLineChat({
+    chat,
+    author,
+    request: withoutMention(input.text) || '（只有 @阿麒，沒有內容）',
+    memberId: member?.id ?? null,
+    memberName: member?.displayName ?? null,
+    lineUserId: input.lineUserId,
+    mentions: input.mentions,
+    tools: lineGroupTools({ bound: Boolean(member), reminders: remindersOn }),
+    context: [
+      `這是 LINE 群組「${chat.name ?? '未命名群組'}」，有人 @阿麒。你的回覆會發到群組，群組裡所有人都看得到。`,
+      '回覆要像 LINE 訊息：短、分段清楚、純文字。不要寫出請假原因、電話、email 或私人備註。',
+      member
+        ? `發問的是分會會員 ${member.displayName}（已綁定）。他直接要你記住的長期慣例或群組用途，可以用 propose_memory 記下。`
+        : '發問的人沒有綁定會員身分，不能幫他記住事情，也不能建立提醒。他請你提醒時，請他先加阿麒好友並綁定姓名，或請已綁定的夥伴交代。',
+      member && remindersOn ? REMINDER_GUIDE : null,
+      member && !remindersOn ? '這個群組的幹部關掉了提醒功能。有人請你提醒時，說這個群組沒有開提醒，可以私訊阿麒建立。' : null,
+      mentionLines(input.mentions),
+      '存了座位表草稿時，系統會自動在你的回覆後面附上草稿連結，你不用自己寫網址。',
+    ].filter((line): line is string => Boolean(line)),
+    replyToken: input.replyToken,
+    origin: input.origin,
+  });
+}
+
+/** A private chat with 阿麒 about reminders (PRD-008 Q2): create, list, change. Bound members only. */
+export async function answerDirectMessage(input: {
+  chat: LineChat;
+  member: { id: string; displayName: string };
+  lineUserId: string;
+  text: string;
+  replyToken?: string;
+  origin: string;
+}) {
+  return runLineChat({
+    chat: input.chat,
+    author: input.member.displayName,
+    request: input.text.trim().slice(0, MAX_POST_LENGTH),
+    memberId: input.member.id,
+    memberName: input.member.displayName,
+    lineUserId: input.lineUserId,
+    mentions: [],
+    tools: lineDirectTools(),
+    context: [
+      `這是 ${input.member.displayName} 和阿麒的一對一聊天。`,
+      '在這裡你只處理提醒：幫他建立、列出、修改、刪除提醒，負責人可以是他自己或分會其他夥伴（用名字）。其他問題請他打「說明」看阿麒能做什麼。',
+      REMINDER_GUIDE,
+      '回覆要像 LINE 訊息：短、純文字。',
+    ],
+    replyToken: input.replyToken,
+    origin: input.origin,
+  });
 }

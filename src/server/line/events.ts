@@ -3,7 +3,7 @@ import 'server-only';
 import { Prisma } from '@prisma/client';
 import { formatEventDate } from '@/lib/tbx/labels';
 import { A_QI_ADD_FRIEND_URL, LIFF_ID } from '@/lib/line-client';
-import { findMemberByLine } from '@/server/auth/access';
+import { findMemberByLine, hasActiveLeadershipTerm } from '@/server/auth/access';
 import { prisma } from '@/server/db/prisma';
 import { checkInMemberForToday, describeCheckIn, getMemberSeat } from '@/server/tbx/check-in-service';
 import { getFocusEvent, isEventToday } from '@/server/tbx/events';
@@ -14,8 +14,10 @@ import {
   recordGroupMessage,
   refreshChatSummaryLater,
 } from '@/server/line/archive';
-import { replyMessage, text, textWithButtons, type LineTextMessage } from '@/server/line/messaging';
-import { answerGroupMention } from '@/server/a-qi/line-chat';
+import { pushMessage, replyMessage, text, textWithButtons, type LineMessage } from '@/server/line/messaging';
+import { answerDirectMessage, answerGroupMention } from '@/server/a-qi/line-chat';
+import { REMINDER_POSTBACK, listCard } from '@/server/reminders/flex';
+import { NOT_ALLOWED, changeReminderStatus, listChatReminders, listMemberReminders, type MentionRef } from '@/server/reminders/service';
 
 /**
  * What 阿麒 does with each webhook event (PRD-003 R3, R4; ARC-008 §5.2).
@@ -46,7 +48,7 @@ export interface LineEvent {
     title?: string;
     address?: string;
     contentProvider?: { type?: string };
-    mention?: { mentionees?: Array<{ isSelf?: boolean }> };
+    mention?: { mentionees?: Array<{ index?: number; length?: number; type?: string; userId?: string; isSelf?: boolean }> };
   };
   postback?: { data?: string };
 }
@@ -67,6 +69,7 @@ const COMMANDS = {
   vote: ['投票', '長冠軍之星'],
   help: ['說明', 'help', '幫助', '選單'],
   deleteMine: ['刪除我的群組訊息', '刪除我的訊息', '刪除群組訊息'],
+  reminders: ['提醒列表', '提醒清單', '我的提醒', '看提醒', '所有提醒'],
 };
 
 const DELETE_MINE_POSTBACK = 'a-qi:delete-my-group-messages';
@@ -81,6 +84,7 @@ function helpText(origin: string) {
     '・打「簽到」：例會當天幫你簽到',
     '・打「座位」：看今天的座位表和你的位子',
     '・打「抽獎」、「投票」：打開今天的活動頁',
+    '・跟我說「提醒我 12/9 前交簡報」「提醒小樹每天…」：時間到我會私訊負責人；打「我的提醒」看列表',
     '・打「刪除我的群組訊息」：刪掉我在群組記錄的你的訊息',
     '',
     `今天的活動頁：${lineLink(origin, '/today')}`,
@@ -153,9 +157,20 @@ function messageText(message: NonNullable<LineEvent['message']>) {
   return null;
 }
 
-async function reply(event: LineEvent, messages: LineTextMessage[]) {
+async function reply(event: LineEvent, messages: LineMessage[]) {
   if (!event.replyToken || messages.length === 0) return;
   await replyMessage(event.replyToken, messages);
+}
+
+/** A reminder card, or a plain link if LINE rejects the card (the reply token is spent either way). */
+async function replyCard(event: LineEvent, card: LineMessage, fallbackPath: string, origin: string) {
+  try {
+    await reply(event, [card]);
+  } catch (error) {
+    console.error('[line] reminder card rejected', error instanceof Error ? error.message : 'unknown');
+    const to = event.source?.type === 'user' ? event.source.userId : event.source?.type === 'group' ? event.source.groupId : event.source?.roomId;
+    if (to) await pushMessage(to, [text(`提醒列表：${lineLink(origin, fallbackPath)}`)]);
+  }
 }
 
 async function handleUserText(event: LineEvent, userId: string, value: string, origin: string) {
@@ -189,6 +204,19 @@ async function handleUserText(event: LineEvent, userId: string, value: string, o
     ]);
   }
 
+  if (matches(value, COMMANDS.reminders)) {
+    if (!member) return reply(event, [text(bindText(origin))]);
+    const chat = await upsertChat('user', userId);
+    return replyCard(event, listCard(await listMemberReminders(member.id, { open: true, take: 20 }), chat, origin), '/me/reminders', origin);
+  }
+
+  // Reminder requests go to 阿麒 (PRD-008): the reminder is for this member or other partners.
+  if (/提醒|remind/i.test(value)) {
+    if (!member) return reply(event, [text(`要用提醒，${bindText(origin)}`)]);
+    const chat = await upsertChat('user', userId);
+    return answerDirectMessage({ chat, member, lineUserId: userId, text: value, replyToken: event.replyToken, origin });
+  }
+
   if (matches(value, COMMANDS.lottery)) return reply(event, [text(`抽獎頁：${lineLink(origin, '/today/lottery')}`)]);
   if (matches(value, COMMANDS.vote)) return reply(event, [text(`投票頁：${lineLink(origin, '/today/vote')}`)]);
 
@@ -207,6 +235,43 @@ async function handleDeleteMine(event: LineEvent, userId: string) {
     metadata: { count },
   });
   return reply(event, [text(count > 0 ? `已刪除你在群組的 ${count} 則訊息和檔案。` : '我在群組裡沒有記錄到你的訊息。')]);
+}
+
+/** 刪除 / 復原 / 完成 buttons on reminder cards (PRD-008 R4). Who pressed comes from LINE's userId. */
+async function handleReminderPostback(event: LineEvent, userId: string | null, data: string) {
+  const match = data.match(REMINDER_POSTBACK);
+  if (!match) return;
+  if (!userId) return reply(event, [text('看不到是誰按的，請到網站上操作。')]);
+  const member = await findMemberByLine(userId);
+  const actor = {
+    name: member?.displayName ?? 'LINE 使用者',
+    memberId: member?.id ?? null,
+    lineUserId: userId,
+    leader: member ? await hasActiveLeadershipTerm(member.id) : false,
+  };
+  const [, verb, id] = match;
+  const action = verb === 'del' ? 'cancel' : verb === 'undo' ? 'restore' : 'done';
+  const result = await changeReminderStatus(id, action, actor);
+  if (result.error !== undefined) return reply(event, [text(result.error === NOT_ALLOWED ? `${NOT_ALLOWED}要先綁定姓名的話，請私訊阿麒。` : result.error)]);
+  const task = result.reminder.task;
+  if (action === 'cancel') {
+    return reply(event, [textWithButtons(`已刪除提醒「${task}」。`, [{ label: '復原', data: `rem:undo:${id}` }])]);
+  }
+  if (action === 'restore') return reply(event, [text(`已復原提醒「${task}」。`)]);
+  return reply(event, [text(`👍 「${task}」標成完成了，不會再提醒。`)]);
+}
+
+/** People @-mentioned in a group message (not 阿麒), matched to members when LINE gives their userId. */
+async function mentionsOf(message: NonNullable<LineEvent['message']>, value: string): Promise<MentionRef[]> {
+  const items = (message.mention?.mentionees ?? []).filter((item) => !item.isSelf && item.type !== 'all');
+  return Promise.all(
+    items.slice(0, 20).map(async (item) => {
+      const mentionText =
+        typeof item.index === 'number' && typeof item.length === 'number' ? value.slice(item.index, item.index + item.length) : '@';
+      const member = item.userId ? await findMemberByLine(item.userId) : null;
+      return { text: mentionText, lineUserId: item.userId ?? null, memberId: member?.id ?? null, memberName: member?.displayName ?? null };
+    }),
+  );
 }
 
 async function handleGroupText(
@@ -228,6 +293,9 @@ async function handleGroupText(
   if (mentioned && matches(value.replace(/@\S*阿麒\S*/g, ''), COMMANDS.seat)) {
     return reply(event, [text(await groupSeatMapText(origin))]);
   }
+  if (mentioned && matches(value.replace(/@\S*阿麒\S*/g, ''), COMMANDS.reminders)) {
+    return replyCard(event, listCard(await listChatReminders(chat.id, { open: true, take: 20 }), chat, origin), `/reminders/${chat.id}`, origin);
+  }
   if (mentioned && chat.aiChatEnabled && !chat.leftAt) {
     const source = event.source;
     return answerGroupMention({
@@ -235,6 +303,7 @@ async function handleGroupText(
       kind: chat.kind === 'room' ? 'room' : 'group',
       lineUserId: source && source.type !== 'user' ? source.userId ?? null : null,
       text: value,
+      mentions: event.message ? await mentionsOf(event.message, value) : [],
       replyToken: event.replyToken,
       origin,
     });
@@ -264,6 +333,7 @@ export async function handleLineEvent(event: LineEvent, origin: string) {
     }
     if (event.type === 'postback') {
       if (event.postback?.data === DELETE_MINE_POSTBACK) return handleDeleteMine(event, source.userId);
+      if (event.postback?.data?.startsWith('rem:')) return handleReminderPostback(event, source.userId, event.postback.data);
       return;
     }
     if (event.type === 'message') {
@@ -305,6 +375,11 @@ export async function handleLineEvent(event: LineEvent, origin: string) {
   }
   if (event.type === 'memberJoined' || event.type === 'memberLeft') {
     refreshChatSummaryLater(await upsertChat(kind, chatLineId));
+    return;
+  }
+  if (event.type === 'postback') {
+    const data = event.postback?.data ?? '';
+    if (data.startsWith('rem:')) return handleReminderPostback(event, source.userId ?? null, data);
     return;
   }
   if (event.type !== 'message' || !event.message) return;

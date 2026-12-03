@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { AgentToolSpec } from '@/server/agent/provider';
+import type { MentionRef } from '@/server/reminders/service';
 
 /**
  * Tools 阿麒 can call (ARC-009 §7.1). The server picks the tool set for each job; the model
@@ -21,6 +22,16 @@ export interface AgentToolContext {
   runId?: string | null;
   /** Drafts saved during this run, filled by the draft tools so the reply can link to them. */
   savedDraftIds?: string[];
+  /** The bound member talking to 阿麒 in LINE (from MemberIdentity, never from message text). */
+  memberId?: string | null;
+  memberName?: string | null;
+  lineUserId?: string | null;
+  /** That member has a current leadership term. */
+  memberIsLeader?: boolean;
+  /** People @-mentioned in the LINE message, as LINE reported them (PRD-008 R1.3). */
+  mentions?: MentionRef[];
+  /** Set by the reminder tools: which card to attach after the answer (PRD-008 R2). */
+  reminderCard?: { kind: 'added' | 'list'; ids: string[] } | null;
 }
 
 export interface AgentTool extends AgentToolSpec {

@@ -109,3 +109,10 @@ Keep filenames lowercase after the prefix and use hyphens.
 - `docs/05_execution-plans/PLN-010_a-qi-weekly-deck-batch-plan.md` - batches DK-000 (observation prep) to DK-003 (assembly).
 - `docs/08_acceptance-and-qa/ACC-009_a-qi-weekly-deck-acceptance.md` - acceptance checklist.
 - `docs/04_ui-proposals/UIP-002_one-to-one-consultant-workbench.html` - clickable prototype of the 品牌顧問 workbench with fictional partners (CW-000).
+
+## A-Qi Group Reminders Set (2026-12-03)
+
+- `docs/01_product-requirements/PRD-008_a-qi-group-reminders.md` - @阿麒 turns one message into one or more group reminders, replies with a Flex table, sends them on time with @mentions; reminders viewable on the site.
+- `docs/02_architecture-and-rules/ARC-011_a-qi-group-reminders-architecture.md` - Reminder and ReminderDelivery models, mention capture, reminder tools, Flex and textV2 formats, 10-minute cron, push quota guard, LIFF group-member access.
+- `docs/05_execution-plans/PLN-011_a-qi-group-reminders-batch-plan.md` - batches RM-000 (decisions) to RM-005.
+- `docs/08_acceptance-and-qa/ACC-010_a-qi-group-reminders-acceptance.md` - acceptance checklist.

@@ -145,11 +145,16 @@ function Header({ name, leader }: { name: string; leader: boolean }) {
         <div className="tb-eyebrow">長冠軍工具箱</div>
         <h1 className="mt-1 text-2xl font-bold">{name}，你好</h1>
       </div>
-      {leader ? (
-        <Link href="/console" className="tb-btn tb-btn-outline tb-btn-sm">
-          進入領導團隊中控
+      <div className="flex flex-wrap justify-end gap-2">
+        <Link href="/me/reminders" className="tb-btn tb-btn-outline tb-btn-sm">
+          我的提醒
         </Link>
-      ) : null}
+        {leader ? (
+          <Link href="/console" className="tb-btn tb-btn-outline tb-btn-sm">
+            進入領導團隊中控
+          </Link>
+        ) : null}
+      </div>
     </div>
   );
 }

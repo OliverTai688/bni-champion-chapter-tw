@@ -647,6 +647,8 @@ model LineChat {
   lastMessageAt        DateTime?
   // Messages up to this time have been read by 阿麒 (AQ-004).
   digestedUntil        DateTime?
+  // Group reminders (PRD-008). null = on; leaders can turn them off per group.
+  remindersEnabled     Boolean?
   joinedAt             DateTime  @default(now())
   leftAt               DateTime?
   updatedAt            DateTime  @updatedAt
@@ -806,4 +808,59 @@ model MemberProfile {
 
   @@unique([memberId, version])
   @@index([status])
+}
+
+// One group reminder (PRD-008, ARC-011). Only the group's members, leaders and the assignees see it; never in a public DTO.
+model Reminder {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  chatId            String    @db.ObjectId // LineChat where it was asked for: a group, or the creator's 1:1 chat
+  batchId           String // reminders created from one message share it (one card)
+  task              String
+  note              String?
+  // [{ name, memberId?, lineUserId?, matched, reachable }] — reachable: friends with 阿麒, so a private message arrives
+  assignees         Json
+  assigneeMemberIds String[]  @db.ObjectId
+  dueOn             String? // YYYY-MM-DD, Taiwan time
+  // { kind: once|before_due|daily|weekly, at: "HH:MM", on?, startsOn?, endsOn?, weekday? }
+  rule              Json
+  nextRemindAt      DateTime?
+  // scheduled | reminding | sent | missed | done | cancelled
+  status            String
+  // Status before cancel, so a restore goes back to it.
+  previousStatus    String?
+  remindCount       Int       @default(0)
+  lastRemindedAt    DateTime?
+  // Why the last slot did not reach everyone: quota | not_friend | no_line | line_error
+  lastSkipReason    String?
+  needsReview       String[]
+  origin            String // line_mention | console
+  sourceMessageId   String?
+  sourcePostId      String?   @db.ObjectId
+  createdByMemberId String?   @db.ObjectId
+  createdByName     String
+  closedByName      String?
+  closedAt          DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([chatId, status])
+  @@index([status, nextRemindAt])
+  @@index([assigneeMemberIds])
+  @@index([batchId])
+}
+
+// One private message to one assignee for one time slot (PRD-008 Q2: reminders go to each assignee's 1:1 chat with 阿麒).
+// The unique key stops a slot from being sent twice; rows also count push messages (one each).
+model ReminderDelivery {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  recipient   String // LINE userId of the assignee
+  memberId    String?  @db.ObjectId
+  slotKey     String // Taiwan time, e.g. "2026-12-09T09:00"
+  reminderIds String[] @db.ObjectId
+  status      String // sending | sent | skipped | failed
+  reason      String? // quota | not_friend | line_error
+  createdAt   DateTime @default(now())
+
+  @@unique([recipient, slotKey])
+  @@index([createdAt])
 }

@@ -12,7 +12,8 @@
     "prisma:validate": "prisma validate",
     "seed:current-layout:dry-run": "node scripts/seed-current-layout.mjs --dry-run",
     "seed:current-layout:write": "node scripts/seed-current-layout.mjs --write",
-    "release:preflight": "node scripts/release-preflight.mjs"
+    "release:preflight": "node scripts/release-preflight.mjs",
+    "test:reminders": "node --test scripts/test-reminder-schedule.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
