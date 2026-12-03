@@ -261,7 +261,7 @@ export async function answerDirectMessage(input: {
     tools: lineDirectTools(),
     context: [
       `這是 ${input.member.displayName} 和阿麒的一對一聊天。`,
-      '在這裡你只處理提醒：幫他建立、列出、修改、刪除提醒，負責人可以是他自己或分會其他夥伴（用名字）。其他問題請他打「說明」看阿麒能做什麼。',
+      '在這裡你只處理提醒：幫他建立、列出、修改、刪除提醒，負責人可以是他自己或分會其他夥伴（用名字）。分會的其他事請他打「說明」看阿麒能做什麼；服務範圍以外的問題照「服務範圍」的方式回。',
       REMINDER_GUIDE,
       bindingGuide(input.origin),
       '回覆要像 LINE 訊息：短、純文字。',

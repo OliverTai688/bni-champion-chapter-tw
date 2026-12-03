@@ -124,3 +124,7 @@ Keep filenames lowercase after the prefix and use hyphens.
 - `docs/02_architecture-and-rules/ARC-012_a-qi-talent-chain-and-seating-notes-architecture.md` - AgentNote with eventKey, the chain parser rules, merge keys, 阿麒 tools, privacy.
 - `docs/05_execution-plans/PLN-012_a-qi-talent-chain-batch-plan.md` - batches TC-000 (decisions) to TC-006.
 - `docs/08_acceptance-and-qa/ACC-011_a-qi-talent-chain-acceptance.md` - acceptance checklist.
+
+## A-Qi Scope Limit (2026-12-03)
+
+- `docs/08_acceptance-and-qa/ACC-012_a-qi-scope-limit-acceptance.md` - 阿麒 declines questions outside chapter development (investing, math, law, tax…) and points to chapter partners; rule lives in PRD-004 §五 and `A_QI_BASE_PROMPT`.
