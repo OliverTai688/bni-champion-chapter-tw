@@ -4,6 +4,8 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from '@aws-sd
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { LineChat } from '@prisma/client';
 import { after } from 'next/server';
+import { looksLikeTalentChain } from '@/lib/a-qi/talent-chain';
+import { forgetNoteQuotes, recordTalentChain } from '@/server/a-qi/talent-chain';
 import { findMemberByLine } from '@/server/auth/access';
 import { prisma } from '@/server/db/prisma';
 import { createR2Client, getR2Config } from '@/server/storage/r2-client';
@@ -92,6 +94,21 @@ export async function recordGroupMessage(chat: LineChat, input: GroupMessageInpu
   if (!member && input.lineUserId) {
     const userId = input.lineUserId;
     later('sender name', () => fillSenderName(chat, row.id, userId));
+  }
+  // PRD-009 R1: a 人才接龍 is kept by date, silently. The cheap check runs here; the rest after the response.
+  if (input.type === 'text' && input.text && looksLikeTalentChain(input.text)) {
+    const text = input.text;
+    later('talent chain', () =>
+      recordTalentChain({
+        chatId: chat.id,
+        messageId: row.id,
+        text,
+        sentAt: input.sentAt,
+        lineUserId: input.lineUserId ?? null,
+        memberId: member?.id ?? null,
+        memberName: member?.displayName ?? null,
+      }),
+    );
   }
   if (status === 'pending') {
     later('attachment', async () => {
@@ -228,14 +245,16 @@ export async function deleteMessagesOfUser(lineUserId: string) {
     where: { id: { in: rows.map((row) => row.id) } },
     data: { ...REMOVED_CONTENT, deletedAt: new Date() },
   });
+  await forgetNoteQuotes(rows.map((row) => row.id));
   if (assetIds.length > 0) later('delete files', () => deleteAssets(assetIds));
   return rows.length;
 }
 
 /** Deletes a whole group's record, files included (leaders, two-step confirm). */
 export async function deleteChatMessages(chatId: string) {
-  const rows = await prisma.lineMessage.findMany({ where: { chatId }, select: { assetId: true } });
+  const rows = await prisma.lineMessage.findMany({ where: { chatId }, select: { id: true, assetId: true } });
   const assetIds = rows.flatMap((row) => (row.assetId ? [row.assetId] : []));
+  await forgetNoteQuotes(rows.map((row) => row.id));
   if (assetIds.length > 0 && isR2Configured()) await deleteAssets(assetIds);
   const { count } = await prisma.lineMessage.deleteMany({ where: { chatId } });
   await prisma.lineChat.update({ where: { id: chatId }, data: { lastMessageAt: null, digestedUntil: null } });

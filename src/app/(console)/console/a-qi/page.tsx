@@ -2,9 +2,10 @@ import Link from 'next/link';
 import { AutoRefresh } from '@/components/tbx/client';
 import { LeaderOnlyNotice } from '@/components/tbx/members/leader-only';
 import { Card, PageHeader, Stat } from '@/components/tbx/ui';
-import { taipeiDateKey } from '@/lib/tbx/labels';
+import { formatDateTime, taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { listPrepMeetings } from '@/server/a-qi/meeting-prep';
+import { listChainDates } from '@/server/a-qi/talent-chain';
 import { MAIN_THREAD, listThreadPosts } from '@/server/a-qi/studio';
 import { AI_NOT_CONFIGURED_TEXT } from '@/server/agent/config';
 import { getAgentStatus } from '@/server/agent/runs';
@@ -21,11 +22,12 @@ function formatTokens(value: number) {
 
 export default async function AQiStudioPage() {
   if (!(await isLeader())) return <LeaderOnlyNotice />;
-  const [posts, status, memoryCount, meetings] = await Promise.all([
+  const [posts, status, memoryCount, meetings, chainDates] = await Promise.all([
     listThreadPosts(MAIN_THREAD),
     getAgentStatus(),
     prisma.agentMemory.count({ where: { isActive: true } }),
     listPrepMeetings(),
+    listChainDates(),
   ]);
   const today = taipeiDateKey();
   const nextMeetings = meetings.filter((meeting) => meeting.weekId >= today).slice(0, 3);
@@ -89,8 +91,35 @@ export default async function AQiStudioPage() {
             )}
             <p className="mt-2 text-xs text-tb-faint">阿麒在例會前一天 18:00 自動排座位表草稿，也可以到例會頁按「現在排」。</p>
           </Card>
-          <Card title="之後會出現在這裡">
-            <p className="text-xs text-tb-muted">待確認的事項（阿麒從群組整理出來的來賓、請假、代理），會在下一批功能上線後顯示。</p>
+          <Card title="人才接龍">
+            {chainDates.length === 0 ? (
+              <p className="text-sm text-tb-muted">群組裡還沒有新的人才接龍。</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {chainDates.map((item) => (
+                  <li key={item.eventKey} className="flex flex-col gap-0.5 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="tb-num">{item.eventKey.slice(5).replace('-', '/')}</span>
+                      <span className="flex items-center gap-1">
+                        <span className="tb-chip tb-chip-guest">
+                          來賓 <span className="tb-num">{item.guests}</span>
+                        </span>
+                        {item.pending > 0 ? (
+                          <span className="tb-chip tb-chip-late">
+                            待確認 <span className="tb-num">{item.pending}</span>
+                          </span>
+                        ) : null}
+                        {item.hasMeeting ? null : <span className="tb-chip tb-chip-plain">例會尚未建立</span>}
+                      </span>
+                    </div>
+                    <span className="text-xs text-tb-faint">更新於 {formatDateTime(item.lastUpdatedAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-2 text-xs text-tb-faint">
+              阿麒從有記錄的群組不出聲地收錄人才接龍，依例會日期整理，例會還沒建立也收得到。匯入成正式來賓的功能在下一批。
+            </p>
           </Card>
         </div>
       </div>

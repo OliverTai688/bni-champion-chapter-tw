@@ -117,3 +117,10 @@ Keep filenames lowercase after the prefix and use hyphens.
 - `docs/05_execution-plans/PLN-011_a-qi-group-reminders-batch-plan.md` - batches RM-000 (decisions) to RM-005.
 - `docs/08_acceptance-and-qa/ACC-010_a-qi-group-reminders-acceptance.md` - acceptance checklist.
 - `docs/04_ui-proposals/UIP-003_a-qi-reminder-cards.html` - design of the compact reminder cards in 阿麒's style, Lucide icons (RM-006).
+
+## A-Qi Talent Chain Set (2026-12-03)
+
+- `docs/01_product-requirements/PRD-009_a-qi-talent-chain-and-seating-notes.md` - 阿麒 silently records the 人才接龍 by date (no reposting), short replies on @, a member chain page, and remembers seating instructions from any group, bound or not.
+- `docs/02_architecture-and-rules/ARC-012_a-qi-talent-chain-and-seating-notes-architecture.md` - AgentNote with eventKey, the chain parser rules, merge keys, 阿麒 tools, privacy.
+- `docs/05_execution-plans/PLN-012_a-qi-talent-chain-batch-plan.md` - batches TC-000 (decisions) to TC-006.
+- `docs/08_acceptance-and-qa/ACC-011_a-qi-talent-chain-acceptance.md` - acceptance checklist.

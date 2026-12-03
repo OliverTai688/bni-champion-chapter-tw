@@ -774,6 +774,40 @@ model AgentDraft {
   @@index([sessionId, kind, status])
 }
 
+// Something 阿麒 noted from the LINE groups (PRD-005 R3, PRD-009, ARC-012 §2). Leaders and members see it on
+// their own pages through DTOs; it never reaches a page that needs no sign-in. The talent chain is kept by
+// meeting date (eventKey) so a date can be noted before its MeetingSession exists.
+model AgentNote {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  kind             String // guest | talent_chain | seating_note
+  eventKey         String? // meeting date YYYY-MM-DD, also before the meeting exists
+  sessionId        String?   @db.ObjectId // filled in once the meeting exists
+  chatId           String?   @db.ObjectId
+  memberId         String?   @db.ObjectId
+  // Dedupe key, e.g. guest:2026-12-10:王小美 or chain:2026-12-10. Not unique in the database (most kinds leave it null).
+  subjectKey       String?
+  summary          String
+  // guest: { entry: ChainEntry, referrerMemberId, referrerMemberName, hostMemberId, hostMemberName, conflicts[] }
+  // talent_chain: { title, footer[], links[] }
+  data             Json?
+  confidence       String // high | medium | low
+  status           String // pending | confirmed | dismissed | applied | moved
+  authorName       String?
+  authorMemberId   String?   @db.ObjectId
+  sourceMessageIds String[]  @db.ObjectId
+  // [{ at, by, action, changes? }]
+  history          Json?
+  reviewedBy       String?
+  reviewedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([kind, eventKey, status])
+  @@index([subjectKey])
+  @@index([sessionId])
+  @@index([sourceMessageIds])
+}
+
 // ---------------------------------------------------------------------------
 // Partner knowledge (PRD-006 Part A, ARC-010 §3.2). Additive.
 // ---------------------------------------------------------------------------
