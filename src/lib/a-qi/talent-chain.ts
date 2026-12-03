@@ -121,6 +121,15 @@ function columnsOf(line: string): ChainField[] | null {
   return columns.includes('guestName') ? columns : null;
 }
 
+/** Words of a visit purpose ("聽簡報", "認識BNI"), never part of a host's name. */
+const PURPOSE_WORDS = /聽|認識|了解|瞭解|交流|簡報|合作|人脈|參觀|參加|分享|BNI|分會|拓展|尋找|資源/i;
+
+/** A host written alone in the 執事 column: 2–4 Chinese characters (廷軒, 叢導, 小樹) or a short Latin name. */
+function looksLikeName(value: string) {
+  if (!value || PURPOSE_WORDS.test(value)) return false;
+  return /^[\u3400-\u9fff]{2,4}$/.test(value) || /^[A-Za-z][A-Za-z .'-]{1,15}$/.test(value);
+}
+
 /** Splits "目的：執事" at the last colon. A short value with no colon in a 執事 column is the host alone. */
 function purposeAndHost(value: string | null, isHostColumn: boolean): { purpose: string | null; host: string | null } {
   if (!value) return { purpose: null, host: null };
@@ -132,7 +141,7 @@ function purposeAndHost(value: string | null, isHostColumn: boolean): { purpose:
       return { purpose: orNull(value.slice(0, colon)), host };
     }
   }
-  if (isHostColumn && value.replace(BRACKETS, '').trim().length <= 6) return { purpose: null, host: value };
+  if (isHostColumn && looksLikeName(value.replace(BRACKETS, '').trim())) return { purpose: null, host: value };
   return { purpose: value, host: null };
 }
 
@@ -500,4 +509,48 @@ export function chainRequest(text: string, today: string): { eventKey: string | 
   if (month < 1 || month > 12) return undefined;
   const eventKey = inferYear(month, day, today);
   return eventKey ? { eventKey } : undefined;
+}
+
+// ---------------------------------------------------------------------------
+// "@阿麒 明天來賓": a meeting's guests and their hosts, answered without AI (TC-006)
+// ---------------------------------------------------------------------------
+
+const GUEST_LIST_REQUEST =
+  /^(?:請|幫我|麻煩)?(?:看|看一下|查|查看|列出|顯示|給我看)?(明天|今天|這週|本週|下週)?的?(?:(\d{1,2})[/.月](\d{1,2})日?)?的?(?:例會)?的?(?:來賓(?:和執事|跟執事|與執事|執事)?|執事(?:和來賓|跟來賓|與來賓)?)(?:名單|列表|清單|安排)?(?:有誰|有哪些|是誰)?(?:嗎|呢)?$/u;
+
+function addDaysKey(dateKey: string, days: number) {
+  const date = utcDay(dateKey);
+  date.setUTCDate(date.getUTCDate() + days);
+  return toKey(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+}
+
+/** The meeting on or after `today` (meetings are on Thursdays). */
+export function meetingOnOrAfter(today: string, weekday = 4): string {
+  return utcDay(today).getUTCDay() === weekday ? today : nextMeetingDate(today, weekday);
+}
+
+/**
+ * Whether a message only asks for a meeting's guests and hosts: "明天來賓", "這週的來賓和執事",
+ * "12/10 來賓". Returns the meeting date; undefined when it is not such a request. "來賓接龍" is the
+ * chain (chainRequest), and a guest being added ("幫我接龍 12/17 來賓 …") is neither.
+ */
+export function guestListRequest(text: string, today: string): { eventKey: string } | undefined {
+  const plain = text
+    .replace(/@\S*阿麒\S*/g, '')
+    .replace(/\p{Extended_Pictographic}|️/gu, '')
+    .replace(/\s+/g, '')
+    .replace(/[?？!！。~～]+$/u, '');
+  if (!plain || plain.length > 24) return undefined;
+  const match = plain.match(GUEST_LIST_REQUEST);
+  if (!match) return undefined;
+  const [, word, month, day] = match;
+  if (month) {
+    if (Number(month) < 1 || Number(month) > 12) return undefined;
+    const eventKey = inferYear(Number(month), Number(day), today);
+    return eventKey ? { eventKey } : undefined;
+  }
+  if (word === '今天') return { eventKey: today };
+  if (word === '明天') return { eventKey: addDaysKey(today, 1) };
+  if (word === '下週') return { eventKey: addDaysKey(meetingOnOrAfter(today), 7) };
+  return { eventKey: meetingOnOrAfter(today) };
 }

@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { LineFlexMessage } from '@/server/line/messaging';
-import type { ChainDateView, ChainGuestView } from '@/server/a-qi/talent-chain';
+import type { ChainDateView, ChainGuestView, MeetingGuestList } from '@/server/a-qi/talent-chain';
 import { C, clip, header, icon, liffLink, shortName, text } from '@/server/reminders/flex';
 
 /**
@@ -245,5 +245,80 @@ export function upcomingChainCard(views: ChainDateView[], origin: string, say?: 
     body,
     footer: footerOf(origin, dated.flatMap((view) => view.guests), chainPagePath(null), true),
     altText: `${title}${days ? `（${days}）` : ''}`,
+  });
+}
+
+/**
+ * 「@阿麒 明天來賓」: one meeting's guests and their hosts (TC-006). A reply, never a push: the owner chose
+ * not to spend the monthly push quota on it (2026-12-03). Guests still only in the chain say so.
+ */
+export function guestListCard(list: MeetingGuestList, origin: string): LineFlexMessage {
+  const day = dayWithWeekday(list.eventKey);
+  const shown = list.guests.slice(0, MAX_UPCOMING_ROWS);
+  const body: Record<string, unknown>[] = [];
+  shown.forEach((guest, index) => {
+    if (index > 0) body.push({ type: 'separator', color: C.line });
+    const name: Record<string, unknown>[] = [{ type: 'span', text: guest.name, weight: 'bold', color: C.ink }];
+    if (guest.source === 'chain') name.push({ type: 'span', text: '  接龍', size: 'xxs', color: C.sub });
+    const facts = [guest.industry ? clip(guest.industry, 16) : null, guest.referrer ? `引薦 ${shortName(guest.referrer)}` : null].filter(Boolean).join('｜');
+    body.push({
+      type: 'box',
+      layout: 'horizontal',
+      spacing: 'sm',
+      alignItems: 'center',
+      paddingTop: '5px',
+      paddingBottom: '5px',
+      contents: [
+        {
+          type: 'box',
+          layout: 'vertical',
+          width: '26px',
+          flex: 0,
+          cornerRadius: '7px',
+          backgroundColor: C.pillDate,
+          paddingTop: '3px',
+          paddingBottom: '3px',
+          contents: [text(String(guest.number), { size: 'xxs', weight: 'bold', color: C.pillDateInk, align: 'center' })],
+        },
+        {
+          type: 'box',
+          layout: 'vertical',
+          flex: 1,
+          contents: [
+            { type: 'text', text: guest.name, size: 'sm', wrap: false, contents: name },
+            text(facts || '—', { size: 'xxs', color: C.sub, wrap: false }),
+          ],
+        },
+        guest.host
+          ? text(`執事 ${shortName(guest.host)}`, { size: 'xs', weight: 'bold', color: C.teal, flex: 0, gravity: 'center' })
+          : text('執事未定', { size: 'xs', color: C.terra, flex: 0, gravity: 'center' }),
+      ],
+    });
+  });
+  if (shown.length === 0) {
+    body.push(text('這場還沒有來賓。照原本的方式在群組接龍，我會記下來。', { size: 'xs', color: C.sub, margin: 'md', wrap: true }));
+  }
+  if (list.guests.length > shown.length) body.push(text(`還有 ${list.guests.length - shown.length} 位，到接龍頁看全部`, { size: 'xxs', color: C.sub, margin: 'sm' }));
+
+  const withHost = list.guests.filter((guest) => guest.host).length;
+  const fromChain = list.guests.filter((guest) => guest.source === 'chain').length;
+  const facts = [
+    list.hasMeeting ? null : '例會尚未建立',
+    list.guests.length > 0 ? `執事已排 ${withHost} 位${list.guests.length > withHost ? `、未定 ${list.guests.length - withHost} 位` : ''}` : null,
+    fromChain > 0 && list.hasMeeting ? `${fromChain} 位還在接龍` : null,
+  ].filter(Boolean);
+  const buttons: Record<string, unknown>[] = [];
+  if (list.seatMapPath) buttons.push(footerButton(origin, '座位表', liffLink(origin, list.seatMapPath), true, 'list-checks-glyph'));
+  buttons.push(footerButton(origin, '完整接龍', liffLink(origin, chainPagePath(list.eventKey)), !list.seatMapPath, list.seatMapPath ? 'list-checks-ink' : 'list-checks-glyph'));
+
+  const title = `${day}例會・來賓 ${list.guests.length} 位`;
+  return bubble({
+    origin,
+    title,
+    subtitle: facts.join('｜') || '來賓和執事',
+    badge: 'badge-users-teal',
+    body,
+    footer: [{ type: 'box', layout: 'horizontal', spacing: 'sm', contents: buttons }],
+    altText: `${title}${list.guests.length > 0 ? `：${list.guests.slice(0, 5).map((guest) => `${guest.name}（執事 ${guest.host ?? '未定'}）`).join('、')}` : ''}`,
   });
 }

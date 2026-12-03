@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { Prisma } from '@prisma/client';
-import { chainRequest } from '@/lib/a-qi/talent-chain';
+import { chainRequest, guestListRequest } from '@/lib/a-qi/talent-chain';
 import { formatEventDate, taipeiDateKey } from '@/lib/tbx/labels';
 import { A_QI_ADD_FRIEND_URL, LIFF_ID } from '@/lib/line-client';
 import { findMemberByLine, hasActiveLeadershipTerm } from '@/server/auth/access';
@@ -17,8 +17,8 @@ import {
 } from '@/server/line/archive';
 import { pushMessage, replyMessage, text, textWithButtons, type LineMessage } from '@/server/line/messaging';
 import { answerDirectMessage, answerGroupMention } from '@/server/a-qi/line-chat';
-import { chainCard, chainPagePath, upcomingChainCard } from '@/server/a-qi/chain-flex';
-import { chainForDate, upcomingChains } from '@/server/a-qi/talent-chain';
+import { chainCard, chainPagePath, guestListCard, upcomingChainCard } from '@/server/a-qi/chain-flex';
+import { chainForDate, meetingGuestList, upcomingChains } from '@/server/a-qi/talent-chain';
 import { REMINDER_POSTBACK, detailMessage, doneMessage, listCard } from '@/server/reminders/flex';
 import { NOT_ALLOWED, canManage, changeReminderStatus, isOpen, remindersForCard, type MentionRef } from '@/server/reminders/service';
 
@@ -333,6 +333,12 @@ async function handleGroupText(
       ? chainCard(await chainForDate(chainAsk.eventKey), 'list', [], origin)
       : upcomingChainCard(await upcomingChains(), origin);
     return replyCard(event, card, chainPagePath(chainAsk.eventKey), origin, '人才接龍');
+  }
+  // 「@阿麒 明天來賓」: the meeting's guests and hosts as a reply card, free of the push quota (TC-006).
+  const guestAsk = mentioned && chat.category !== 'guest' ? guestListRequest(value, taipeiDateKey()) : undefined;
+  if (guestAsk) {
+    const list = await meetingGuestList(guestAsk.eventKey);
+    return replyCard(event, guestListCard(list, origin), list.seatMapPath ?? chainPagePath(guestAsk.eventKey), origin, '來賓名單');
   }
   if (mentioned && chat.aiChatEnabled && !chat.leftAt) {
     const source = event.source;

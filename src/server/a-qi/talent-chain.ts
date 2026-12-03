@@ -14,6 +14,7 @@ import { matchMemberName, type RosterMember } from '@/lib/a-qi/member-names';
 import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { MAX_MEMORY_LENGTH } from '@/server/a-qi/memory';
+import { isEventPublic } from '@/server/tbx/events';
 import { logOperation } from '@/server/tbx/log';
 import { addGuest } from '@/server/tbx/participation';
 
@@ -822,4 +823,76 @@ export async function dismissChainGuest(input: { eventKey: string; noteId: strin
       history: json([...history(note), { at: new Date().toISOString(), by: input.actorName, action: 'updated', changes: ['dismissed'] } satisfies HistoryItem]),
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// "@阿麒 明天來賓": a meeting's guests with their hosts (TC-006; owner chose no push, 2026-12-03)
+// ---------------------------------------------------------------------------
+
+export interface MeetingGuestRow {
+  number: number;
+  name: string;
+  industry: string | null;
+  referrer: string | null;
+  host: string | null;
+  /** chain: still only in the 人才接龍, not yet one of the meeting's guests. */
+  source: 'meeting' | 'chain';
+}
+
+export interface MeetingGuestList {
+  eventKey: string;
+  hasMeeting: boolean;
+  guests: MeetingGuestRow[];
+  /** The public seat map, when the event page is published. */
+  seatMapPath: string | null;
+}
+
+/**
+ * The meeting's guests (Participation kind=guest) with their hosts, then chain guests not imported yet.
+ * Without a meeting, only the chain. Read-only; for the free reply card, never pushed.
+ */
+export async function meetingGuestList(eventKey: string): Promise<MeetingGuestList> {
+  const [session, chain, members] = await Promise.all([
+    prisma.meetingSession.findUnique({ where: { weekId: eventKey }, select: { id: true, weekId: true, publicSlug: true, publicStatus: true } }),
+    chainForDate(eventKey),
+    prisma.member.findMany({ select: { id: true, displayName: true } }),
+  ]);
+  const nameOf = new Map(members.map((member) => [member.id, member.displayName]));
+  const rows: MeetingGuestRow[] = [];
+  const listed = new Set<string>();
+
+  if (session) {
+    const guests = await prisma.participation.findMany({
+      where: { sessionId: session.id, kind: 'guest', status: { not: 'absent' } },
+      orderBy: { createdAt: 'asc' },
+    });
+    const fromChain = new Map(chain.guests.map((guest) => [sameName(guest.guestName), guest]));
+    for (const guest of guests) {
+      const chainGuest = fromChain.get(sameName(guest.displayName));
+      listed.add(sameName(guest.displayName));
+      rows.push({
+        number: rows.length + 1,
+        name: guest.displayName,
+        industry: guest.guestIndustry ?? chainGuest?.industry ?? null,
+        referrer: (guest.invitedByMemberId ? nameOf.get(guest.invitedByMemberId) : null) ?? chainGuest?.referrerMemberName ?? chainGuest?.referrer ?? null,
+        host: (guest.hostMemberId ? nameOf.get(guest.hostMemberId) : null) ?? chainGuest?.hostMemberName ?? chainGuest?.host ?? null,
+        source: 'meeting',
+      });
+    }
+  }
+  for (const guest of chain.guests) {
+    if (listed.has(sameName(guest.guestName))) continue;
+    rows.push({
+      number: rows.length + 1,
+      name: guest.guestName,
+      industry: guest.industry,
+      referrer: guest.referrerMemberName ?? guest.referrer,
+      host: guest.hostMemberName ?? guest.host,
+      source: 'chain',
+    });
+  }
+
+  const published = session ? isEventPublic(session.publicStatus) : false;
+  const slug = session?.publicSlug && !session.publicSlug.startsWith('__') ? session.publicSlug : eventKey;
+  return { eventKey, hasMeeting: Boolean(session), guests: rows, seatMapPath: published ? `/e/${encodeURIComponent(slug)}` : null };
 }
