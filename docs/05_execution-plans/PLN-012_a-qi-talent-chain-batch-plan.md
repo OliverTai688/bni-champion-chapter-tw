@@ -1,7 +1,7 @@
 # PLN-012：阿麒接龍簿與座位交代批次計畫
 
 Date: 2026-12-03
-Status: In progress（TC-001、TC-002 本機完成；TC-002 尚未上線）
+Status: In progress（TC-001、TC-002 已上線 2026-12-03；下一批 TC-003）
 Related: PRD-009、ARC-012、ACC-011、PLN-008 AQ-004
 
 照順序做，每批可以單獨上線。這些是 AQ-004（讀群組整理事項）的第一部分：先做接龍和座位交代，其他事項（請假、代理、群組用途）之後照同一個 `AgentNote` 加。每批結束跑：
@@ -38,9 +38,9 @@ Status: Implemented（2026-12-03）
 
 ## TC-002 資料表與不出聲收錄
 
-Status: Implemented locally（2026-12-03）；正式站索引和上線等擁有者同意
+Status: Shipped（2026-12-03，commit 397b267；正式站 AgentNote 索引已建，擁有者同意）
 
-- [x] Prisma：`AgentNote`（ARC-012 §2）。`scripts/create-agent-note-indexes.mjs`（本機 `take-seat-dev` 已建；正式站未建）。
+- [x] Prisma：`AgentNote`（ARC-012 §2）。`scripts/create-agent-note-indexes.mjs`（本機和正式站都已建，正式站 5 個索引、0 筆資料）。
 - [x] `src/server/a-qi/talent-chain.ts`：`recordTalentChain`（subjectKey 去重、history、引薦人衝突標 pending、同一則訊息不重複收）、`forgetNoteQuotes`（R2.6 刪訊息時拿掉原文引用）、`listChainDates`。
 - [x] `src/lib/a-qi/member-names.ts`：引薦人、執事對到會員（全名、名字兩字、暱稱、稱謂、LINE 顯示名稱），只有唯一的才算。
 - [x] webhook：`recordGroupMessage` 存好訊息後，文字訊息 `looksLikeTalentChain` 為真才在回應後收錄，不回話。失敗只寫 log。

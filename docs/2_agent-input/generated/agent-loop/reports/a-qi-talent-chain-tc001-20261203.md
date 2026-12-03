@@ -39,7 +39,7 @@ Q1、Q2 照建議預設；Q3 關係指數、加入意願會員都看得到；Q4 
 - `AgentMemory` 新增 2 筆（scope `seating`）：李茜芸排在林道元或黎士銓旁邊；陳建業排在邱柏瀚旁邊。寫入前先 dry run，名冊 6 人都在、都是 active；沒有重複的記憶。
 - 私訊小樹：還沒發。本機沒有 LINE 推播金鑰；擁有者同意後在暫存目錄連結 Vercel 拉正式環境變數，但 sensitive 變數拉下來不是真正的值，LINE 回 401，沒有送出。拉下來的檔案和 Vercel 連結都已刪除，專案目錄沒有 `.vercel`。
 
-## TC-002（本機完成，尚未上線）
+## TC-002（已上線 2026-12-03）
 
 變更：
 - `prisma/schema.prisma`：`AgentNote`。
@@ -60,6 +60,9 @@ Q1、Q2 照建議預設；Q3 關係指數、加入意願會員都看得到；Q4 
 
 ## 下一步
 
-- TC-002 上線：先在正式站跑 `node scripts/create-agent-note-indexes.mjs --write`（只建 AgentNote 的索引），再 commit、push main。上線後在 AI 協助討論區貼一份假名接龍做 ACC-011 2.1。
+- 上線紀錄（擁有者同意）：正式站 `create-agent-note-indexes.mjs --write`（ok=1，索引 1→5，0 筆資料）；commit 397b267 push main；Vercel production 部署 Ready（45 秒）；`/`、`/console/a-qi`、`/e/2026-12-03`、`/login` 都是 200，`/console/a-qi` 未登入只顯示登入畫面。
+- 還沒驗：ACC-011 2.1 LINE 實機（在 AI 協助討論區用假名貼一份接龍，確認阿麒不回話、`/console/a-qi` 出現該日期）。
+- 上線前就貼出的接龍（12/10）不會自動補收；要補收需要另外同意（從已記錄的訊息重跑一次）。
+- 下一批 TC-003：先做卡片原型 UIP-004。
 - TC-003 前：卡片原型 UIP-004 給擁有者看。
 - 私訊小樹：由擁有者從 LINE 官方帳號後台的聊天發，或提供推播的方式後由 agent 發。
