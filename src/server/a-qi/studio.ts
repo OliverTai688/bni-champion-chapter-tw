@@ -5,6 +5,7 @@ import { stripMarkdown } from '@/lib/plain-text';
 import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { memoryPromptText } from '@/server/a-qi/memory';
+import { VERIFY_PAST_WORK, withActionRecords, withoutActionRecords } from '@/server/a-qi/past-actions';
 import { STUDIO_TOOLS } from '@/server/a-qi/studio-tools';
 import { AI_NOT_CONFIGURED_TEXT } from '@/server/agent/config';
 import { dynamicContext, studioSystemPrompt } from '@/server/agent/prompts';
@@ -67,7 +68,7 @@ export async function replyToLeaderPost(postId: string, leaderName: string) {
     orderBy: { createdAt: 'desc' },
     take: HISTORY_POSTS,
   });
-  const turns = toTurns(history.reverse());
+  const turns = toTurns(await withActionRecords(history.reverse()));
   const eventKey = eventKeyOfThread(post.threadKey);
   const context: AgentToolContext = { leaderName, sourcePostId: post.id, eventKey, savedDraftIds: [] };
 
@@ -78,6 +79,7 @@ export async function replyToLeaderPost(postId: string, leaderName: string) {
     dynamicSystem: dynamicContext([
       `今天是 ${taipeiDateKey()}（台灣時間）。`,
       eventKey ? `這是 ${eventKey} 例會的對話串，eventKey 是 ${eventKey}。` : '這是交流區的主對話串。',
+      VERIFY_PAST_WORK,
       await memoryPromptText(),
     ]),
     prompt: turns,
@@ -92,7 +94,7 @@ export async function replyToLeaderPost(postId: string, leaderName: string) {
 
   const reply =
     result.status === 'ok'
-      ? { kind: 'reply', body: stripMarkdown(result.text) || '（阿麒沒有回覆內容）', runId: result.runId }
+      ? { kind: 'reply', body: withoutActionRecords(stripMarkdown(result.text)) || '（阿麒沒有回覆內容）', runId: result.runId }
       : result.status === 'not_configured'
         ? { kind: 'error', body: AI_NOT_CONFIGURED_TEXT, runId: null }
         : result.status === 'skipped_budget'

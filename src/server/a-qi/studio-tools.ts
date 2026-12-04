@@ -17,7 +17,7 @@ import {
 import { AiInputError, SEAT_TYPES, getSeatingContext, listAiEvents, previousGridSnapshot } from '@/server/ai/seating-service';
 import { getEventByKey, isEventPublic } from '@/server/tbx/events';
 import { currentTimeTool, objectSchema, type AgentTool } from '@/server/agent/tools';
-import { REMINDER_TOOLS } from '@/server/a-qi/reminder-tools';
+import { REMINDER_TOOLS, listRemindersTool } from '@/server/a-qi/reminder-tools';
 import { CHAIN_TOOLS } from '@/server/a-qi/chain-tools';
 import { chainForDate, seatingNotesFor } from '@/server/a-qi/talent-chain';
 import { A_QI_ADD_FRIEND_URL } from '@/lib/line-client';
@@ -478,7 +478,9 @@ export function lineGroupTools(options: { bound: boolean; reminders: boolean; to
   const hidden = new Set(['list_groups', 'search_group_messages', ...(options.bound ? [] : ['propose_memory']), ...(options.toolsOff ?? [])]);
   const tools = STUDIO_TOOLS.filter((tool) => !hidden.has(tool.name));
   // Reminders need a bound member: who asked, and who may delete it, come from MemberIdentity (PRD-008 Q3).
-  return options.bound && options.reminders ? [...tools, ...REMINDER_TOOLS] : tools;
+  // Anyone may look at the group's reminders (the card shows them to the group anyway), so 阿麒 can check before answering.
+  if (!options.reminders) return tools;
+  return options.bound ? [...tools, ...REMINDER_TOOLS] : [...tools, listRemindersTool];
 }
 
 /** A private chat with 阿麒: only reminders for now (PRD-008), plus the clock. */

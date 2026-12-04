@@ -6,6 +6,7 @@ import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { findMemberByLine, hasActiveLeadershipTerm } from '@/server/auth/access';
 import { memoryPromptText } from '@/server/a-qi/memory';
+import { VERIFY_PAST_WORK, withActionRecords, withoutActionRecords } from '@/server/a-qi/past-actions';
 import { CHAIN_GUIDE, REMINDER_GUIDE } from '@/server/a-qi/skill-guides';
 import { isSkillOn, skillsOffIn, toolsOffIn } from '@/server/a-qi/skills';
 import { lineDirectTools, lineGroupTools } from '@/server/a-qi/studio-tools';
@@ -140,8 +141,8 @@ async function runLineChat(input: {
     // Leaders do the chapter's admin work from LINE too (提醒、人才接龍、來賓), so they spend the admin reserve.
     pool: context.memberIsLeader ? 'admin' : 'chat',
     stableSystem: studioSystemPrompt(),
-    dynamicSystem: dynamicContext([`今天是 ${taipeiDateKey()}（台灣時間）。`, ...input.context, await memoryPromptText()]),
-    prompt: toTurns(history),
+    dynamicSystem: dynamicContext([`今天是 ${taipeiDateKey()}（台灣時間）。`, ...input.context, VERIFY_PAST_WORK, await memoryPromptText()]),
+    prompt: toTurns(await withActionRecords(history)),
     tools: input.tools,
     context,
     maxRounds: 10,
@@ -153,7 +154,7 @@ async function runLineChat(input: {
   const draftId = context.savedDraftIds?.at(-1) ?? null;
   let body =
     result.status === 'ok'
-      ? stripMarkdown(result.text) || '（阿麒沒有回覆內容）'
+      ? withoutActionRecords(stripMarkdown(result.text)) || '（阿麒沒有回覆內容）'
       : result.status === 'not_configured'
         ? AI_NOT_CONFIGURED_TEXT
         : result.status === 'skipped_budget'
