@@ -96,7 +96,7 @@ export async function replyToLeaderPost(postId: string, leaderName: string) {
       : result.status === 'not_configured'
         ? { kind: 'error', body: AI_NOT_CONFIGURED_TEXT, runId: null }
         : result.status === 'skipped_budget'
-          ? { kind: 'error', body: '今天的 AI 用量已經到上限。', runId: result.runId }
+          ? { kind: 'error', body: result.message, runId: result.runId }
           : { kind: 'error', body: result.error, runId: result.runId };
 
   return prisma.agentPost.create({

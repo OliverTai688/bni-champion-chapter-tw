@@ -5,6 +5,7 @@ const TABS = [
   { href: '/console/a-qi/events', label: '例會準備' },
   { href: '/console/a-qi/groups', label: '群組' },
   { href: '/console/a-qi/memory', label: '記憶' },
+  { href: '/console/a-qi/skills', label: '技能' },
   { href: '/console/a-qi/status', label: 'AI 狀態' },
 ];
 

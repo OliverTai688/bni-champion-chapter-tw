@@ -4,6 +4,7 @@ import { Card, Empty, PageHeader, Stat } from '@/components/tbx/ui';
 import { formatDateTime } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { AI_NOT_CONFIGURED_TEXT } from '@/server/agent/config';
+import { formatUsd } from '@/server/agent/pricing';
 import { getAgentStatus } from '@/server/agent/runs';
 import { isLeader } from '@/server/tbx/viewer';
 import { checkAgentAction } from '../actions';
@@ -22,7 +23,13 @@ const STATUS_LABEL: Record<string, string> = {
   running: '進行中',
   ok: '完成',
   failed: '失敗',
-  skipped_budget: '超過今日用量，略過',
+  skipped_budget: '超過用量，略過',
+};
+
+const SKIP_LABEL: Record<string, string> = {
+  daily: '今天的 token 上限',
+  month_chat: '本月聊天額度用完',
+  month_total: '本月額度用完',
 };
 
 const AUTH_LABEL: Record<string, string> = { api_key: 'API 金鑰', federation: '身份聯合（Vercel OIDC）' };
@@ -40,13 +47,16 @@ export default async function AQiStatusPage() {
     prisma.agentRun.findMany({ orderBy: { startedAt: 'desc' }, take: 50 }),
   ]);
   const overBudget = status.tokensToday >= status.dailyTokenBudget;
+  // ARC-009 §8.1: two months in a row at 80% of the cap is when to talk with the chapter about a budget.
+  const reviewLine = status.monthlyBudgetUsd * 0.8;
+  const talkToChapter = status.thisMonth.totalUsd >= reviewLine && status.lastMonth.totalUsd >= reviewLine;
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         eyebrow="阿麒工作室"
         title="AI 狀態"
-        description="阿麒用的模型、今天的用量，以及每一次工作的紀錄。"
+        description="阿麒用的模型、這個月的費用、今天的用量，以及每一次工作的紀錄。"
       />
 
       <Card
@@ -56,6 +66,33 @@ export default async function AQiStatusPage() {
         <div className="flex flex-col gap-4 text-sm">
           {status.configured ? (
             <>
+              <div className="flex flex-wrap gap-y-3">
+                <Stat
+                  value={formatUsd(status.thisMonth.totalUsd)}
+                  total={formatUsd(status.monthlyBudgetUsd)}
+                  label="本月 AI 費用"
+                  hint="台灣時間每月 1 號重算。到上限時，阿麒說「需要休息」，下個月 1 號恢復。"
+                  tone={status.thisMonth.totalUsd >= reviewLine ? 'gold' : undefined}
+                />
+                <Stat
+                  value={formatUsd(status.thisMonth.chatUsd)}
+                  total={formatUsd(status.chatBudgetUsd)}
+                  label="夥伴聊天"
+                  hint="夥伴在 LINE 找阿麒。用完時只有聊天休息。"
+                  tone={status.thisMonth.chatUsd >= status.chatBudgetUsd ? 'bad' : undefined}
+                />
+                <Stat
+                  value={formatUsd(status.thisMonth.adminUsd)}
+                  label={`行政工作（保留 ${formatUsd(status.adminReserveUsd)}）`}
+                  hint="幹部在 LINE 或交流區的要求、例會準備。聊天用不到這一份。"
+                />
+                <Stat value={formatUsd(status.lastMonth.totalUsd)} label="上個月 AI 費用" />
+              </div>
+              {talkToChapter ? (
+                <p className="rounded-lg border border-tb-line p-3 text-sm">
+                  這個月和上個月都用到上限的 80%（{formatUsd(reviewLine)}）以上，可以帶著用量跟分會討論預算了。
+                </p>
+              ) : null}
               <div className="flex flex-wrap gap-y-3">
                 <Stat
                   value={formatTokens(status.tokensToday)}
@@ -118,6 +155,9 @@ export default async function AQiStatusPage() {
                     <td className="tb-num">{formatTokens(run.outputTokens)}</td>
                     <td className="text-xs">
                       {STATUS_LABEL[run.status] ?? run.status}
+                      {run.status === 'skipped_budget' && run.stopReason ? (
+                        <div className="text-tb-faint">{SKIP_LABEL[run.stopReason] ?? run.stopReason}</div>
+                      ) : null}
                       {run.error ? <div className="max-w-[32ch] break-words text-tb-faint">{run.error}</div> : null}
                     </td>
                   </tr>

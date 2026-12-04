@@ -473,8 +473,9 @@ export const STUDIO_TOOLS: AgentTool[] = [
  * Tools for answering an @阿麒 in a LINE group that leaders opened for AI. Everyone in the group
  * reads the answer, so other groups' messages stay out; only bound members can add memories.
  */
-export function lineGroupTools(options: { bound: boolean; reminders: boolean }) {
-  const hidden = new Set(['list_groups', 'search_group_messages', ...(options.bound ? [] : ['propose_memory'])]);
+export function lineGroupTools(options: { bound: boolean; reminders: boolean; toolsOff?: ReadonlySet<string> }) {
+  // toolsOff: tools of the skills a leader turned off in this group (技能頁).
+  const hidden = new Set(['list_groups', 'search_group_messages', ...(options.bound ? [] : ['propose_memory']), ...(options.toolsOff ?? [])]);
   const tools = STUDIO_TOOLS.filter((tool) => !hidden.has(tool.name));
   // Reminders need a bound member: who asked, and who may delete it, come from MemberIdentity (PRD-008 Q3).
   return options.bound && options.reminders ? [...tools, ...REMINDER_TOOLS] : tools;

@@ -6,6 +6,8 @@ import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { findMemberByLine, hasActiveLeadershipTerm } from '@/server/auth/access';
 import { memoryPromptText } from '@/server/a-qi/memory';
+import { CHAIN_GUIDE, REMINDER_GUIDE } from '@/server/a-qi/skill-guides';
+import { isSkillOn, skillsOffIn, toolsOffIn } from '@/server/a-qi/skills';
 import { lineDirectTools, lineGroupTools } from '@/server/a-qi/studio-tools';
 import { A_QI_AUTHOR, MAX_POST_LENGTH, STUDIO_TIMEOUT_MS, toTurns } from '@/server/a-qi/studio';
 import { AI_NOT_CONFIGURED_TEXT, getAgentConfig } from '@/server/agent/config';
@@ -60,12 +62,6 @@ function mentionLines(mentions: MentionRef[]) {
   const rows = mentions.map((item) => `${item.text}${item.memberName ? `＝會員 ${item.memberName}` : '（沒有對到會員）'}`);
   return `這則訊息 @ 了：${rows.join('、')}。指派提醒時，負責人照抄這些 @ 文字。`;
 }
-
-const REMINDER_GUIDE =
-  '提醒：有人請你提醒事情，用 add_reminders 建立，時間到阿麒會私訊負責人（不在群組發）。一則訊息有幾件事就拆幾件。建立、列出、修改後，系統只會送出一張表格卡片，你的回覆會變成卡片標題下的一句話：只寫一句、30 字以內，不要列內容；有要確認的事就在這一句裡問。要看提醒、刪除、完成、改時間，用 list_reminders、close_reminders、update_reminder。';
-
-const CHAIN_GUIDE =
-  '人才接龍：群組裡照格式貼的接龍，系統已經不出聲地收進接龍簿，不用你再整理或重貼。有人用自己的話交代來賓，用 record_guest；要看名單用 list_chain（show: true 會送出卡片；沒說日期就給空字串，列出今天以後所有日期，今天以前的不列）；改期、取消、補資料用 update_guest；交代座位用 record_seating_note。有卡片時你的回覆只寫一句，不要列名單。來賓資料不齊全時照樣記、缺的留空，用那一句禮貌地問一次缺的欄位；對方沒回或不確定就留空，不要追問。只說工具結果裡真的做到的事，沒呼叫工具就不要說「已經記下／已改好」。';
 
 /** How a member binds LINE to their name, so 阿麒 does not invent another way. */
 function bindingGuide(origin: string) {
@@ -141,6 +137,8 @@ async function runLineChat(input: {
   const result = await runAgent({
     job: 'line_reply',
     trigger: 'leader',
+    // Leaders do the chapter's admin work from LINE too (提醒、人才接龍、來賓), so they spend the admin reserve.
+    pool: context.memberIsLeader ? 'admin' : 'chat',
     stableSystem: studioSystemPrompt(),
     dynamicSystem: dynamicContext([`今天是 ${taipeiDateKey()}（台灣時間）。`, ...input.context, await memoryPromptText()]),
     prompt: toTurns(history),
@@ -159,7 +157,7 @@ async function runLineChat(input: {
       : result.status === 'not_configured'
         ? AI_NOT_CONFIGURED_TEXT
         : result.status === 'skipped_budget'
-          ? '今天的 AI 用量已經到上限，明天再找我。'
+          ? result.message
           : result.error;
   if (draftId) body = `${body}\n\n看草稿、採用（幹部）：${linkFor(input.origin, `/console/a-qi/drafts/${draftId}`)}`;
   // PRD-009 R4.3: an unbound person's instruction was recorded; the server adds how to bind, not the model.
@@ -246,6 +244,9 @@ export async function answerGroupMention(input: {
     (input.lineUserId ? await getChatMemberName(input.kind, chat.lineId, input.lineUserId).catch(() => null) : null) ??
     '群組成員';
   const remindersOn = chat.remindersEnabled !== false;
+  const chainOn = isSkillOn(chat, 'chain');
+  // Reminders have their own line below; the rest of the skills a leader turned off here are named once.
+  const off = skillsOffIn(chat).filter((skill) => skill.id !== 'reminders');
 
   return runLineChat({
     chat,
@@ -255,15 +256,18 @@ export async function answerGroupMention(input: {
     memberName: member?.displayName ?? null,
     lineUserId: input.lineUserId,
     mentions: input.mentions,
-    tools: lineGroupTools({ bound: Boolean(member), reminders: remindersOn }),
+    tools: lineGroupTools({ bound: Boolean(member), reminders: remindersOn, toolsOff: toolsOffIn(chat) }),
     context: [
       `這是 LINE 群組「${chat.name ?? '未命名群組'}」，有人 @阿麒。你的回覆會發到群組，群組裡所有人都看得到。`,
       '回覆要像 LINE 訊息：短、分段清楚、純文字。不要寫出請假原因、電話、email 或私人備註。',
       member
         ? `發問的是分會會員 ${member.displayName}（已綁定）。他直接要你記住的長期慣例或群組用途，可以用 propose_memory 記下。`
         : '發問的人沒有綁定會員身分，不能用 propose_memory，也不能建立提醒。他請你提醒時，請他先綁定姓名，或請已綁定的夥伴交代。但他交代的來賓和座位安排照樣用 record_guest、record_seating_note 記下（擁有者決定）。',
-      CHAIN_GUIDE,
+      chainOn ? CHAIN_GUIDE : null,
       member && remindersOn ? REMINDER_GUIDE : null,
+      off.length > 0
+        ? `幹部在這個群組關掉了這些功能：${off.map((skill) => skill.name).join('、')}。有人要你做這些事時，說這個群組沒有開這項功能，可以請幹部在阿麒工作室的技能頁開啟。`
+        : null,
       bindingGuide(input.origin),
       member && !remindersOn ? '這個群組的幹部關掉了提醒功能。有人請你提醒時，說這個群組沒有開提醒，可以私訊阿麒建立。' : null,
       mentionLines(input.mentions),

@@ -6,6 +6,7 @@ import type { LineChat } from '@prisma/client';
 import { after } from 'next/server';
 import { looksLikeTalentChain } from '@/lib/a-qi/talent-chain';
 import { forgetNoteQuotes, recordTalentChain } from '@/server/a-qi/talent-chain';
+import { isSkillOn } from '@/server/a-qi/skills';
 import { findMemberByLine } from '@/server/auth/access';
 import { prisma } from '@/server/db/prisma';
 import { createR2Client, getR2Config } from '@/server/storage/r2-client';
@@ -96,7 +97,8 @@ export async function recordGroupMessage(chat: LineChat, input: GroupMessageInpu
     later('sender name', () => fillSenderName(chat, row.id, userId));
   }
   // PRD-009 R1: a 人才接龍 is kept by date, silently. The cheap check runs here; the rest after the response.
-  if (input.type === 'text' && input.text && looksLikeTalentChain(input.text)) {
+  // Leaders can turn the 人才接龍 skill off per group (技能頁); that stops the silent capture too.
+  if (input.type === 'text' && input.text && isSkillOn(chat, 'chain') && looksLikeTalentChain(input.text)) {
     const text = input.text;
     later('talent chain', () =>
       recordTalentChain({

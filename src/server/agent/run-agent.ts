@@ -1,7 +1,15 @@
 import 'server-only';
 
 import { prisma } from '@/server/db/prisma';
-import { AI_NOT_CONFIGURED_TEXT, getAgentConfig, modelForJob, type AgentJob, type AgentTrigger } from '@/server/agent/config';
+import {
+  AI_NOT_CONFIGURED_TEXT,
+  defaultPoolForJob,
+  getAgentConfig,
+  modelForJob,
+  type AgentJob,
+  type AgentTrigger,
+  type BudgetPool,
+} from '@/server/agent/config';
 import {
   EMPTY_USAGE,
   addUsage,
@@ -12,7 +20,13 @@ import {
 } from '@/server/agent/provider';
 import { anthropicModel, describeAnthropicError } from '@/server/agent/providers/anthropic';
 import { fakeModel } from '@/server/agent/providers/fake';
-import { noticeBudgetExceededOnce, tokensUsedToday } from '@/server/agent/runs';
+import {
+  BUDGET_TEXT,
+  monthlyBudgetBlock,
+  noticeBudgetExceededOnce,
+  noticeMonthlyBudgetOnce,
+  tokensUsedToday,
+} from '@/server/agent/runs';
 import { toolSpecs, type AgentTool, type AgentToolContext } from '@/server/agent/tools';
 
 /**
@@ -23,6 +37,8 @@ import { toolSpecs, type AgentTool, type AgentToolContext } from '@/server/agent
 export interface RunAgentInput {
   job: AgentJob;
   trigger: AgentTrigger;
+  /** Which share of the monthly budget this run spends; defaults by job (LINE replies are chat). */
+  pool?: BudgetPool;
   stableSystem: string;
   dynamicSystem?: string;
   /** A single request, or a conversation that ends with a user turn. */
@@ -39,7 +55,8 @@ export interface RunAgentInput {
 export type RunAgentResult =
   | { status: 'ok'; runId: string; text: string; output: unknown; model: string }
   | { status: 'not_configured'; text: string }
-  | { status: 'skipped_budget'; runId: string; used: number; budget: number }
+  /** `message` is ready to show: 阿麒's「需要休息」for the monthly budget, the daily note for scheduled work. */
+  | { status: 'skipped_budget'; runId: string; scope: 'daily' | 'month_chat' | 'month_total'; message: string }
   | { status: 'failed'; runId: string; error: string };
 
 const DEFAULT_MAX_ROUNDS = 5;
@@ -73,24 +90,37 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
 
   const requestedModel = modelForJob(config, input.job);
 
-  // Automatic work stops at the daily budget; work a leader asked for still runs (ARC-009 §8).
+  const pool = input.pool ?? defaultPoolForJob(input.job);
+  const skip = async (scope: 'daily' | 'month_chat' | 'month_total') => {
+    const run = await prisma.agentRun.create({
+      data: {
+        job: input.job,
+        trigger: input.trigger,
+        budgetPool: pool,
+        provider: config.provider,
+        model: requestedModel,
+        status: 'skipped_budget',
+        stopReason: scope,
+        error: null,
+        finishedAt: new Date(),
+      },
+    });
+    return { status: 'skipped_budget' as const, runId: run.id, scope, message: BUDGET_TEXT[scope] };
+  };
+
+  // The monthly cap holds for everyone, leaders included: chat stops at its share, leaders' work at the cap (ARC-009 §8.1).
+  const monthly = await monthlyBudgetBlock(pool, config);
+  if (monthly.block) {
+    await noticeMonthlyBudgetOnce(monthly.block, monthly.spend, config);
+    return skip(monthly.block);
+  }
+
+  // Automatic work also stops at the daily budget; work a leader asked for still runs (ARC-009 §8).
   if (input.trigger !== 'leader') {
     const { tokens } = await tokensUsedToday();
     if (tokens >= config.dailyTokenBudget) {
-      const run = await prisma.agentRun.create({
-        data: {
-          job: input.job,
-          trigger: input.trigger,
-          provider: config.provider,
-          model: requestedModel,
-          status: 'skipped_budget',
-          stopReason: null,
-          error: null,
-          finishedAt: new Date(),
-        },
-      });
       await noticeBudgetExceededOnce(tokens, config.dailyTokenBudget, input.job);
-      return { status: 'skipped_budget', runId: run.id, used: tokens, budget: config.dailyTokenBudget };
+      return skip('daily');
     }
   }
 
@@ -98,9 +128,11 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
     data: {
       job: input.job,
       trigger: input.trigger,
+      budgetPool: pool,
       provider: config.provider,
       model: requestedModel,
       status: 'running',
+      chatId: input.context?.chatId ?? null,
       stopReason: null,
       error: null,
       finishedAt: null,
@@ -120,11 +152,13 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
   let rounds = 0;
   let answeredBy = requestedModel;
   let stopReason: string | null = null;
+  // Tools the model called that exist in this run's set, for the skills page (which skill was used where).
+  const toolNames = new Set<string>();
 
   const finish = async (status: 'ok' | 'failed', error: string | null) => {
     await prisma.agentRun.update({
       where: { id: run.id },
-      data: { status, error, stopReason, rounds, model: answeredBy, ...usage, finishedAt: new Date() },
+      data: { status, error, stopReason, rounds, model: answeredBy, ...usage, toolNames: [...toolNames], finishedAt: new Date() },
     });
   };
 
@@ -154,10 +188,13 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       if (response.stopReason === 'pause') continue;
       if (response.stopReason === 'tool_use' && response.assistant.toolCalls.length > 0) {
         const results: AgentToolResult[] = await Promise.all(
-          response.assistant.toolCalls.map(async (call) => ({
-            toolCallId: call.id,
-            ...(await runTool(tools, call.name, call.input, context)),
-          })),
+          response.assistant.toolCalls.map(async (call) => {
+            if (tools.some((tool) => tool.name === call.name)) toolNames.add(call.name);
+            return {
+              toolCallId: call.id,
+              ...(await runTool(tools, call.name, call.input, context)),
+            };
+          }),
         );
         turns.push({ role: 'tool_results', results });
         continue;
