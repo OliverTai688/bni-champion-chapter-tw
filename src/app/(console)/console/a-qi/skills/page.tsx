@@ -10,10 +10,14 @@ import {
   A_QI_SKILLS,
   SKILL_PLACE_LABEL,
   STUDIO_PLACE,
+  TRACKING_START,
   isSkillOn,
   loadSkillUsage,
+  reviewPeriods,
   toolsWithoutSkill,
   type AQiSkill,
+  type PlaceRequests,
+  type ReviewPeriod,
   type SkillUsage,
 } from '@/server/a-qi/skills';
 import { STUDIO_TOOLS } from '@/server/a-qi/studio-tools';
@@ -23,7 +27,11 @@ import { setGroupSkillAction } from './actions';
 // 阿麒會的技能、在哪些群組用過，以及逐群組開關（幹部）。
 
 const DIRECT_PLACE = 'direct';
-const NO_USAGE: SkillUsage = { calls: 0, records: 0, lastUsedAt: null };
+const NO_USAGE: SkillUsage = { calls: 0, estimated: 0, records: 0, lastUsedAt: null };
+const NO_REQUESTS: PlaceRequests = { total: 0, noSkill: 0, estimated: 0 };
+const ALL_PERIODS = 'all';
+
+type SearchParams = Promise<{ period?: string | string[] }>;
 
 type Chat = {
   id: string;
@@ -37,13 +45,34 @@ type Chat = {
 
 function addUsage(a: SkillUsage, b: SkillUsage): SkillUsage {
   const lastUsedAt = !a.lastUsedAt ? b.lastUsedAt : !b.lastUsedAt ? a.lastUsedAt : a.lastUsedAt > b.lastUsedAt ? a.lastUsedAt : b.lastUsedAt;
-  return { calls: a.calls + b.calls, records: a.records + b.records, lastUsedAt };
+  return { calls: a.calls + b.calls, estimated: a.estimated + b.estimated, records: a.records + b.records, lastUsedAt };
+}
+
+function addRequests(a: PlaceRequests, b: PlaceRequests): PlaceRequests {
+  return { total: a.total + b.total, noSkill: a.noSkill + b.noSkill, estimated: a.estimated + b.estimated };
+}
+
+/** A count; `*` marks counts that include estimates from before tracking started. */
+function Count({ value, estimated }: { value: number; estimated?: number }) {
+  if (!value) return <>—</>;
+  return (
+    <>
+      {value}
+      {estimated ? (
+        <span className="text-tb-faint" title={`其中 ${estimated} 次是推估`}>
+          *
+        </span>
+      ) : null}
+    </>
+  );
 }
 
 function UsageCells({ usage }: { usage: SkillUsage }) {
   return (
     <>
-      <td className="tb-num">{usage.calls || '—'}</td>
+      <td className="tb-num">
+        <Count value={usage.calls} estimated={usage.estimated} />
+      </td>
       <td className="tb-num">{usage.records || '—'}</td>
       <td className="text-xs text-tb-muted">{usage.lastUsedAt ? formatDateTime(usage.lastUsedAt) : '—'}</td>
     </>
@@ -55,9 +84,7 @@ function SkillCard({ skill, chats, byPlace }: { skill: AQiSkill; chats: Chat[]; 
   const groups = inGroups
     ? chats.filter((chat) => (chat.kind === 'group' || chat.kind === 'room') && (!chat.leftAt || byPlace.has(chat.id)))
     : [];
-  const direct = chats
-    .filter((chat) => chat.kind === 'user')
-    .reduce((total, chat) => addUsage(total, byPlace.get(chat.id) ?? NO_USAGE), NO_USAGE);
+  const direct = byPlace.get(DIRECT_PLACE) ?? NO_USAGE;
   const extraRows = [
     skill.places.includes('studio') ? { key: STUDIO_PLACE, label: SKILL_PLACE_LABEL.studio, usage: byPlace.get(STUDIO_PLACE) ?? NO_USAGE } : null,
     skill.places.includes('direct') ? { key: DIRECT_PLACE, label: '私訊（所有夥伴合計）', usage: direct } : null,
@@ -169,21 +196,142 @@ function SkillCard({ skill, chats, byPlace }: { skill: AQiSkill; chats: Chat[]; 
   );
 }
 
-export default async function AQiSkillsPage() {
+type Place = { key: string; label: string; href?: string; left?: boolean };
+
+/** Rows: groups, 阿麒工作室, private chats. Columns: requests, each skill, requests with no skill. */
+function UsageMatrix({
+  places,
+  usage,
+  requests,
+}: {
+  places: Place[];
+  usage: Map<string, Map<string, SkillUsage>>;
+  requests: Map<string, PlaceRequests>;
+}) {
+  const total = places.reduce((sum, place) => addRequests(sum, requests.get(place.key) ?? NO_REQUESTS), NO_REQUESTS);
+  const skillTotal = (skillId: string) =>
+    places.reduce((sum, place) => addUsage(sum, usage.get(skillId)?.get(place.key) ?? NO_USAGE), NO_USAGE);
+  return (
+    <div className="tb-table-wrap">
+      <table className="tb-table">
+        <thead>
+          <tr>
+            <th>在哪裡</th>
+            <th>請求阿麒</th>
+            {A_QI_SKILLS.map((skill) => (
+              <th key={skill.id}>{skill.name}</th>
+            ))}
+            <th>沒用到技能</th>
+          </tr>
+        </thead>
+        <tbody>
+          {places.map((place) => {
+            const row = requests.get(place.key) ?? NO_REQUESTS;
+            return (
+              <tr key={place.key}>
+                <td>
+                  {place.href ? (
+                    <Link href={place.href} className="font-semibold">
+                      {place.label}
+                    </Link>
+                  ) : (
+                    <span className="font-semibold">{place.label}</span>
+                  )}
+                  {place.left ? <span className="ml-1 text-xs text-tb-faint">已離開</span> : null}
+                </td>
+                <td className="tb-num">
+                  <Count value={row.total} estimated={row.estimated} />
+                </td>
+                {A_QI_SKILLS.map((skill) => {
+                  const cell = usage.get(skill.id)?.get(place.key) ?? NO_USAGE;
+                  return (
+                    <td key={skill.id} className="tb-num">
+                      <Count value={cell.calls} estimated={cell.estimated} />
+                    </td>
+                  );
+                })}
+                <td className="tb-num">{row.noSkill || '—'}</td>
+              </tr>
+            );
+          })}
+          <tr>
+            <td className="font-semibold">合計</td>
+            <td className="tb-num font-semibold">
+              <Count value={total.total} estimated={total.estimated} />
+            </td>
+            {A_QI_SKILLS.map((skill) => {
+              const cell = skillTotal(skill.id);
+              return (
+                <td key={skill.id} className="tb-num font-semibold">
+                  <Count value={cell.calls} estimated={cell.estimated} />
+                </td>
+              );
+            })}
+            <td className="tb-num font-semibold">{total.noSkill || '—'}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Folds every private chat into one `direct` place, so the page shows 私訊 as one row. */
+function foldDirect<T>(byPlace: Map<string, T>, directIds: Set<string>, add: (a: T, b: T) => T, empty: T) {
+  const out = new Map<string, T>();
+  let direct = empty;
+  for (const [place, value] of byPlace) {
+    if (directIds.has(place)) direct = add(direct, value);
+    else out.set(place, value);
+  }
+  if (direct !== empty) out.set(DIRECT_PLACE, direct);
+  return out;
+}
+
+function first(value: string | string[] | undefined) {
+  return (Array.isArray(value) ? value[0] : value)?.trim() ?? '';
+}
+
+export default async function AQiSkillsPage({ searchParams }: { searchParams: SearchParams }) {
   if (!(await isLeader())) return <LeaderOnlyNotice />;
-  const [{ usage, seenTools }, chats] = await Promise.all([
-    loadSkillUsage(),
+  const periods = reviewPeriods();
+  const wanted = first((await searchParams).period);
+  const period: ReviewPeriod | null = wanted === ALL_PERIODS ? null : (periods.find((item) => item.key === wanted) ?? periods[0] ?? null);
+  const previous = period ? (periods[periods.indexOf(period) + 1] ?? null) : null;
+
+  const [current, before, chats] = await Promise.all([
+    loadSkillUsage({ since: period?.since ?? null, until: period?.until ?? null }),
+    previous ? loadSkillUsage({ since: previous.since, until: previous.until }) : Promise.resolve(null),
     prisma.lineChat.findMany({
       orderBy: { joinedAt: 'asc' },
       select: { id: true, kind: true, name: true, leftAt: true, aiChatEnabled: true, remindersEnabled: true, disabledSkills: true },
     }),
   ]);
+  const { seenTools } = current;
+  const directIds = new Set(chats.filter((chat) => chat.kind === 'user').map((chat) => chat.id));
+  const usage = new Map([...current.usage].map(([skill, byPlace]) => [skill, foldDirect(byPlace, directIds, addUsage, NO_USAGE)]));
+  const requests = foldDirect(current.requests, directIds, addRequests, NO_REQUESTS);
+  const totalRequests = [...requests.values()].reduce((sum, row) => sum + row.total, 0);
+  const previousRequests = before ? [...before.requests.values()].reduce((sum, row) => sum + row.total, 0) : null;
+
   const unfiled = toolsWithoutSkill([...STUDIO_TOOLS, ...REMINDER_TOOLS].map((tool) => tool.name).concat([...seenTools]));
   const groupIds = new Set(chats.filter((chat) => chat.kind === 'group' || chat.kind === 'room').map((chat) => chat.id));
   const activeGroups = chats.filter((chat) => groupIds.has(chat.id) && !chat.leftAt).length;
-  const groupsWithUsage = new Set([...usage.values()].flatMap((byPlace) => [...byPlace.keys()].filter((place) => groupIds.has(place)))).size;
+  const groupsWithUsage = [...requests.keys()].filter((place) => groupIds.has(place)).length;
   const turnedOff = chats.filter((chat) => groupIds.has(chat.id) && !chat.leftAt).reduce((total, chat) => total + (chat.disabledSkills ?? []).length + (chat.remindersEnabled === false ? 1 : 0), 0);
-
+  const places: Place[] = [
+    ...chats
+      .filter((chat) => groupIds.has(chat.id) && (!chat.leftAt || requests.has(chat.id)))
+      .map((chat) => ({
+        key: chat.id,
+        label: chat.name ?? (chat.kind === 'room' ? '多人聊天室' : '未命名群組'),
+        href: `/console/a-qi/groups/${chat.id}`,
+        left: Boolean(chat.leftAt),
+      })),
+    { key: STUDIO_PLACE, label: SKILL_PLACE_LABEL.studio },
+    { key: DIRECT_PLACE, label: '私訊（所有夥伴合計）' },
+  ];
+  const showsEstimates = !period || period.since < TRACKING_START;
+  const periodLabel = period ? period.label : '全部';
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
@@ -192,17 +340,52 @@ export default async function AQiSkillsPage() {
         description="阿麒會做的事，每一項是一組工具加上使用說明，寫在程式裡。阿麒不會自己在群組裡學會新技能；在群組裡累積的是記憶（記憶頁）和接龍、座位交代這些紀錄。這裡可以看每項技能在哪些群組用過，並逐群組開關。"
       />
 
-      <Card title="總覽">
-        <div className="flex flex-col gap-3 text-sm">
+      <nav aria-label="期間" className="tb-tabs">
+        {periods.map((item) => (
+          <Link
+            key={item.key}
+            href={`/console/a-qi/skills?period=${item.key}`}
+            className="tb-tab"
+            aria-current={period?.key === item.key ? 'page' : undefined}
+          >
+            {item.label}
+            {item === periods[0] ? '（本期）' : ''}
+          </Link>
+        ))}
+        <Link href={`/console/a-qi/skills?period=${ALL_PERIODS}`} className="tb-tab" aria-current={period ? undefined : 'page'}>
+          全部
+        </Link>
+      </nav>
+
+      <Card title={`使用紀錄・${periodLabel}`} aside={<span>每兩週一期，台灣時間</span>} bodyClassName="p-0">
+        <div className="flex flex-col gap-3 px-4 pt-3 pb-3 text-sm">
           <div className="flex flex-wrap gap-y-3">
+            <Stat
+              value={totalRequests}
+              label="請求阿麒"
+              hint={previous && previousRequests !== null ? `前一期（${previous.label}）${previousRequests} 次` : undefined}
+            />
+            <Stat value={groupsWithUsage} total={activeGroups} label="用過阿麒的群組" />
             <Stat value={A_QI_SKILLS.length} label="技能" />
-            <Stat value={groupsWithUsage} total={activeGroups} label="用過技能的群組" />
             <Stat value={turnedOff} label="群組裡關掉的技能" />
           </div>
           <p className="text-xs text-tb-muted">
-            使用次數：阿麒回覆一次用到這項技能算一次，從 2026-12-04 開始記錄。留下的紀錄：阿麒在這個群組記下的來賓、人才接龍、座位交代和提醒，包含開始記錄使用次數以前的。
+            請求阿麒：在群組 @阿麒、私訊阿麒、在工作室發文，一則算一次。一次請求用到某項技能，那項技能就加一次；用到兩項就各加一次，所以技能加起來會比請求多。沒用到技能：打招呼、問阿麒是誰、服務範圍外的問題。每次請求都會即時記下。
           </p>
-          <div className="flex flex-col gap-2 border-t border-tb-line pt-3">
+          {showsEstimates ? (
+            <p className="text-xs text-tb-muted">
+              * 含推估：{formatDateTime(TRACKING_START)} 以前還沒有記錄阿麒用了哪個工具，這段時間的請求依留下的紀錄（座位表草稿、提醒、記憶）和請求裡的關鍵字歸類。之後的次數是實際紀錄。
+            </p>
+          ) : null}
+        </div>
+        <div className="border-t border-tb-line">
+          <UsageMatrix places={places} usage={usage} requests={requests} />
+        </div>
+      </Card>
+
+      <Card title="分享與維護">
+        <div className="flex flex-col gap-3 text-sm">
+          <div className="flex flex-col gap-2">
             <p className="font-semibold">分享給其他 AI</p>
             <p className="text-xs text-tb-muted">
               匯出成 Agent Skills 格式：每項技能一個資料夾、裡面一份 SKILL.md，加上機器可讀的 skills.json（含每個工具的參數格式）。只包含技能的做法和工具說明，不含記憶、群組訊息或會員姓名。其他 AI 沒有阿麒的工具時，只能照做法回答，不能寫進分會資料。
@@ -223,6 +406,7 @@ export default async function AQiSkillsPage() {
               還沒歸到任何技能的工具：{unfiled.join('、')}。請在 src/server/a-qi/skills.ts 歸類。
             </p>
           ) : null}
+          <p className="text-xs text-tb-muted">下面每項技能的使用次數、留下的紀錄和最近一次，都是「{periodLabel}」這段期間的。</p>
         </div>
       </Card>
 

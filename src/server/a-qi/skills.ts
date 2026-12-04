@@ -165,10 +165,19 @@ export function toolsOffIn(chat: SkillSwitches) {
 }
 
 /*
- * Usage. Calls come from AgentRun.toolNames (recorded from 2026-12-04). Records are what a skill left behind
- * in a chat (guests, chains and seating notes in AgentNote, reminders asked for in LINE), so groups that used
- * a skill before tracking started still show up.
+ * Usage, for the skills page (read only; nothing here writes).
+ *
+ * A "use" is one request to 阿麒 (an @阿麒 in LINE, a private message, or a leader's post in 阿麒工作室)
+ * that needed a skill.
+ * - From TRACKING_START on, AgentRun records the chat and the tools called, so the count is exact.
+ * - Before that, nothing recorded the tools. The page then sorts each request by what it left behind
+ *   (a draft, a reminder, a memory) and by keywords in the request. Those counts are marked as estimates.
+ * Records are what a skill left behind in a chat: guests and chains, seating notes and drafts, reminders,
+ * memories. They count the same way before and after tracking started.
  */
+
+/** When AgentRun started recording chatId and toolNames (the skills page went live, PR #2). */
+export const TRACKING_START = new Date('2026-12-04T06:09:25Z');
 
 /** A chat id, or `studio` for 阿麒工作室 (runs with no chat). */
 export type UsagePlace = string;
@@ -176,11 +185,38 @@ export const STUDIO_PLACE = 'studio';
 
 export interface SkillUsage {
   calls: number;
+  /** Of `calls`, how many were sorted by keywords or evidence (before TRACKING_START). */
+  estimated: number;
   records: number;
   lastUsedAt: Date | null;
 }
 
-const RECENT_RUNS = 5000;
+export interface PlaceRequests {
+  /** Requests to 阿麒 in this place. */
+  total: number;
+  /** Requests that used no skill (small talk, questions out of scope, or unclear). */
+  noSkill: number;
+  /** Of `total`, how many happened before TRACKING_START. */
+  estimated: number;
+}
+
+/** Keywords for sorting requests from before tracking started. A request can match several skills. */
+const REQUEST_KEYWORDS: Array<[SkillId, RegExp]> = [
+  ['reminders', /提醒/],
+  ['chain', /接龍|來賓|賓\s*\d|執事|邀約/],
+  ['seating', /座位|排在|坐在|改坐|換位|換座|旁邊|排座/],
+  ['memory', /記住|記得|以後都|以後每/],
+  ['meeting_info', /連結|投票|抽獎|幾號|哪天|下週|下周|這週|這周|明天|今天|例會/],
+  ['weekly_deck', /簡報|交件|檔案|缺件/],
+  ['group_log', /之前|剛剛|剛才|討論|整理|摘要|說了什麼|聊了/],
+];
+
+export function skillsInRequest(text: string): SkillId[] {
+  return REQUEST_KEYWORDS.filter(([, pattern]) => pattern.test(text)).map(([id]) => id);
+}
+
+const REQUEST_JOBS = ['line_reply', 'studio_reply'];
+const MAX_ROWS = 5000;
 
 function later(a: Date | null, b: Date | null) {
   if (!a) return b;
@@ -188,37 +224,116 @@ function later(a: Date | null, b: Date | null) {
   return a > b ? a : b;
 }
 
-/** usage[skillId][place] */
-export async function loadSkillUsage() {
-  const [runs, notes, reminders] = await Promise.all([
-    prisma.agentRun.findMany({
-      where: { toolNames: { isEmpty: false } },
-      orderBy: { startedAt: 'desc' },
-      take: RECENT_RUNS,
-      select: { chatId: true, toolNames: true, startedAt: true },
+function placeOfThread(threadKey: string): UsagePlace {
+  return threadKey.startsWith('line:') ? threadKey.slice(5) : STUDIO_PLACE;
+}
+
+function range(since: Date | null, until: Date | null) {
+  return { ...(since ? { gte: since } : {}), ...(until ? { lt: until } : {}) };
+}
+
+/** usage[skillId][place] and requests[place] for requests and records in [since, until). */
+export async function loadSkillUsage(options: { since?: Date | null; until?: Date | null } = {}) {
+  const since = options.since ?? null;
+  const until = options.until ?? null;
+  const when = range(since, until);
+  // Exact part: runs from TRACKING_START on.
+  const trackedSince = !since || since < TRACKING_START ? TRACKING_START : since;
+  const trackedWhen = range(trackedSince, until);
+  // Estimated part: requests before TRACKING_START.
+  const untracked = !since || since < TRACKING_START;
+  const untrackedWhen = range(since, until && until < TRACKING_START ? until : TRACKING_START);
+
+  const [runs, oldRequests, notes, reminders, drafts, memories] = await Promise.all([
+    !until || until > trackedSince
+      ? prisma.agentRun.findMany({
+          where: { job: { in: REQUEST_JOBS }, startedAt: trackedWhen },
+          orderBy: { startedAt: 'desc' },
+          take: MAX_ROWS,
+          select: { chatId: true, toolNames: true, startedAt: true },
+        })
+      : Promise.resolve([]),
+    untracked
+      ? prisma.agentPost.findMany({
+          where: {
+            createdAt: untrackedWhen,
+            OR: [
+              { authorRole: 'member', threadKey: { startsWith: 'line:' } },
+              { authorRole: 'leader', NOT: { threadKey: { startsWith: 'line:' } } },
+            ],
+          },
+          take: MAX_ROWS,
+          select: { id: true, threadKey: true, body: true, createdAt: true },
+        })
+      : Promise.resolve([]),
+    prisma.agentNote.findMany({
+      where: { chatId: { not: null }, kind: { in: ['guest', 'talent_chain', 'seating_note'] }, createdAt: when },
+      take: MAX_ROWS,
+      select: { chatId: true, kind: true, createdAt: true },
     }),
-    prisma.agentNote.groupBy({
-      by: ['chatId', 'kind'],
-      where: { chatId: { not: null } },
-      _count: { _all: true },
-      _max: { createdAt: true },
+    prisma.reminder.findMany({
+      where: { origin: 'line_mention', createdAt: when },
+      take: MAX_ROWS,
+      select: { chatId: true, createdAt: true, sourcePostId: true },
     }),
-    prisma.reminder.groupBy({
-      by: ['chatId'],
-      where: { origin: 'line_mention' },
-      _count: { _all: true },
-      _max: { createdAt: true },
+    prisma.agentPost.findMany({
+      where: { authorRole: 'a_qi', draftId: { not: null }, createdAt: when },
+      take: MAX_ROWS,
+      select: { threadKey: true, replyToId: true, createdAt: true },
+    }),
+    prisma.agentMemory.findMany({
+      where: { createdAt: when, sourcePostIds: { isEmpty: false } },
+      take: MAX_ROWS,
+      select: { scope: true, sourcePostIds: true, createdAt: true },
     }),
   ]);
 
   const usage = new Map<SkillId, Map<UsagePlace, SkillUsage>>();
+  const requests = new Map<UsagePlace, PlaceRequests>();
   const entry = (skill: SkillId, place: UsagePlace) => {
     let byPlace = usage.get(skill);
     if (!byPlace) usage.set(skill, (byPlace = new Map()));
     let row = byPlace.get(place);
-    if (!row) byPlace.set(place, (row = { calls: 0, records: 0, lastUsedAt: null }));
+    if (!row) byPlace.set(place, (row = { calls: 0, estimated: 0, records: 0, lastUsedAt: null }));
     return row;
   };
+  const request = (place: UsagePlace) => {
+    let row = requests.get(place);
+    if (!row) requests.set(place, (row = { total: 0, noSkill: 0, estimated: 0 }));
+    return row;
+  };
+  const count = (place: UsagePlace, skills: Set<SkillId>, at: Date, estimated: boolean) => {
+    const totals = request(place);
+    totals.total += 1;
+    if (estimated) totals.estimated += 1;
+    if (skills.size === 0) totals.noSkill += 1;
+    for (const skill of skills) {
+      const row = entry(skill, place);
+      row.calls += 1;
+      if (estimated) row.estimated += 1;
+      row.lastUsedAt = later(row.lastUsedAt, at);
+    }
+  };
+
+  // Memories point at the request that made them; resolve those posts to a place.
+  const memoryPostIds = [...new Set(memories.flatMap((memory) => memory.sourcePostIds ?? []))];
+  const memoryPosts = memoryPostIds.length
+    ? await prisma.agentPost.findMany({ where: { id: { in: memoryPostIds } }, select: { id: true, threadKey: true } })
+    : [];
+  const threadOfPost = new Map(memoryPosts.map((post) => [post.id, post.threadKey]));
+  const memorySkill = (scope: string): SkillId => (scope === 'seating' ? 'seating' : 'memory');
+
+  // Evidence for old requests: what each one left behind.
+  const evidence = new Map<string, Set<SkillId>>();
+  const addEvidence = (postId: string | null | undefined, skill: SkillId) => {
+    if (!postId) return;
+    let set = evidence.get(postId);
+    if (!set) evidence.set(postId, (set = new Set()));
+    set.add(skill);
+  };
+  for (const draft of drafts) addEvidence(draft.replyToId, 'seating');
+  for (const reminder of reminders) addEvidence(reminder.sourcePostId, 'reminders');
+  for (const memory of memories) for (const id of memory.sourcePostIds ?? []) addEvidence(id, memorySkill(memory.scope));
 
   const seenTools = new Set<string>();
   for (const run of runs) {
@@ -228,26 +343,66 @@ export async function loadSkillUsage() {
       const skill = skillForTool(tool);
       if (skill) skills.add(skill);
     }
-    for (const skill of skills) {
-      const row = entry(skill, run.chatId ?? STUDIO_PLACE);
-      row.calls += 1;
-      row.lastUsedAt = later(row.lastUsedAt, run.startedAt);
-    }
+    // get_current_time alone is the clock, not a request for meeting info.
+    if (skills.size === 1 && skills.has('meeting_info') && (run.toolNames ?? []).every((tool) => tool === 'get_current_time')) skills.clear();
+    count(run.chatId ?? STUDIO_PLACE, skills, run.startedAt, false);
+  }
+  for (const post of oldRequests) {
+    const skills = new Set<SkillId>([...skillsInRequest(post.body ?? ''), ...(evidence.get(post.id) ?? [])]);
+    count(placeOfThread(post.threadKey), skills, post.createdAt, true);
   }
 
+  const record = (skill: SkillId, place: UsagePlace, at: Date) => {
+    const row = entry(skill, place);
+    row.records += 1;
+    row.lastUsedAt = later(row.lastUsedAt, at);
+  };
   const NOTE_SKILL: Record<string, SkillId> = { guest: 'chain', talent_chain: 'chain', seating_note: 'seating' };
-  for (const note of notes) {
-    const skill = NOTE_SKILL[note.kind];
-    if (!skill || !note.chatId) continue;
-    const row = entry(skill, note.chatId);
-    row.records += note._count._all;
-    row.lastUsedAt = later(row.lastUsedAt, note._max.createdAt);
-  }
-  for (const reminder of reminders) {
-    const row = entry('reminders', reminder.chatId);
-    row.records += reminder._count._all;
-    row.lastUsedAt = later(row.lastUsedAt, reminder._max.createdAt);
+  for (const note of notes) if (note.chatId) record(NOTE_SKILL[note.kind], note.chatId, note.createdAt);
+  for (const reminder of reminders) record('reminders', reminder.chatId, reminder.createdAt);
+  for (const draft of drafts) record('seating', placeOfThread(draft.threadKey), draft.createdAt);
+  for (const memory of memories) {
+    const thread = (memory.sourcePostIds ?? []).map((id) => threadOfPost.get(id)).find(Boolean);
+    if (thread) record(memorySkill(memory.scope), placeOfThread(thread), memory.createdAt);
   }
 
-  return { usage, seenTools };
+  return { usage, requests, seenTools };
+}
+
+/*
+ * Two-week review periods (the owner reviews usage every two weeks). Fixed windows in Taiwan time from the
+ * day 阿麒 joined the chapter's groups, so a period means the same days every time it is looked at.
+ */
+
+const REVIEW_ANCHOR = '2026-12-02';
+const REVIEW_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface ReviewPeriod {
+  /** First day, YYYY-MM-DD (Taiwan). */
+  key: string;
+  label: string;
+  since: Date;
+  until: Date;
+}
+
+function taipeiMidnight(dateKey: string) {
+  return new Date(`${dateKey}T00:00:00+08:00`);
+}
+
+function shortDate(date: Date) {
+  const key = new Date(date.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(5, 10);
+  return `${Number(key.slice(0, 2))}/${Number(key.slice(3))}`;
+}
+
+/** Every period from the anchor up to the one containing `now`, newest first. */
+export function reviewPeriods(now = new Date()): ReviewPeriod[] {
+  const start = taipeiMidnight(REVIEW_ANCHOR);
+  const periods: ReviewPeriod[] = [];
+  for (let since = start; since <= now; since = new Date(since.getTime() + REVIEW_DAYS * DAY_MS)) {
+    const until = new Date(since.getTime() + REVIEW_DAYS * DAY_MS);
+    const key = new Date(since.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    periods.push({ key, since, until, label: `${shortDate(since)}–${shortDate(new Date(until.getTime() - DAY_MS))}` });
+  }
+  return periods.reverse();
 }
