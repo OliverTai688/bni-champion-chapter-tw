@@ -649,6 +649,8 @@ model LineChat {
   digestedUntil        DateTime?
   // Group reminders (PRD-008). null = on; leaders can turn them off per group.
   remindersEnabled     Boolean?
+  // Skills leaders turned off in this group (ids from src/server/a-qi/skills.ts). Missing = none off. Reminders use remindersEnabled.
+  disabledSkills       String[]
   joinedAt             DateTime  @default(now())
   leftAt               DateTime?
   updatedAt            DateTime  @updatedAt
@@ -712,6 +714,10 @@ model AgentRun {
   error            String?
   startedAt        DateTime  @default(now())
   finishedAt       DateTime?
+  // Where the run answered (LineChat id; null = 阿麒工作室 or a cron job) and which tools it called, for the skills page.
+  // Runs before 2026-12-04 have neither.
+  chatId           String?   @db.ObjectId
+  toolNames        String[]
 
   @@index([job, startedAt])
   @@index([startedAt])

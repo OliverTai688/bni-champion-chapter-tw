@@ -132,6 +132,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       provider: config.provider,
       model: requestedModel,
       status: 'running',
+      chatId: input.context?.chatId ?? null,
       stopReason: null,
       error: null,
       finishedAt: null,
@@ -151,11 +152,13 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
   let rounds = 0;
   let answeredBy = requestedModel;
   let stopReason: string | null = null;
+  // Tools the model called that exist in this run's set, for the skills page (which skill was used where).
+  const toolNames = new Set<string>();
 
   const finish = async (status: 'ok' | 'failed', error: string | null) => {
     await prisma.agentRun.update({
       where: { id: run.id },
-      data: { status, error, stopReason, rounds, model: answeredBy, ...usage, finishedAt: new Date() },
+      data: { status, error, stopReason, rounds, model: answeredBy, ...usage, toolNames: [...toolNames], finishedAt: new Date() },
     });
   };
 
@@ -185,10 +188,13 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       if (response.stopReason === 'pause') continue;
       if (response.stopReason === 'tool_use' && response.assistant.toolCalls.length > 0) {
         const results: AgentToolResult[] = await Promise.all(
-          response.assistant.toolCalls.map(async (call) => ({
-            toolCallId: call.id,
-            ...(await runTool(tools, call.name, call.input, context)),
-          })),
+          response.assistant.toolCalls.map(async (call) => {
+            if (tools.some((tool) => tool.name === call.name)) toolNames.add(call.name);
+            return {
+              toolCallId: call.id,
+              ...(await runTool(tools, call.name, call.input, context)),
+            };
+          }),
         );
         turns.push({ role: 'tool_results', results });
         continue;
