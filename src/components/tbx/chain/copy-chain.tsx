@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 
 export interface CopyChoice {
@@ -16,7 +16,21 @@ export function CopyChain({ choices, autoFocus }: { choices: CopyChoice[]; autoF
   const [copied, setCopied] = useState(false);
   const [picked, setPicked] = useState(0);
   const text = choices[picked]?.text ?? '';
-  const lines = Math.min(14, Math.max(4, text.split('\n').length + 1));
+  const box = useRef<HTMLTextAreaElement>(null);
+  const lines = Math.max(4, text.split('\n').length + 1);
+
+  // As tall as the whole text, wrapped lines included, so no later date hides inside the box.
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const fit = () => {
+      element.style.height = 'auto';
+      element.style.height = `${element.scrollHeight + 2}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [text]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -39,6 +53,7 @@ export function CopyChain({ choices, autoFocus }: { choices: CopyChoice[]; autoF
         </div>
       ) : null}
       <textarea
+        ref={box}
         readOnly
         value={text}
         rows={lines}

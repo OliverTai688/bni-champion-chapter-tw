@@ -430,7 +430,7 @@ test('a purpose with a slash stays in the purpose', () => {
   assert.equal(chain.entries[0].purpose, '聽簡報/認識工程組');
 });
 
-test('copy across dates, like the group\'s latest post: date, notices and form, then a bare date line', async () => {
+test('copy across dates: every date first (later ones under a bare date line), notices and form once at the end', async () => {
   const { formatChains } = await import('../src/lib/a-qi/talent-chain.ts');
   const [d10, d17] = parseTalentChains(TWO_DATES, { today: TODAY });
   const text = formatChains([
@@ -442,15 +442,15 @@ test('copy across dates, like the group\'s latest post: date, notices and form, 
   assert.equal(lines.filter((line) => line.includes('人才接龍')).length, 1);
   assert.ok(lines.includes('12/17'));
   assert.equal(lines.filter((line) => line.startsWith('太重要')).length, 1);
-  assert.ok(lines.findIndex((line) => line.startsWith('太重要')) < lines.indexOf('12/17'));
-  assert.ok(lines.indexOf('https://forms.gle/4Q72NPfVdeVX7QQC8') < lines.indexOf('12/17'));
-  assert.ok(lines.at(-1).startsWith('3.'));
+  assert.ok(lines.indexOf('12/17') < lines.findIndex((line) => line.startsWith('太重要')));
+  assert.equal(lines.at(-1), 'https://forms.gle/4Q72NPfVdeVX7QQC8');
+  assert.equal(lines[lines.indexOf('12/17') - 1], '');
   const again = parseTalentChains(text, { today: TODAY });
   assert.deepEqual(again.map((chain) => [chain.eventKey, chain.entries.map((entry) => entry.guestName)]), [
     ['2026-12-10', d10.entries.map((entry) => entry.guestName)],
     ['2026-12-17', d17.entries.map((entry) => entry.guestName)],
   ]);
-  assert.deepEqual(again[0].links, ['https://forms.gle/4Q72NPfVdeVX7QQC8']);
+  assert.deepEqual(again[1].links, ['https://forms.gle/4Q72NPfVdeVX7QQC8']);
   assert.equal(formatChains([]), '');
 });
 

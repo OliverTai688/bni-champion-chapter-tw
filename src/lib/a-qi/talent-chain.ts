@@ -545,23 +545,24 @@ export function formatChain(chain: {
 }
 
 /**
- * Several dates in one post, laid out like the group's latest post (kevin陳志誠, 2026-12-04): the first
- * date's title, column list and guests, then the notices and form, then each later date as a bare
- * "12/17" line with its guests numbered from 1. The notices are the first date's own, else the latest
- * date's, else the usual ones. parseTalentChains reads it back into the same dates.
+ * Several dates in one post, the group's pattern (owner, 2026-12-04): the first date's title and
+ * column list with its guests, each later date under a bare "12/17" line with its guests numbered from
+ * 1, then the notices and the form link once at the end. Only the guest lines are tidied. The notices
+ * are the first date's own, else a later date's, else the usual ones. parseTalentChains reads it back.
  */
 export function formatChains(chains: Array<{ eventKey: string; entries: ChainEntry[]; notices?: string[]; links?: string[] }>): string {
   const dates = chains.filter((chain) => chain.entries.length > 0);
   if (dates.length === 0) return '';
   const [first, ...later] = dates;
   const hasOwn = (chain: (typeof dates)[number]) => chainNotices(chain.notices ?? []).length > 0 || (chain.links ?? []).length > 0;
-  const notices = hasOwn(first) ? first : [...dates].reverse().find(hasOwn);
-  const blocks = [formatChain({ ...first, footer: false }), chainFooter(notices?.notices, notices?.links).join('\n')];
+  const notices = dates.find(hasOwn);
+  const blocks = [formatChain({ ...first, footer: false })];
   for (const chain of later) {
     const [, month, day] = chain.eventKey.split('-').map(Number);
     const rows = formatChain({ ...chain, footer: false }).split('\n').slice(3);
     blocks.push([`${month}/${day}`, ...rows].join('\n'));
   }
+  blocks.push(chainFooter(notices?.notices, notices?.links).join('\n'));
   return blocks.join('\n\n');
 }
 

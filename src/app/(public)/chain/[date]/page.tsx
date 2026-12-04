@@ -82,7 +82,7 @@ export default async function ChainPage({ params, searchParams }: { params: Para
       <section className="tb-card flex flex-col gap-2 p-4" id="copy">
         <h2 className="text-sm font-bold">複製接龍文字</h2>
         <p className="text-xs text-tb-muted">
-          照群組最近的寫法（含注意事項和問卷連結），編號從 1 開始，可以直接貼回 LINE。{choices.length > 1 ? '之後的日期接在後面，「12/17」一行開頭。' : ''}
+          照群組最近的寫法（含注意事項和問卷連結），編號從 1 開始，可以直接貼回 LINE。{choices.length > 1 ? '之後的日期接在後面，用「12/17」一行開頭，注意事項和連結放最後。' : ''}
         </p>
         <CopyChain choices={choices} autoFocus={copyFirst} />
       </section>

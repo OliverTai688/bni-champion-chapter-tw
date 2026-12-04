@@ -54,7 +54,7 @@ export default async function UpcomingChainsPage({ searchParams }: { searchParam
     views.length > 0 ? (
       <section className="tb-card flex flex-col gap-2 p-4" id="copy">
         <h2 className="text-sm font-bold">複製接龍文字</h2>
-        <p className="text-xs text-tb-muted">照群組最近的寫法：第一天的接龍、注意事項和問卷連結，接著是之後每一天（「12/17」一行開頭）。可以直接貼回 LINE。</p>
+        <p className="text-xs text-tb-muted">照群組的寫法：每一天的來賓依序排好（之後的日期用「12/17」一行開頭），最後是注意事項和問卷連結。可以直接貼回 LINE。</p>
         <CopyChain choices={[{ label: '今天以後全部', text }]} autoFocus={copyFirst} />
       </section>
     ) : null;
