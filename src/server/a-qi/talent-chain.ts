@@ -607,6 +607,66 @@ export async function updateGuest(input: {
   return { ok: true, action: 'updated', eventKey: input.eventKey, noteId: note.id, changed };
 }
 
+export interface GuestEdit {
+  guestName: string;
+  englishName: string | null;
+  industry: string | null;
+  referrer: string | null;
+  relationIndex: number | null;
+  joinIntent: number | null;
+  purpose: string | null;
+  host: string | null;
+  notes: string[];
+}
+
+const EDIT_FIELDS = ['guestName', 'englishName', 'industry', 'referrer', 'relationIndex', 'joinIntent', 'purpose', 'host'] as const;
+
+/**
+ * A member or leader editing one chain guest on the chain page (owner, 2026-12-04). Unlike a repost,
+ * what they type is what is kept: a cleared field becomes blank. The copy text is built from these
+ * notes, so it follows at once. A renamed guest must not collide with another guest of that date.
+ */
+export async function editChainGuest(input: { eventKey: string; noteId: string; edit: GuestEdit; actorName: string }) {
+  const note = await prisma.agentNote.findFirst({ where: { id: input.noteId, kind: GUEST_KIND, eventKey: input.eventKey, status: { in: OPEN_STATUSES } } });
+  const data = note ? readGuestData(note) : null;
+  if (!note || !data) throw new Error('找不到這位接龍來賓，可能已經被移走或取消。');
+  const guestName = input.edit.guestName.trim();
+  if (!guestName || guestName.length > 30) throw new Error('請填來賓姓名（30 字以內）。');
+
+  const entry: ChainEntry = { ...data.entry, ...input.edit, guestName, notes: input.edit.notes };
+  const key = guestKey(entry);
+  if (key !== guestKey(data.entry)) {
+    const others = await prisma.agentNote.findMany({ where: { kind: GUEST_KIND, eventKey: input.eventKey, status: { in: OPEN_STATUSES }, id: { not: note.id } } });
+    if (others.some((other) => { const otherData = readGuestData(other); return otherData !== null && guestKey(otherData.entry) === key; })) {
+      throw new Error(`這天已經有一位「${guestName}」。`);
+    }
+  }
+
+  const changed: string[] = EDIT_FIELDS.filter((field) => !same(data.entry[field], entry[field]));
+  if (data.entry.notes.join('\n') !== entry.notes.join('\n')) changed.push('notes');
+  if (changed.length === 0) return { changed };
+
+  // Fixing the referrer here settles a referrer conflict, as it does through 阿麒.
+  const conflicts = changed.includes('referrer') ? [] : data.conflicts;
+  const next = guestData(entry, await roster(), conflicts);
+  await prisma.agentNote.update({
+    where: { id: note.id },
+    data: {
+      data: json(next),
+      summary: guestSummary(next),
+      subjectKey: `guest:${input.eventKey}:${key}`,
+      memberId: next.referrerMemberId,
+      status: note.status === 'pending' && data.conflicts.length > 0 && conflicts.length === 0 ? 'confirmed' : note.status,
+      history: json([...history(note), { at: new Date().toISOString(), by: input.actorName, action: 'updated', changes: [...changed, 'web'] } satisfies HistoryItem]),
+    },
+  });
+  return { changed };
+}
+
+function same(a: string | number | null, b: string | number | null) {
+  return (a ?? null) === (b ?? null);
+}
+
 export interface SeatingNoteData {
   text: string;
   subjects: string[];

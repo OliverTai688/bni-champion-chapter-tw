@@ -83,7 +83,7 @@ export default async function UpcomingChainsPage({ searchParams }: { searchParam
             </Link>
             {view.hasMeeting ? null : <span className="tb-chip tb-chip-plain">例會尚未建立</span>}
           </h2>
-          <GuestCards guests={view.guests} focus={null} />
+          <GuestCards eventKey={view.eventKey} guests={view.guests} focus={null} />
         </section>
       ))}
 

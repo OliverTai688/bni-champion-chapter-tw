@@ -129,7 +129,7 @@ export default async function ChainPage({ params, searchParams }: { params: Para
       {view.guests.length === 0 ? (
         <section className="tb-card p-5 text-sm text-tb-muted">這天還沒有人接龍。</section>
       ) : (
-        <GuestCards guests={view.guests} focus={focus} />
+        <GuestCards eventKey={date} guests={view.guests} focus={focus} />
       )}
 
       {view.chain && (view.chain.footer.length > 0 || view.chain.links.length > 0) ? (
