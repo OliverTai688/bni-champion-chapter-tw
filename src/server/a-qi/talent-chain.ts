@@ -188,6 +188,9 @@ async function recordChain(chain: ParsedChain, source: ChainSource, roster: Rost
   }
   for (const conflict of merged.conflicts) {
     if (conflict.reason !== 'referrer' || !conflict.incoming) continue;
+    // "柏詠" and "王柏詠" are the same member: not a conflict for a leader.
+    const was = matchMemberName(conflict.existing, roster);
+    if (was && was.id === matchMemberName(conflict.incoming, roster)?.id) continue;
     touch(conflict.key).conflicts.push({ field: 'referrer', value: conflict.incoming, at, by });
   }
   for (const entry of merged.unchanged) touch(guestKey(entry));

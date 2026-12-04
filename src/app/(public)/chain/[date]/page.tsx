@@ -4,8 +4,9 @@ import { notFound } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Link2, UsersRound } from 'lucide-react';
 import { CopyChain } from '@/components/tbx/chain/copy-chain';
 import { GuestCards, asChainEntry } from '@/components/tbx/chain/guest-cards';
-import { formatChain } from '@/lib/a-qi/talent-chain';
-import { chainForDate, listChainDates } from '@/server/a-qi/talent-chain';
+import { formatChain, formatChains } from '@/lib/a-qi/talent-chain';
+import { taipeiDateKey } from '@/lib/tbx/labels';
+import { chainForDate, listChainDates, upcomingChains } from '@/server/a-qi/talent-chain';
 import { getViewer } from '@/server/tbx/viewer';
 
 export const metadata: Metadata = { title: '人才接龍 | 長冠軍工具箱', robots: { index: false } };
@@ -54,18 +55,36 @@ export default async function ChainPage({ params, searchParams }: { params: Para
   }
 
   const query = await searchParams;
-  const [view, dates] = await Promise.all([chainForDate(date), listChainDates()]);
+  // From a date not yet past, the copy also carries the later dates, the way the group posts them.
+  const [view, dates, upcoming] = await Promise.all([
+    chainForDate(date),
+    listChainDates(),
+    date >= taipeiDateKey() ? upcomingChains() : Promise.resolve([]),
+  ]);
   const focus = typeof query.focus === 'string' && /^[a-f0-9]{24}$/i.test(query.focus) ? query.focus : null;
   const copyFirst = query.copy === '1';
-  const text = view.guests.length > 0 ? formatChain({ eventKey: date, entries: view.guests.map(asChainEntry), notices: view.chain?.footer, links: view.chain?.links }) : '';
+  const onlyThis = view.guests.length > 0 ? formatChain({ eventKey: date, entries: view.guests.map(asChainEntry), notices: view.chain?.footer, links: view.chain?.links }) : '';
+  const fromHere = [view, ...upcoming.filter((item) => item.eventKey > date)].filter((item) => item.guests.length > 0);
+  const choices =
+    fromHere.length > 1
+      ? [
+          {
+            label: '這天以後全部',
+            text: formatChains(fromHere.map((item) => ({ eventKey: item.eventKey, entries: item.guests.map(asChainEntry), notices: item.chain?.footer, links: item.chain?.links }))),
+          },
+          { label: '只有這一天', text: onlyThis },
+        ]
+      : [{ label: '只有這一天', text: onlyThis }];
   const others = dates.filter((item) => item.eventKey !== date);
 
   const copySection =
     view.guests.length > 0 ? (
       <section className="tb-card flex flex-col gap-2 p-4" id="copy">
         <h2 className="text-sm font-bold">複製接龍文字</h2>
-        <p className="text-xs text-tb-muted">照群組原本的格式（含注意事項和問卷連結），編號從 1 開始，可以直接貼回 LINE。</p>
-        <CopyChain text={text} autoFocus={copyFirst} />
+        <p className="text-xs text-tb-muted">
+          照群組最近的寫法（含注意事項和問卷連結），編號從 1 開始，可以直接貼回 LINE。{choices.length > 1 ? '之後的日期接在後面，「12/17」一行開頭。' : ''}
+        </p>
+        <CopyChain choices={choices} autoFocus={copyFirst} />
       </section>
     ) : null;
 

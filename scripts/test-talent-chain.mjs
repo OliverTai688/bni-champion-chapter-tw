@@ -379,6 +379,81 @@ test('copy text: a chain with no notices of its own ends with the usual notices 
   assert.ok(!formatChain({ eventKey: '2026-12-17', entries: chain.entries, footer: false }).includes('forms.gle'));
 });
 
+// 2026-12-04: one post held 12/10's chain, its notices, then "12/17" and that date's guests.
+const TWO_DATES = `2026.12.10 人才接龍🔥
+姓名/專業別/引薦人/關係指數/加入意願/尋求合作
+
+1. 艾小蓉Eliza/Balance Project 身心靈健康產業發展平台/Mecco/1/3/認識BNI與人脈交流
+
+2，顏小佩Penny / 汽車添加劑，機器設備 / 子宜 / 3 / 3 / 認識長冠軍
+3.陳小中 / 木工 / 志誠 / 4 / 2 / 聽簡報，認識工程組
+4.陳小生 / 油漆 / 志誠 / 4 / 2 / 聽簡報，認識工程組
+
+太重要‼️請注意⚠️
+1。請給來賓填寫以下問卷填寫，填完之後請回覆副主席，感謝
+2。前一天請給來賓行前通知（在記事本裡面）
+
+12/17
+1. 江小嬅/林記海南雞飯/身心靈健康產業發展平台/王柏詠/3/3/認識BNI與人脈交流
+2.王小方/建築師/古又帆/2/2/認識BNI、尋求合作機會
+3.劉小綾/親子藝術創作老師/5/1/認識BNI、尋求合作機會`;
+
+test('a bare date line starts the next date\'s chain', () => {
+  const chains = parseTalentChains(TWO_DATES, { today: TODAY });
+  assert.deepEqual(chains.map((chain) => [chain.eventKey, chain.entries.length]), [['2026-12-10', 4], ['2026-12-17', 3]]);
+  assert.equal(chains[0].footer.length, 3);
+  assert.deepEqual(chains[1].footer, []);
+  assert.equal(chains[1].columnsSource, 'header');
+  assert.equal(chains[1].dateSource, 'header');
+});
+
+test('an extra cell before the scores goes to 專業別, a missing one is 引薦人', () => {
+  const [, chain] = parseTalentChains(TWO_DATES, { today: TODAY });
+  const [first, , third] = chain.entries;
+  assert.equal(first.industry, '林記海南雞飯，身心靈健康產業發展平台');
+  assert.equal(first.referrer, '王柏詠');
+  assert.equal(first.relationIndex, 3);
+  assert.equal(first.joinIntent, 3);
+  assert.equal(first.purpose, '認識BNI與人脈交流');
+  // One cell short: 引薦人 is the one missing, left blank for someone to fill in.
+  assert.equal(third.guestName, '劉小綾');
+  assert.equal(third.industry, '親子藝術創作老師');
+  assert.equal(third.referrer, null);
+  assert.equal(third.relationIndex, 5);
+  assert.equal(third.joinIntent, 1);
+  assert.equal(third.purpose, '認識BNI、尋求合作機會');
+});
+
+test('a purpose with a slash stays in the purpose', () => {
+  const [chain] = parseTalentChains('2026.12.10 人才接龍\n1. 甲小一/木工/志誠/4/2/聽簡報/認識工程組', { today: TODAY });
+  assert.equal(chain.entries[0].industry, '木工');
+  assert.equal(chain.entries[0].purpose, '聽簡報/認識工程組');
+});
+
+test('copy across dates, like the group\'s latest post: date, notices and form, then a bare date line', async () => {
+  const { formatChains } = await import('../src/lib/a-qi/talent-chain.ts');
+  const [d10, d17] = parseTalentChains(TWO_DATES, { today: TODAY });
+  const text = formatChains([
+    { eventKey: d10.eventKey, entries: d10.entries, notices: d10.footer, links: d10.links },
+    { eventKey: d17.eventKey, entries: d17.entries },
+  ]);
+  const lines = text.split('\n');
+  assert.equal(lines[0], '2026.12.10 人才接龍🔥');
+  assert.equal(lines.filter((line) => line.includes('人才接龍')).length, 1);
+  assert.ok(lines.includes('12/17'));
+  assert.equal(lines.filter((line) => line.startsWith('太重要')).length, 1);
+  assert.ok(lines.findIndex((line) => line.startsWith('太重要')) < lines.indexOf('12/17'));
+  assert.ok(lines.indexOf('https://forms.gle/4Q72NPfVdeVX7QQC8') < lines.indexOf('12/17'));
+  assert.ok(lines.at(-1).startsWith('3.'));
+  const again = parseTalentChains(text, { today: TODAY });
+  assert.deepEqual(again.map((chain) => [chain.eventKey, chain.entries.map((entry) => entry.guestName)]), [
+    ['2026-12-10', d10.entries.map((entry) => entry.guestName)],
+    ['2026-12-17', d17.entries.map((entry) => entry.guestName)],
+  ]);
+  assert.deepEqual(again[0].links, ['https://forms.gle/4Q72NPfVdeVX7QQC8']);
+  assert.equal(formatChains([]), '');
+});
+
 test('notices kept, lines to 阿麒 dropped (older stored notes too)', async () => {
   const { chainNotices } = await import('../src/lib/a-qi/talent-chain.ts');
   assert.deepEqual(
