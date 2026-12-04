@@ -367,6 +367,18 @@ test('copy text parses back to the same guests, notices and link', () => {
   assert.deepEqual(again.links, chain.links);
 });
 
+test('copy text: a chain with no notices of its own ends with the usual notices and form', () => {
+  const [chain] = parseTalentChains(PUBLIC_CHAIN, { today: TODAY });
+  const text = formatChain({ eventKey: '2026-12-17', entries: chain.entries.slice(0, 1) });
+  assert.ok(text.endsWith(
+    ['', '太重要‼️請注意⚠️', '1。請給來賓填寫以下問卷填寫，填完之後請回覆副主席，感謝', '2。前一天請給來賓行前通知（在記事本裡面）', '', 'https://forms.gle/4Q72NPfVdeVX7QQC8'].join('\n'),
+  ));
+  const [again] = parseTalentChains(text, { today: TODAY });
+  assert.equal(again.entries.length, 1);
+  assert.deepEqual(again.links, ['https://forms.gle/4Q72NPfVdeVX7QQC8']);
+  assert.ok(!formatChain({ eventKey: '2026-12-17', entries: chain.entries, footer: false }).includes('forms.gle'));
+});
+
 test('notices kept, lines to 阿麒 dropped (older stored notes too)', async () => {
   const { chainNotices } = await import('../src/lib/a-qi/talent-chain.ts');
   assert.deepEqual(

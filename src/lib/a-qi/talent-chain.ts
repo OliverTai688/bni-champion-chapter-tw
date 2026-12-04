@@ -457,10 +457,37 @@ export function chainNotices(lines: string[]) {
 }
 
 /**
- * The chain in the group's own template, ready to paste into LINE: title, column list, the guests
- * numbered from 1, then the notices and, after a blank line, the links (owner, 2026-12-03).
+ * The notices and form every chain in the group ends with (owner, 2026-12-04). Used when the chain
+ * 阿麒 holds has none of its own, such as a guest added through 阿麒 before anyone posted the chain.
  */
-export function formatChain(chain: { eventKey: string; entries: ChainEntry[]; notices?: string[]; links?: string[] }): string {
+export const CHAIN_NOTICES = [
+  '太重要‼️請注意⚠️',
+  '1。請給來賓填寫以下問卷填寫，填完之後請回覆副主席，感謝',
+  '2。前一天請給來賓行前通知（在記事本裡面）',
+];
+export const CHAIN_FORM_LINK = 'https://forms.gle/4Q72NPfVdeVX7QQC8';
+
+/** The lines after the guests: the group's own notices and links, else the usual ones. */
+export function chainFooter(notices?: string[], links?: string[]): string[] {
+  const ownNotices = chainNotices(notices ?? []);
+  const ownLinks = (links ?? []).filter((link) => link.trim());
+  const lines = ownNotices.length > 0 ? ownNotices : CHAIN_NOTICES;
+  const urls = ownLinks.length > 0 ? ownLinks : [CHAIN_FORM_LINK];
+  return [...lines, '', ...urls];
+}
+
+/**
+ * The chain in the group's own template, ready to paste into LINE: title, column list, the guests
+ * numbered from 1, then the notices and, after a blank line, the form link (owner, 2026-12-03).
+ * `footer: false` leaves the notices out, for a copy of several dates that ends with them once.
+ */
+export function formatChain(chain: {
+  eventKey: string;
+  entries: ChainEntry[];
+  notices?: string[];
+  links?: string[];
+  footer?: boolean;
+}): string {
   const [year, month, day] = chain.eventKey.split('-').map(Number);
   const header = DEFAULT_COLUMNS.map((column) => COLUMN_TITLES[column]).join('/');
   const rows = chain.entries.map((entry, index) => {
@@ -470,15 +497,12 @@ export function formatChain(chain: { eventKey: string; entries: ChainEntry[]; no
     const cells = [name, entry.industry, entry.referrer, entry.relationIndex, entry.joinIntent, `${purpose}${notes}`];
     return `${index + 1}. ${cells.map((cell) => (cell === null || cell === undefined ? '' : String(cell))).join('/')}`;
   });
-  const notices = chainNotices(chain.notices ?? []);
-  const links = chain.links ?? [];
   return [
     `${year}.${month}.${day} 人才接龍🔥`,
     header,
     '',
     ...rows,
-    ...(notices.length > 0 ? ['', ...notices] : []),
-    ...(links.length > 0 ? ['', ...links] : []),
+    ...(chain.footer === false ? [] : ['', ...chainFooter(chain.notices, chain.links)]),
   ].join('\n');
 }
 
