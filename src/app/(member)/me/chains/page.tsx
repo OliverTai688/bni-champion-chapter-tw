@@ -1,7 +1,9 @@
 import Link from 'next/link';
-import { CardsGrid, ChainBoard, Playbooks, RecruitGaps } from '@/components/tbx/chains/views';
+import { RelayPlaybooks } from '@/components/tbx/chains/interactive';
+import { BoardExtras, CardsGrid, ChainBoard, RecruitGaps } from '@/components/tbx/chains/views';
 import { Empty } from '@/components/tbx/ui';
 import { businessView, searchCards } from '@/lib/chains/data';
+import { relayBooks } from '@/lib/chains/graph';
 import { getCurrentChains } from '@/server/chains/store';
 
 // Members see the business level only (ARC-013): groups, sub-chains, business cards, playbooks, gaps.
@@ -25,6 +27,9 @@ export default async function MemberChainsPage({ searchParams }: { searchParams:
   const view = VIEWS.some((item) => item.key === first(params.view)) ? first(params.view) : 'board';
   const query = first(params.q).slice(0, 40);
   const current = await getCurrentChains();
+  const business = current ? businessView(current.data) : null;
+  const groupNames = Object.fromEntries((business?.groups ?? []).map((group) => [group.code, group.name]));
+  const cardHref = (name: string) => `/me/chains?view=cards&q=${encodeURIComponent(name)}`;
 
   return (
     <>
@@ -33,7 +38,7 @@ export default async function MemberChainsPage({ searchParams }: { searchParams:
         <h1 className="mt-1 text-2xl font-bold">產業鏈與夥伴名片</h1>
         <p className="mt-1 text-sm text-tb-muted">分會的產業服務鍊、每位夥伴在做什麼、理想客戶是誰。想找某個行業的夥伴，到「夥伴名片」搜尋。</p>
       </div>
-      {!current ? (
+      {!current || !business ? (
         <Empty title="產業鏈資料還沒匯入" />
       ) : (
         <>
@@ -45,7 +50,10 @@ export default async function MemberChainsPage({ searchParams }: { searchParams:
             ))}
           </nav>
           {view === 'board' ? (
-            <ChainBoard view={businessView(current.data)} photos={current.photoAssets} memberHref={(name) => `/me/chains?view=cards&q=${encodeURIComponent(name)}`} />
+            <>
+              <ChainBoard view={business} photos={current.photoAssets} memberHref={cardHref} />
+              <BoardExtras view={business} photos={current.photoAssets} memberHref={cardHref} />
+            </>
           ) : null}
           {view === 'cards' ? (
             <div className="flex flex-col gap-3">
@@ -59,8 +67,9 @@ export default async function MemberChainsPage({ searchParams }: { searchParams:
               <CardsGrid cards={searchCards(current.data.cards, query)} photos={current.photoAssets} />
             </div>
           ) : null}
-          {view === 'playbooks' ? <Playbooks view={businessView(current.data)} /> : null}
-          {view === 'gaps' ? <RecruitGaps view={businessView(current.data)} /> : null}
+          {/* No `pairs`: members see the hand-offs, not who has worked with whom. */}
+          {view === 'playbooks' ? <RelayPlaybooks books={relayBooks(business)} photos={current.photoAssets} groupNames={groupNames} /> : null}
+          {view === 'gaps' ? <RecruitGaps view={business} /> : null}
         </>
       )}
     </>

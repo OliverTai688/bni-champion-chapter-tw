@@ -41,7 +41,7 @@ export const SITE_PAGES: SitePage[] = [
   { name: '燈號總覽', path: '/console/scorecard', audience: 'leader', about: '全分會的燈號、逐期變化。', keywords: ['燈號', '燈號總覽', '綠燈', '紅燈', 'PALMS'] },
   { name: '匯入 PALMS', path: '/console/scorecard/import', audience: 'leader', about: '上傳從 BNI Connect 匯出的 PALMS 摘要報告，更新燈號。', keywords: ['PALMS', '匯入', '更新燈號'] },
   { name: '計分規則', path: '/console/scorecard/rules', audience: 'leader', about: '燈號的計分規則。', keywords: ['計分', '規則'] },
-  { name: '人脈與產業鏈', path: '/console/network', audience: 'leader', about: '產業鏈總覽、名片、串連劇本、缺口；在任領導團隊另外看得到關係與案例、匯入新版儀表板。', keywords: ['產業鏈', '人脈', '關係', '案例', '儀表板'] },
+  { name: '人脈與產業鏈', path: '/console/network', audience: 'leader', about: '產業鏈總覽、會員名片、串連劇本、缺口邀新；在任領導團隊另外看得到關係網、連結矩陣、群集與小隊、合作案例，也能匯入新版儀表板。', keywords: ['產業鏈', '人脈', '關係', '案例', '儀表板'] },
   { name: '活動管理', path: '/console/events', audience: 'leader', about: '各場例會的出席、座位表、投票、匯出。', keywords: ['活動', '例會', '座位表', '出席'] },
   { name: '會員管理', path: '/console/members', audience: 'leader', about: '名冊、職位與任期。', keywords: ['會員', '名冊'] },
   { name: '一對一工作台', path: '/console/one-to-ones', audience: 'leader', about: '夥伴知識檔和一對一配對；只開放在任領導團隊（含品牌成長）。', keywords: ['一對一', '配對', '知識檔'] },

@@ -12,40 +12,8 @@ import { relationsOf } from '@/lib/chains/data';
 // 長冠軍產業鏈 views (ARC-013). Business views take ChainBusinessView, so a member page cannot render
 // relationships by mistake; relationship views take the full ChainData and are used on leader pages only.
 
-const GROUP_TONE: Record<string, string> = {
-  A: 'var(--tb-gold)',
-  B: '#c2410c',
-  C: '#7c3aed',
-  D: '#0f766e',
-};
-
-function tone(group: string) {
-  return GROUP_TONE[group] ?? 'var(--tb-faint)';
-}
-
-function initials(name: string) {
-  return name.length >= 3 ? name.slice(-2) : name;
-}
-
-export type PhotoMap = Record<string, string>;
-
-/** Round photo, or the last two characters of the name. Photos come from the signed-in photo route. */
-export function Avatar({ name, photos, size = 32, group }: { name: string; photos: PhotoMap; size?: number; group?: string }) {
-  const asset = photos[name];
-  const style = { width: size, height: size, borderColor: group ? tone(group) : 'var(--tb-line)' };
-  return asset ? (
-    // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URLs from our own route
-    <img src={`/api/member-photos/${asset}`} alt={name} title={name} loading="lazy" className="shrink-0 rounded-full border-2 object-cover" style={style} />
-  ) : (
-    <span
-      title={name}
-      className="inline-flex shrink-0 items-center justify-center rounded-full border-2 bg-tb-surf2 text-[11px] font-bold text-tb-muted"
-      style={style}
-    >
-      {initials(name)}
-    </span>
-  );
-}
+export { Avatar, type PhotoMap } from './avatar';
+import { Avatar, tone, type PhotoMap } from './avatar';
 
 function NameChip({ name, photos, href }: { name: string; photos: PhotoMap; href?: string }) {
   const body = (
@@ -210,23 +178,6 @@ export function CardsGrid({
   );
 }
 
-/** 串連劇本: how a whole job passes from partner to partner. */
-export function Playbooks({ view }: { view: ChainBusinessView }) {
-  return (
-    <div className="flex flex-col gap-4">
-      {view.playbooks.map((book) => (
-        <Card key={book.code} title={`${book.code} ${book.title}`}>
-          <div className="flex flex-col gap-2 text-sm">
-            {book.steps ? <p className="font-semibold">{book.steps}</p> : null}
-            {book.flow ? <p className="whitespace-pre-wrap text-tb-muted">{book.flow}</p> : null}
-            {book.note ? <p className="text-xs">{book.note}</p> : null}
-          </div>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
 /** 缺口邀新: industries to invite, by wave, plus each sub-chain's gaps. */
 export function RecruitGaps({ view }: { view: ChainBusinessView }) {
   return (
@@ -348,7 +299,7 @@ function CasesList({ cases, photos, memberHref }: { cases: ChainData['relationsh
   );
 }
 
-/** Leaders only: cases, recommended pairs, clusters, hot clients, hubs. */
+/** Leaders only: link counts, hubs across circles, and every collaboration case. */
 export function ChainRelationsOverview({ data, photos, memberHref }: { data: ChainData; photos: PhotoMap; memberHref: (name: string) => string }) {
   const rel = data.relationships;
   const counts = LINK_ORDER.map((type) => [EDGE_TYPE_LABEL[type], rel.edges.filter((edge) => edge.type === type).length] as const);
@@ -362,68 +313,172 @@ export function ChainRelationsOverview({ data, photos, memberHref }: { data: Cha
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card title="建議的配對">
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {rel.pairs.map((pair, index) => (
-              <li key={index} className="flex flex-col gap-1 text-sm">
-                <span className="flex flex-wrap items-center gap-1.5">
-                  {pair.who.map((name) => (
-                    <NameChip key={name} name={name} photos={photos} href={memberHref(name)} />
-                  ))}
-                  {pair.isNew ? <span className="tb-chip tb-chip-gold">新</span> : null}
-                </span>
-                <span className="text-xs text-tb-muted">{pair.why}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <Card title="大客戶來源（被最多人列為理想客戶）">
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {rel.hot.map((item) => (
-              <li key={item.name} className="flex flex-col gap-1 text-sm">
-                <span className="flex items-center gap-2">
-                  <NameChip name={item.name} photos={photos} href={memberHref(item.name)} />
-                  <span className="text-xs text-tb-faint">{item.n} 人</span>
-                </span>
-                <span className="text-xs text-tb-muted">{item.why}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <Card title="群集與小隊">
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {[...rel.clusters.map((c) => ({ title: `${c.code} ${c.title}`, core: c.core, guess: c.guess })), ...rel.triangles.map((t) => ({ title: t.name, core: t.who, guess: [] as string[] }))].map((group) => (
-              <li key={group.title} className="flex flex-col gap-1.5">
-                <span className="text-sm font-bold">{group.title}</span>
-                <span className="flex flex-wrap gap-1.5">
-                  {group.core.map((name) => (
-                    <NameChip key={name} name={name} photos={photos} href={memberHref(name)} />
-                  ))}
-                  {group.guess.map((name) => (
-                    <span key={name} className="opacity-60">
-                      <NameChip name={name} photos={photos} href={memberHref(name)} />
-                    </span>
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <Card title="跨圈的樞紐">
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {rel.hubs.map((hub) => (
-              <li key={hub.name} className="flex flex-wrap items-center gap-2 text-sm">
-                <NameChip name={hub.name} photos={photos} href={memberHref(hub.name)} />
-                <span className="text-xs text-tb-muted">{hub.spans.join('、')}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
+      <Card title="跨圈的樞紐">
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {rel.hubs.map((hub) => (
+            <li key={hub.name} className="flex flex-wrap items-center gap-2 text-sm">
+              <NameChip name={hub.name} photos={photos} href={memberHref(hub.name)} />
+              <span className="text-xs text-tb-muted">{hub.spans.join('、')}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
       <Card title="合作案例" aside={<span>{rel.cases.length} 件</span>}>
         <CasesList cases={rel.cases} photos={photos} memberHref={memberHref} />
       </Card>
+    </div>
+  );
+}
+
+function AvatarRow({ names, guess = [], photos, memberHref, size = 34 }: { names: string[]; guess?: string[]; photos: PhotoMap; memberHref: (name: string) => string; size?: number }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {names.map((name) => (
+        <Link key={name} href={memberHref(name)} title={name} className="rounded-full">
+          <Avatar name={name} photos={photos} size={size} />
+        </Link>
+      ))}
+      {guess.map((name) => (
+        <Link key={name} href={memberHref(name)} title={`${name}（推測）`} className="rounded-full border-2 border-dashed border-tb-faint opacity-60">
+          <Avatar name={name} photos={photos} size={size - 4} />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Leaders only: 群集與小隊. The two engines, the core squads and the contact-circle clusters. */
+export function ClustersView({ data, photos, memberHref }: { data: ChainData; photos: PhotoMap; memberHref: (name: string) => string }) {
+  const rel = data.relationships;
+  const count = (core: string[], guess: string[]) => `${core.length}${guess.length ? `＋${guess.length}` : ''} 人`;
+  return (
+    <div className="flex flex-col gap-4">
+      <Card title="兩大引擎" aside={<span>串連最密的兩群人</span>}>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {rel.engines.map((engine) => (
+            <div key={engine.name} className="flex flex-col gap-2 rounded-lg border border-tb-line p-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <b>{engine.name}</b>
+                <small className="text-tb-muted">{count(engine.core, engine.guess)}</small>
+              </div>
+              <AvatarRow names={engine.core} guess={engine.guess} photos={photos} memberHref={memberHref} />
+            </div>
+          ))}
+        </div>
+      </Card>
+      <Card title="核心小隊" aside={<span>彼此客戶高度重疊，最該互推</span>}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {rel.triangles.map((squad) => (
+            <div key={squad.name} className="flex flex-col gap-2 rounded-lg border border-tb-line p-3">
+              <b className="text-sm">{squad.name}</b>
+              <AvatarRow names={squad.who} photos={photos} memberHref={memberHref} />
+              <small className="text-tb-muted">{squad.who.join('、')}</small>
+            </div>
+          ))}
+        </div>
+      </Card>
+      <Card title="人脈圈群集" aside={<span>在找同一類引薦對象的人</span>}>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {rel.clusters.map((cluster) => (
+            <div key={cluster.code} className="flex flex-col gap-2 rounded-lg border border-tb-line p-3">
+              <div className="flex items-baseline gap-2">
+                <span className="font-mono text-xs text-tb-faint">{cluster.code}</span>
+                <b className="text-sm">{cluster.title.replace(/（.*?）/g, '')}</b>
+                <small className="ml-auto text-tb-muted">{count(cluster.core, cluster.guess)}</small>
+              </div>
+              <AvatarRow names={cluster.core} guess={cluster.guess} photos={photos} memberHref={memberHref} size={28} />
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/** Below the board. 全分會公共財 and 未編組 are business level; pairs and 最常被指名 only when `data` is given. */
+export function BoardExtras({
+  view,
+  data,
+  photos,
+  memberHref,
+}: {
+  view: ChainBusinessView;
+  data?: ChainData;
+  photos: PhotoMap;
+  memberHref?: (name: string) => string;
+}) {
+  const leaders = new Set(view.groups.map((group) => group.leader));
+  const loose = view.cards.filter(
+    (card) => card.subs.length === 0 && !leaders.has(card.name) && !view.subs.some((sub) => sub.leader === card.name || sub.members.includes(card.name)),
+  );
+  const faces = view.publicFaces;
+  const hot = data?.relationships.hot ?? [];
+  const top = Math.max(1, ...hot.map((item) => item.n));
+  return (
+    <div className="flex flex-col gap-4">
+      {loose.length > 0 ? (
+        <Card title="未編組" aside={<span>分組表尚未收錄</span>}>
+          <div className="flex flex-wrap gap-3">
+            {loose.map((card) => (
+              <span key={card.name} className="inline-flex items-center gap-1.5 text-sm">
+                <NameChip name={card.name} photos={photos} href={memberHref?.(card.name)} />
+                <span className="text-xs text-tb-muted">{card.industry}</span>
+              </span>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+      <div className={`grid grid-cols-1 gap-4 ${data ? 'lg:grid-cols-2' : ''}`}>
+        {data ? (
+          <Card title="建議先跑的一對一" aside={<span>金框＝新會員</span>}>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {data.relationships.pairs.map((pair, index) => (
+                <li key={index} className={`flex flex-wrap items-center gap-2 rounded-lg p-1.5 text-sm ${pair.isNew ? 'ring-1 ring-tb-gold' : ''}`}>
+                  {pair.who.map((name, i) => (
+                    <span key={name} className="inline-flex items-center gap-1.5">
+                      {i > 0 ? <span className="text-tb-faint">×</span> : null}
+                      <NameChip name={name} photos={photos} href={memberHref?.(name)} />
+                    </span>
+                  ))}
+                  <span className="text-xs text-tb-muted" title={pair.why}>
+                    {pair.why.split(/[；;]/)[0]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+        <div className="flex flex-col gap-4">
+          {data && hot.length > 0 ? (
+            <Card title="最常被指名" aside={<span>被其他會員列為引薦對象的次數</span>}>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {hot.map((item) => (
+                  <li key={item.name} className="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-sm" title={item.why}>
+                    <NameChip name={item.name} photos={photos} href={memberHref?.(item.name)} />
+                    <span className="h-2 overflow-hidden rounded-full bg-tb-surf2">
+                      <span className="block h-full rounded-full bg-tb-gold" style={{ width: `${(item.n / top) * 100}%` }} />
+                    </span>
+                    <b className="tabular-nums">{item.n}</b>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+          {faces.length > 0 ? (
+            <Card title="全分會公共財" aside={<span>每條鏈都會用到</span>}>
+              <div className="flex flex-wrap gap-4">
+                {faces.map((face) => (
+                  <span key={`${face.role}-${face.name}`} className="flex flex-col items-center gap-1 text-xs">
+                    <Avatar name={face.name} photos={photos} size={40} />
+                    <b>{face.name}</b>
+                    <span className="text-tb-muted">{face.role}</span>
+                  </span>
+                ))}
+              </div>
+            </Card>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

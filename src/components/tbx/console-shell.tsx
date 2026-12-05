@@ -14,6 +14,7 @@ import {
   Settings,
   Sparkles,
   Gauge,
+  Network,
   Users,
 } from 'lucide-react';
 import { NavLink } from '@/components/tbx/client';
@@ -26,6 +27,7 @@ const ITEMS: Array<{ href: string; label: string; icon: typeof House; exact?: bo
   { href: '/console/gifts', label: '禮物', icon: Gift },
   { href: '/console/members', label: '會員', icon: Users },
   { href: '/console/one-to-ones', label: '一對一', icon: Handshake },
+  { href: '/console/network', label: '產業鏈', icon: Network },
   { href: '/console/a-qi', label: '阿麒', icon: Bot, match: '/console/a-qi' },
   { href: '/console/reminders', label: '提醒', icon: BellRing },
   { href: '/console/ai', label: 'AI', icon: Sparkles },
