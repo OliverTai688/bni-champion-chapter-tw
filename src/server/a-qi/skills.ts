@@ -25,6 +25,8 @@ export const SKILL_IDS = [
   'self_service',
   'site_links',
   'my_card',
+  'industry_chain',
+  'chain_relationships',
 ] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
 
@@ -186,6 +188,25 @@ export const A_QI_SKILLS: readonly AQiSkill[] = [
     places: ['direct', 'website'],
     control: 'fixed',
     needs: '已綁定或已登入的夥伴本人',
+  },
+  {
+    id: 'industry_chain',
+    name: '產業鏈與事業名片',
+    summary: '查長冠軍產業鏈的分組、子鏈、串連劇本、缺口邀新，依行業找夥伴，讀夥伴的事業名片（服務介紹、理想客戶、想認識的行業）。不談夥伴之間的關係。',
+    trigger: '有人問某個行業找誰、分會有沒有做某某的、某位夥伴在做什麼、理想客戶是誰、產業鏈怎麼分',
+    tools: ['get_industry_chains', 'get_business_card'],
+    places: ['group', 'direct', 'studio', 'website'],
+    control: 'fixed',
+  },
+  {
+    id: 'chain_relationships',
+    name: '產業鏈關係與案例',
+    summary: '查夥伴之間的引薦、客戶重疊、人脈圈、合作案例、建議配對。只在工作室給在任領導團隊，和一對一工作台同一道門檻。',
+    trigger: '幹部問某位夥伴和誰有引薦或合作、誰的客戶重疊、建議誰跟誰合作',
+    tools: ['get_chain_relationships'],
+    places: ['studio'],
+    control: 'fixed',
+    needs: '在任領導團隊（含品牌成長）',
   },
 ];
 

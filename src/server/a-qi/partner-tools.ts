@@ -14,7 +14,8 @@ import { objectSchema, type AgentTool, type AgentToolContext } from '@/server/ag
  *   without that access (studio.ts).
  */
 
-export const PROFILE_TOOL_NAMES = ['get_partner_profile', 'suggest_one_to_one'] as const;
+/** Tools behind the profile gate. Studio answers that used any of them are masked for other viewers (studio.ts). */
+export const PROFILE_TOOL_NAMES = ['get_partner_profile', 'suggest_one_to_one', 'get_chain_relationships'] as const;
 
 const NO_ACCESS =
   '夥伴知識檔只開放給在任的領導團隊（含品牌成長）。發問的這位目前沒有權限，請說明這一點，請在任幹部發問或到一對一工作台查看。';

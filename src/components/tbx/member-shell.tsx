@@ -1,11 +1,12 @@
 'use client';
 
-import { CalendarDays, House, Sparkles, UserRound } from 'lucide-react';
+import { CalendarDays, House, Network, Sparkles, UserRound } from 'lucide-react';
 import { NavLink } from '@/components/tbx/client';
 
 const TABS = [
   { href: '/me', label: '今日', icon: House, exact: true },
   { href: '/me/events', label: '活動', icon: CalendarDays },
+  { href: '/me/chains', label: '產業鏈', icon: Network },
   { href: '/me/ai', label: 'AI', icon: Sparkles },
   { href: '/me/scorecard', label: '我的', icon: UserRound, match: '/me/scorecard' },
 ];

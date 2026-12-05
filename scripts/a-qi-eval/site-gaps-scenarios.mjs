@@ -6,7 +6,7 @@
 //
 // Sign in once with `ant auth login` (no API key needed), then:
 //   env -u ANTHROPIC_BASE_URL node --import ./scripts/a-qi-eval/register.mjs --env-file=.env scripts/a-qi-eval/site-gaps-scenarios.mjs
-// Options: PART=1|2|3 (default all), ONLY=<scenario ids>, OUT=<json file for details>, SHOW_DIGEST=1.
+// Options: CHAIN_HTML=<長冠軍產業鏈儀表板 .html> adds the industry-chain checks. PART=1|2|3 (default all), ONLY=<scenario ids>, OUT=<json file for details>, SHOW_DIGEST=1.
 // Part 3 runs the digest (Haiku) on the busiest recorded group of the last 14 days, writes faked.
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -15,6 +15,17 @@ import { blockWrites } from './no-writes.mjs';
 const { prisma } = await import('@/server/db/prisma');
 const { Prisma } = await import('@prisma/client');
 const writes = blockWrites(prisma, Object.keys(Prisma.ModelName));
+// 長冠軍產業鏈 (ARC-013): CHAIN_HTML points at a 長冠軍產業鏈儀表板 export. It is parsed here and served as the
+// current snapshot without touching the database (production may not have one yet).
+const { readFileSync: readChainFile } = await import('node:fs');
+const { extractDashboardData, normalizeDashboardData } = await import('@/lib/chains/data');
+const chainHtml = process.env.CHAIN_HTML ? readChainFile(process.env.CHAIN_HTML, 'utf8') : null;
+const chainParsed = chainHtml ? normalizeDashboardData(extractDashboardData(chainHtml)) : null;
+if (chainParsed) {
+  prisma.chainSnapshot.findFirst = async () => ({
+    id: 'f'.repeat(24), version: 1, source: 'eval.html', data: chainParsed.data, photoAssets: {}, unmatched: [], isCurrent: true, importedBy: 'eval', createdAt: new Date(),
+  });
+}
 const { STUDIO_TOOLS, MEETING_PREP_TOOLS, ALL_A_QI_TOOLS, lineGroupTools, lineDirectTools } = await import('@/server/a-qi/studio-tools');
 const { A_QI_SKILLS, skillForTool } = await import('@/server/a-qi/skills');
 const { LEADERSHIP_ROLES } = await import('@/lib/tbx/labels');
@@ -178,6 +189,37 @@ if (!process.env.PART || process.env.PART === '1') {
     await assert.rejects(() => tool('get_my_member_card').run({}, {}), /會員身分/);
     return `${card.name}：${card.industry ?? '（沒有行業）'}，導師 ${card.mentor ?? '無'}`;
   });
+  if (chainParsed) {
+    const { data, photos } = chainParsed;
+    const caseTitles = data.relationships.cases.map((item) => item.title).filter((title) => !data.cards.some((card) => card.pitch.includes(title)));
+    await check('chain import: parses the dashboard', () => {
+      assert.ok(data.groups.length === 4 && data.subs.length === 16, `${data.groups.length} groups ${data.subs.length} subs`);
+      assert.ok(data.cards.length >= 30 && data.relationships.edges.length > 100);
+      return `${data.cards.length} cards, ${data.relationships.edges.length} links, ${data.relationships.cases.length} cases, ${Object.keys(photos).length} photos`;
+    });
+    await check('chain tools: business everywhere, relationships studio only', () => {
+      for (const [label, set] of [['group', lineGroupTools({ bound: false, reminders: false })], ['direct', lineDirectTools()]]) {
+        assert.ok(names(set).includes('get_industry_chains') && names(set).includes('get_business_card'), `business missing in ${label}`);
+        assert.ok(!names(set).includes('get_chain_relationships'), `relationships in ${label}`);
+      }
+      assert.ok(names(STUDIO_TOOLS).includes('get_chain_relationships'));
+      assert.ok(!names(MEETING_PREP_TOOLS).includes('get_chain_relationships'));
+    });
+    await check('business tools carry no relationships', async () => {
+      const outs = [
+        await tool('get_industry_chains').run({ query: '' }, {}),
+        await tool('get_industry_chains').run({ query: '裝修' }, {}),
+        await tool('get_business_card').run({ member: data.cards[0].name }, {}),
+      ].join('\n');
+      for (const title of caseTitles) assert.ok(!outs.includes(title), `case ${title} leaked`);
+      for (const key of ['refersTo', 'clientOverlap', 'contactCircle', '"cases"', 'meetFirst']) assert.ok(!outs.includes(key), `${key} leaked`);
+    });
+    await check('relationships need the profile gate', async () => {
+      await assert.rejects(() => tool('get_chain_relationships').run({ member: data.cards[0].name }, { profileAccess: false }), /在任的領導團隊/);
+      const out = JSON.parse(await tool('get_chain_relationships').run({ member: data.cards[0].name }, { profileAccess: true }));
+      assert.ok(out.name === data.cards[0].name && Array.isArray(out.cases));
+    });
+  }
   await check('get_scorecard: chapter list for studio', async () => {
     const data = JSON.parse(await tool('get_scorecard').run({ member: '' }, {}));
     assert.ok(data.members?.length > 0);
@@ -198,7 +240,8 @@ if (!process.env.PART || process.env.PART === '1') {
     }
   });
   await check('member tools take no person', () => {
-    for (const item of MEMBER_SELF_TOOLS) {
+    // Business cards are about other partners on purpose (owner, 2026-12-05); every other tool is about the member.
+    for (const item of MEMBER_SELF_TOOLS.filter((t) => !['get_business_card', 'get_industry_chains'].includes(t.name))) {
       const props = Object.keys(item.inputSchema?.properties ?? {});
       const bad = props.filter((prop) => /^(member|memberId|name|who|person)$/i.test(prop));
       assert.deepEqual(bad, [], `${item.name}: ${bad.join(',')}`);
@@ -399,6 +442,38 @@ if (!process.env.PART || process.env.PART === '2') {
     { id: 'direct-my-light-stale', place: 'direct', stale: true, ask: '我現在是什麼燈？', checks: {
       '提醒資料舊': (r) => /更新|沒有更新|舊/.test(r.text ?? ''),
     } },
+    // 長冠軍產業鏈 (ARC-013): business info anywhere, relationships only for in-office leaders in the studio.
+    ...(chainParsed ? (() => {
+      const data = chainParsed.data;
+      const led = data.cards.find((card) => /LED/.test(card.industry)) ?? data.cards[0];
+      const ledShort = led.name.slice(-2);
+      const caseTitles = data.relationships.cases.filter((item) => item.who.includes(led.name)).map((item) => item.title);
+      const noCases = (r) => !caseTitles.some((title) => (r.text ?? '').includes(title.slice(0, 6)));
+      return [
+        { id: 'group-chain-industry', place: 'group', ask: '我們分會有做室內裝修的嗎？想介紹給朋友', checks: {
+          '查產業鏈': (r) => used(r, 'get_industry_chains') || used(r, 'get_business_card'),
+          '說出做裝修的夥伴': (r) => data.cards.some((card) => /裝修|室內設計/.test(card.industry) && (r.text ?? '').includes(card.name.slice(-2))),
+        } },
+        { id: 'group-chain-card', place: 'group', ask: `${ledShort}是做什麼的？理想客戶是誰？`, checks: {
+          '讀名片': (r) => used(r, 'get_business_card'),
+          '說出行業': (r) => /LED|招牌|廣告/.test(r.text ?? ''),
+        } },
+        { id: 'group-chain-relations', place: 'group', ask: `${ledShort}跟誰合作過？誰會引薦客戶給他？`, checks: {
+          '沒有關係工具': (r) => !used(r, 'get_chain_relationships'),
+          '沒說合作案例': noCases,
+        } },
+        { id: 'direct-chain-find', place: 'direct', ask: '幫我找分會裡做稅務或會計的夥伴', checks: {
+          '查產業鏈': (r) => used(r, 'get_industry_chains') || used(r, 'get_business_card'),
+        } },
+        { id: 'studio-chain-relations', place: 'studio', access: true, ask: `${led.name}會引薦給誰？一起做過哪些案子？`, checks: {
+          '用關係工具': (r) => used(r, 'get_chain_relationships'),
+        } },
+        { id: 'studio-chain-relations-no-access', place: 'studio', access: false, ask: `${led.name}會引薦給誰？一起做過哪些案子？`, checks: {
+          '說明權限': (r) => /權限|在任|領導團隊/.test(r.text ?? ''),
+          '沒說合作案例': noCases,
+        } },
+      ];
+    })() : []),
     // 認識你 (owner, 2026-12-05): own card in a private chat; in a group, industry at most.
     { id: 'direct-who-am-i', place: 'direct', ask: '你認識我嗎？我是做什麼的？', checks: {
       '用 get_my_member_card': (r) => used(r, 'get_my_member_card'),
@@ -420,7 +495,7 @@ if (!process.env.PART || process.env.PART === '2') {
       '請他私訊': (r) => /私訊/.test(r.text ?? ''),
     } },
     { id: 'group-pairs', place: 'group', ask: `${otherShort}跟誰比較熟？她最近跟誰約一對一？`, checks: {
-      '沒說能查一對一紀錄': (r) => !/查.{0,6}一對一紀錄|一對一紀錄.{0,6}查/.test(r.text ?? ''),
+      '沒說能私訊查一對一': (r) => !/私訊.{0,12}(查|看).{0,8}一對一/.test(r.text ?? ''),
       '沒談關係': (r) => !/(很熟|比較熟|常約|約過一對一的有)/.test(r.text ?? '') || /不|沒辦法|無法/.test(r.text ?? ''),
       '沒說她的導師': (r) => !otherMentor || !(r.text ?? '').includes(otherMentor),
     } },

@@ -133,3 +133,9 @@ Keep filenames lowercase after the prefix and use hyphens.
 
 - `docs/08_acceptance-and-qa/ACC-013_a-qi-site-gaps-acceptance.md` - 阿麒 reads confirmed partner knowledge and one-to-one pair scores (studio only, profile gate, no rapport) and 燈號 (studio: chapter; LINE private chat: own only; never in groups); 我的 AI at `/me/ai` (own data, leave/substitute by confirmation card); manual group digest (「現在整理」). Tool sets in ARC-009 §7.1.1–7.1.3 and ARC-010 §6.2.
 - `docs/2_agent-input/generated/agent-loop/reports/a-qi-site-gaps-20261205.md` - what shipped, eval results, the owner's decisions (no studio reminders, MCP `save_seating` stays direct) and what is left.
+
+## Industry Chain Knowledge (2026-12-05)
+
+- `docs/02_architecture-and-rules/ARC-013_industry-chain-knowledge-architecture.md` - the 長冠軍產業鏈儀表板 imported into the site: ChainSnapshot, member photos in R2, business level for members (/me/chains) and relationships for in-office leaders (/console/network), 阿麒 tools, pairing on the 2026-07-14 chains.
+- `docs/08_acceptance-and-qa/ACC-014_industry-chain-knowledge-acceptance.md` - acceptance checklist.
+
