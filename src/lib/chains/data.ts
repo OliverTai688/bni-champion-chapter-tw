@@ -85,6 +85,8 @@ export interface ChainCase {
   who: string[];
   level: string;
   external: string[];
+  /** Which part of the case each person worked on, e.g. { 黎士銓: ['餐飲業服務鏈'] }. Older imports have none. */
+  segments?: Record<string, string[]>;
 }
 
 export interface ChainRelationships {
@@ -220,7 +222,12 @@ export function normalizeDashboardData(raw: unknown): { data: ChainData; photos:
     }),
     cases: arr(root.cases).map((item) => {
       const row = obj(item);
-      return { code: str(row.code, 10), title: str(row.title, 120), who: strs(row.who, 40), level: str(row.level, 20), external: strs(row.ext, 40) };
+      const segments: Record<string, string[]> = {};
+      for (const [name, parts] of Object.entries(obj(row.seg))) {
+        const list = strs(parts, 40);
+        if (name && list.length > 0) segments[str(name, 40)] = list;
+      }
+      return { code: str(row.code, 10), title: str(row.title, 120), who: strs(row.who, 40), level: str(row.level, 20), external: strs(row.ext, 40), segments };
     }),
     pairs: arr(root.pairs).map((item) => {
       const row = obj(item);
@@ -301,10 +308,19 @@ export interface ChainBusinessView {
   playbooks: ChainPlaybook[];
   waves: RecruitWave[];
   cards: BusinessCard[];
+  /** 全分會公共財: the go-to person for a role every chain needs (品牌, 法律…). A role, not a relationship. */
+  publicFaces: Array<{ role: string; name: string }>;
 }
 
 export function businessView(data: ChainData): ChainBusinessView {
-  return { groups: data.groups, subs: data.subs, playbooks: data.playbooks, waves: data.waves, cards: data.cards };
+  return {
+    groups: data.groups,
+    subs: data.subs,
+    playbooks: data.playbooks,
+    waves: data.waves,
+    cards: data.cards,
+    publicFaces: data.relationships.publicFaces,
+  };
 }
 
 /** Everything one person is connected to, for the leaders' member view. */
