@@ -906,3 +906,20 @@ model ReminderDelivery {
   @@unique([recipient, slotKey])
   @@index([createdAt])
 }
+
+// 長冠軍產業鏈 knowledge (ARC-013): one row per import of the 長冠軍產業鏈儀表板. The newest isCurrent row is
+// used. `data` holds ChainData (src/lib/chains/data.ts): the business level every member may see, and the
+// relationships only in-office leaders see. Member photos are Assets (purpose member_photo), mapped by name.
+model ChainSnapshot {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  version     Int
+  source      String // file name
+  data        Json
+  // { [memberName]: assetId }
+  photoAssets Json?
+  // Names in the file that match no member in the roster.
+  unmatched   String[]
+  isCurrent   Boolean  @default(false)
+  importedBy  String
+  createdAt   DateTime @default(now())
+}

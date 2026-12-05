@@ -6,6 +6,7 @@ import { getMemberSeat } from '@/server/tbx/check-in-service';
 import { getEventByKey, listUpcomingEvents, upcomingThursdays } from '@/server/tbx/events';
 import { DIRECT_SCORECARD_TOOLS } from '@/server/a-qi/scorecard-tools';
 import { siteLinksTool } from '@/server/a-qi/site-links';
+import { CHAIN_BUSINESS_TOOLS } from '@/server/a-qi/chain-knowledge-tools';
 import { currentTimeTool, objectSchema, type AgentTool, type AgentToolContext } from '@/server/agent/tools';
 
 /**
@@ -198,4 +199,4 @@ export const myMemberCardTool: AgentTool = {
   },
 };
 
-export const MEMBER_SELF_TOOLS: AgentTool[] = [currentTimeTool, siteLinksTool, myMemberCardTool, listMyEventsTool, getMySeatTool, proposeAttendanceTool, ...DIRECT_SCORECARD_TOOLS];
+export const MEMBER_SELF_TOOLS: AgentTool[] = [currentTimeTool, siteLinksTool, myMemberCardTool, ...CHAIN_BUSINESS_TOOLS, listMyEventsTool, getMySeatTool, proposeAttendanceTool, ...DIRECT_SCORECARD_TOOLS];

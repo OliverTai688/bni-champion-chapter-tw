@@ -5,6 +5,7 @@ import { DEFAULT_INDUSTRY_CHAINS } from '@/lib/industry-chains';
 import type { Partner, PartnerProfile, PartnerSignals, ProfileBusiness, ProfileGains, ProfileRapport } from '@/lib/one-to-one/score';
 import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
+import { chainMembership } from '@/server/chains/store';
 
 // Read model for the one-to-one workbench (ARC-010 §5). Leaders only: callers check getProfileAccess() first.
 
@@ -142,9 +143,13 @@ export async function loadPartners(options: LoadPartnersOptions = {}): Promise<P
       })
     : [];
 
-  const chainsByName = new Map<string, string[]>();
-  for (const chain of DEFAULT_INDUSTRY_CHAINS) {
-    for (const name of chain.members) chainsByName.set(name, [...(chainsByName.get(name) ?? []), chain.name]);
+  // The imported 長冠軍產業鏈 (ARC-013) when there is one, else the version shipped with the site.
+  let chainsByName = await chainMembership();
+  if (!chainsByName) {
+    chainsByName = new Map<string, string[]>();
+    for (const chain of DEFAULT_INDUSTRY_CHAINS) {
+      for (const name of chain.members) chainsByName.set(name, [...(chainsByName.get(name) ?? []), `${chain.id} ${chain.name}`]);
+    }
   }
 
   return members.map((m) => {

@@ -23,6 +23,7 @@ import { PARTNER_TOOLS } from '@/server/a-qi/partner-tools';
 import { DIRECT_SCORECARD_TOOLS, STUDIO_SCORECARD_TOOLS } from '@/server/a-qi/scorecard-tools';
 import { MEMBER_SELF_TOOLS, myMemberCardTool } from '@/server/a-qi/member-tools';
 import { siteLinksTool } from '@/server/a-qi/site-links';
+import { CHAIN_BUSINESS_TOOLS, CHAIN_RELATIONSHIP_TOOLS } from '@/server/a-qi/chain-knowledge-tools';
 import { chainForDate, seatingNotesFor } from '@/server/a-qi/talent-chain';
 import { DIGEST_KINDS, DIGEST_KIND_LABEL, digestNotesFor, type DigestKind } from '@/server/a-qi/digest';
 import { A_QI_ADD_FRIEND_URL } from '@/lib/line-client';
@@ -501,6 +502,7 @@ const listGroupNotesTool: AgentTool = {
 const SHARED_TOOLS: AgentTool[] = [
   currentTimeTool,
   siteLinksTool,
+  ...CHAIN_BUSINESS_TOOLS,
   listEventsTool,
   seatingContextTool,
   listGroupsTool,
@@ -520,7 +522,7 @@ const SHARED_TOOLS: AgentTool[] = [
  * 阿麒工作室. On top of the shared tools: partner knowledge (needs context.profileAccess) and the chapter's
  * 燈號. These are studio only; adding a tool here never puts it in a LINE group.
  */
-export const STUDIO_TOOLS: AgentTool[] = [...SHARED_TOOLS, listGroupNotesTool, ...PARTNER_TOOLS, ...STUDIO_SCORECARD_TOOLS];
+export const STUDIO_TOOLS: AgentTool[] = [...SHARED_TOOLS, listGroupNotesTool, ...PARTNER_TOOLS, ...CHAIN_RELATIONSHIP_TOOLS, ...STUDIO_SCORECARD_TOOLS];
 
 /** Meeting prep runs on a schedule with no leader asking, so no partner knowledge and no 燈號. */
 export const MEETING_PREP_TOOLS: AgentTool[] = SHARED_TOOLS;
@@ -541,7 +543,7 @@ export function lineGroupTools(options: { bound: boolean; reminders: boolean; to
 
 /** A private chat with 阿麒: reminders (PRD-008), the member's own 燈號 and card, site links, plus the clock. */
 export function lineDirectTools() {
-  return [currentTimeTool, siteLinksTool, myMemberCardTool, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS];
+  return [currentTimeTool, siteLinksTool, myMemberCardTool, ...CHAIN_BUSINESS_TOOLS, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS];
 }
 
 /** Every tool 阿麒 has anywhere, for the skills page and the SKILL.md export. */

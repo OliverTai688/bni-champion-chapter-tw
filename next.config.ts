@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    serverActions: {
+      // The 長冠軍產業鏈儀表板 export is about 1 MB with member photos (ARC-013).
+      bodySizeLimit: "4mb",
+    },
+  },
   // The seating playbook is read at run time by the AI seating API and 阿麒 (ARC-009 §6).
   outputFileTracingIncludes: {
     "/api/mcp": ["./docs/02_architecture-and-rules/seating-playbook.md"],

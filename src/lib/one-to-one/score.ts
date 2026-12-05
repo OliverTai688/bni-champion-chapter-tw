@@ -158,7 +158,7 @@ export function scorePair(a: Partner, b: Partner, today: Date) {
   }
 
   const chains = a.chains.filter((chain) => b.chains.includes(chain));
-  if (chains.length) reasons.push({ points: WEIGHTS.chain, text: `同一條產業服務鍊：${chains.join('、')}`, source: '分會產業服務鍊（2026-02-28 第 1.1 版）' });
+  if (chains.length) reasons.push({ points: WEIGHTS.chain, text: `同一條產業服務鍊：${chains.join('、')}`, source: '分會產業服務鍊（2026-07-14 版）' });
 
   if (isNewbie(a, today) || isNewbie(b, today)) {
     const who = [a, b].filter((p) => isNewbie(p, today)).map((p) => p.name).join('、');
