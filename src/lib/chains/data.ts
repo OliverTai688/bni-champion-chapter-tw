@@ -116,7 +116,7 @@ export const EDGE_TYPE_LABEL: Record<EdgeType, string> = {
   contact_circle: '人脈圈相通',
 };
 
-const STATE_LABEL: Record<string, string> = { ok: '運作中', warn: '需要調整', bad: '待補強' };
+const STATE_LABEL: Record<string, string> = { ok: '運作中', warn: '人少或沒有組長', bad: '需要調整', idle: '未定案' };
 const EDGE_TYPES: Record<string, EdgeType> = { '我→他': 'refers_to', '他→我': 'referred_by', 客戶重疊: 'client_overlap', 人脈圈: 'contact_circle' };
 
 // ---------------------------------------------------------------------------
