@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/server/db/prisma';
 import { isGroupCategory } from '@/server/a-qi/groups';
+import { DIGEST_KINDS, digestGroup } from '@/server/a-qi/digest';
 import { announceRecording, deleteChatMessages, refreshChatSummary } from '@/server/line/archive';
 import { fail, isObjectId, ok, text, type ActionState } from '@/server/tbx/action';
 import { logOperation } from '@/server/tbx/log';
@@ -139,6 +140,51 @@ export async function deleteGroupMessagesAction(_prev: ActionState, formData: Fo
     });
     refresh(chat.id);
     return ok(`已刪除 ${count} 則訊息和檔案。`);
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** 現在整理 (ARC-009 §5.1, manual first): 阿麒 reads this group's new messages with the small model. */
+export async function digestGroupAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const viewer = await requireLeader();
+    const chat = await loadGroup(formData);
+    const result = await digestGroup(chat.id, viewer.leaderName || '幹部');
+    refresh(chat.id);
+    revalidatePath('/console/a-qi');
+    if (result.status === 'nothing_new') return ok('沒有新的訊息要整理。');
+    if (result.status === 'failed') throw new Error(result.message);
+    const more = result.remaining > 0 ? `還有 ${result.remaining} 則沒讀，再按一次繼續。` : '';
+    return ok(`讀了 ${result.read} 則：新事項 ${result.created} 則、更新 ${result.updated} 則。${more}`);
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** A leader confirms or dismisses a note the digest found. Only digest kinds; the talent chain has its own page. */
+export async function setDigestNoteStatusAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const viewer = await requireLeader();
+    const id = text(formData, 'noteId');
+    const status = text(formData, 'status');
+    if (!isObjectId(id)) throw new Error('找不到這則事項。');
+    if (status !== 'confirmed' && status !== 'dismissed' && status !== 'pending') throw new Error('狀態不正確。');
+    const note = await prisma.agentNote.findFirst({ where: { id, kind: { in: [...DIGEST_KINDS] } } });
+    if (!note) throw new Error('找不到這則事項。');
+    const who = viewer.leaderName || '幹部';
+    const history = Array.isArray(note.history) ? note.history : [];
+    await prisma.agentNote.update({
+      where: { id },
+      data: {
+        status,
+        reviewedBy: status === 'pending' ? null : who,
+        reviewedAt: status === 'pending' ? null : new Date(),
+        history: [...history, { at: new Date().toISOString(), by: who, action: status }],
+      },
+    });
+    if (note.chatId) refresh(note.chatId);
+    return ok(status === 'confirmed' ? '已確認。' : status === 'dismissed' ? '已標成不採用。' : '已改回待確認。');
   } catch (error) {
     return fail(error);
   }

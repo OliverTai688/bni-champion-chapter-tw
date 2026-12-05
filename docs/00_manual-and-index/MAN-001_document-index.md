@@ -131,5 +131,5 @@ Keep filenames lowercase after the prefix and use hyphens.
 
 ## A-Qi Site Gaps (2026-12-05)
 
-- `docs/08_acceptance-and-qa/ACC-013_a-qi-site-gaps-acceptance.md` - 阿麒 reads confirmed partner knowledge and one-to-one pair scores (studio only, profile gate, no rapport) and 燈號 (studio: chapter; LINE private chat: own only; never in groups). Tool sets in ARC-009 §7.1.1 and ARC-010 §6.2.
-- `docs/2_agent-input/generated/agent-loop/reports/a-qi-site-gaps-20261205.md` - what shipped, eval results, and the open questions for the owner (studio reminders, MCP `save_seating`, `/me/ai`, digest schedule).
+- `docs/08_acceptance-and-qa/ACC-013_a-qi-site-gaps-acceptance.md` - 阿麒 reads confirmed partner knowledge and one-to-one pair scores (studio only, profile gate, no rapport) and 燈號 (studio: chapter; LINE private chat: own only; never in groups); 我的 AI at `/me/ai` (own data, leave/substitute by confirmation card); manual group digest (「現在整理」). Tool sets in ARC-009 §7.1.1–7.1.3 and ARC-010 §6.2.
+- `docs/2_agent-input/generated/agent-loop/reports/a-qi-site-gaps-20261205.md` - what shipped, eval results, the owner's decisions (no studio reminders, MCP `save_seating` stays direct) and what is left.

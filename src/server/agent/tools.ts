@@ -45,6 +45,8 @@ export interface AgentToolContext {
    * Set by the studio server action only; the partner knowledge tools refuse without it.
    */
   profileAccess?: boolean;
+  /** Set by propose_attendance on 我的 AI: confirmation cards to show under the answer. */
+  proposedNoteIds?: string[];
   /** Set when an unbound person's instruction was recorded: the reply ends with the binding link (PRD-009 R4.3). */
   bindingHint?: boolean;
 }

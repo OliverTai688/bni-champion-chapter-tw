@@ -9,6 +9,7 @@ import {
   A_QI_SKILLS,
   SKILL_PLACE_LABEL,
   STUDIO_PLACE,
+  WEBSITE_PLACE,
   TRACKING_START,
   isSkillOn,
   loadSkillUsage,
@@ -87,6 +88,7 @@ function SkillCard({ skill, chats, byPlace }: { skill: AQiSkill; chats: Chat[]; 
   const extraRows = [
     skill.places.includes('studio') ? { key: STUDIO_PLACE, label: SKILL_PLACE_LABEL.studio, usage: byPlace.get(STUDIO_PLACE) ?? NO_USAGE } : null,
     skill.places.includes('direct') ? { key: DIRECT_PLACE, label: '私訊（所有夥伴合計）', usage: direct } : null,
+    skill.places.includes('website') ? { key: WEBSITE_PLACE, label: '我的 AI（所有夥伴合計）', usage: byPlace.get(WEBSITE_PLACE) ?? NO_USAGE } : null,
   ].filter((row): row is NonNullable<typeof row> => Boolean(row));
   const usedIn = groups.filter((chat) => byPlace.has(chat.id)).length;
 
@@ -328,6 +330,7 @@ export default async function AQiSkillsPage({ searchParams }: { searchParams: Se
       })),
     { key: STUDIO_PLACE, label: SKILL_PLACE_LABEL.studio },
     { key: DIRECT_PLACE, label: '私訊（所有夥伴合計）' },
+    { key: WEBSITE_PLACE, label: '我的 AI（所有夥伴合計）' },
   ];
   const showsEstimates = !period || period.since < TRACKING_START;
   const periodLabel = period ? period.label : '全部';

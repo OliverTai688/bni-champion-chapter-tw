@@ -5,7 +5,7 @@ import 'server-only';
  * nothing here is a secret except ANTHROPIC_API_KEY, which is only checked for presence.
  */
 
-export type AgentJob = 'digest' | 'meeting_prep' | 'studio_reply' | 'line_reply' | 'check';
+export type AgentJob = 'digest' | 'meeting_prep' | 'studio_reply' | 'line_reply' | 'member_reply' | 'check';
 export type AgentTrigger = 'cron' | 'leader' | 'webhook';
 export type AgentProviderName = 'anthropic' | 'fake';
 
@@ -83,9 +83,9 @@ export function getAgentConfig(): AgentConfig {
   };
 }
 
-/** Members' LINE chat spends the chat share; everything else is leaders' work. Callers may say otherwise. */
+/** Members' LINE chat and 我的 AI spend the chat share; everything else is leaders' work. Callers may say otherwise. */
 export function defaultPoolForJob(job: AgentJob): BudgetPool {
-  return job === 'line_reply' ? 'chat' : 'admin';
+  return job === 'line_reply' || job === 'member_reply' ? 'chat' : 'admin';
 }
 
 /** Reading group messages uses the small model; everything else uses the studio model. */

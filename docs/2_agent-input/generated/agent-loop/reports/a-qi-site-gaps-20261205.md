@@ -1,4 +1,4 @@
-# 阿麒和網站的資料斷層：夥伴知識、燈號（2026-12-05）
+# 阿麒和網站的資料斷層：夥伴知識、燈號、我的 AI、讀群組（2026-12-05）
 
 驗收：`docs/08_acceptance-and-qa/ACC-013_a-qi-site-gaps-acceptance.md`
 
@@ -52,33 +52,45 @@
 - `MemberProfile`：30 份都是 `draft`，沒有 `confirmed`。品牌顧問確認之前，配對工具只會用產業服務鍊和新會員兩項，阿麒會說明這一點。
 - PALMS：1 期已確認（2026 年 9 月），燈號規則還是預設示意版。
 
-## 要 Owner 決定的事
+## Owner 的決定（2026-12-05）
 
-1. 工作室的提醒（這批沒做）
-   - 現在的提醒建立就生效（PRD-008 Q5），沒有確認步驟。
-   - 提醒一定掛在某個 LINE 聊天室（`Reminder.chatId` 必填），工作室沒有。
-   - 選項：
-     - A. 工作室建立的提醒先存成「待確認」，幹部在提醒頁或回覆上按確認才開始排程。要加狀態，並指定掛在哪個群組或負責人的私訊。
-     - B. 工作室不建立提醒，只改提示，請幹部在 LINE @阿麒 或到提醒頁新增（現狀）。
-2. MCP `save_seating` 直接寫正式座位表，沒有走「草稿 → 採用」。要不要改成存成 `AgentDraft`，由幹部採用？
-3. `/me/ai` 會員自助入口：提案如下，先不實作。
-4. digest（讀群組）排程：提案如下，先不實作。
+1. 工作室的提醒：選 B，工作室不建立提醒，維持到提醒頁新增或在 LINE @阿麒。程式不改。
+2. MCP `save_seating`：照舊直接寫正式座位表。程式不改。
+3. `/me/ai` 和 digest：可以實作，做法見下一節。
 
-### 提案：`/me/ai` 會員自助入口
+## 第二批：我的 AI、讀群組（手動）
 
-- 會做的事：請假、找代理、查自己的座位、查自己的燈號，一句話說完，送出前讓會員確認。
-- 資料範圍：只用 `requireMember()` 的會員本人。工具組是新的 `member_self`：`get_my_scorecard`、查自己的座位、建立請假或代理的草稿。請假和代理一律先顯示確認卡，會員按下才寫入。
-- 費用：每則約 US$0.01–0.03（Sonnet）或 US$0.001–0.003（Haiku）。計入 `chat` 預算池，受 US$35 的聊天上限限制。
-- 替代做法：LINE 私訊已經能查燈號和提醒。`/me/ai` 可以先做成「打開 LINE 私訊阿麒」的按鈕，不花模型費用。
+### 網站「我的 AI」（`/me/ai`）
 
-### 提案：digest（讀群組）排程
+- 會員登入網站後跟阿麒說「下週四我要請假」「12/10 找王小明代理」「我坐哪」「我的燈號」。
+- 對話串是 `member:<memberId>`，只有本人看得到。AgentRun 的 job 是 `member_reply`，算聊天預算；有幹部任期的人算行政預算。
+- 工具組 `MEMBER_SELF_TOOLS` 有 `list_my_events`、`get_my_seat`、`get_my_scorecard`、`propose_attendance`，全部只用 session 的會員，不接受姓名。
+- 請假和代理只做確認卡（`AgentNote`，kind `member_intent`）。會員按「確認送出」，server action 才走和請假表單相同的 `registerIntent()`，並寫操作紀錄。卡片要是本人的、24 小時內有效。
+- 技能頁多一個地點「我的 AI（所有夥伴合計）」，新技能是 `self_service`。
 
-- ARC-009 §5.1 設計好但沒有排程（`vercel.json` 只有 meeting-prep 和 reminders）。現在接龍和座位交代是 webhook 收到時直接解析，不需要 digest。
-- 每小時跑一次、每次讀最多 200 則，用 Haiku 5.5 一個月大約 US$3–8，視群組訊息量而定。上線前要確認 Vercel 方案的 cron 次數。
-- 建議：先做「幹部按『現在整理』」的手動版本，跑兩週看事項品質和費用，再決定要不要排程。
+### 讀群組（digest），手動版
+
+- 群組頁新增「阿麒整理的事項」，按「現在整理」：
+  - 阿麒用 Haiku 讀還沒讀過的文字訊息，第一次讀 14 天，一次最多 200 則。
+  - 整理出請假、代理、值日、新夥伴、代理職務、需求，也推測群組用途。
+- 伺服器檢查種類、來源訊息、會員，並遮蔽聯絡方式。事項一律待確認，幹部按「確認」或「不採用」。
+- 座位草稿的 `get_seating_context` 會帶上這場的事項；工作室多一支 `list_group_notes`；有新東西時在交流區發一則觀察。
+- 還沒有排程。先手動跑兩週，看品質和費用再決定。
+- 實測：最活躍的群組，讀 139 則、整理出 7 則事項，US$0.002。
+
+### 第二批改的檔案
+
+- 新增：`src/server/a-qi/member-tools.ts`、`member-ai.ts`、`digest.ts`、`src/app/(member)/me/ai/actions.ts`
+- 改：
+  - `src/app/(member)/me/ai/page.tsx`
+  - `src/app/(console)/console/a-qi/groups/actions.ts`、`groups/[chatId]/page.tsx`、`skills/page.tsx`
+  - `src/server/a-qi/studio-tools.ts`、`skills.ts`、`past-actions.ts`、`scorecard-tools.ts`
+  - `src/server/agent/config.ts`、`runs.ts`、`tools.ts`
+- 資料庫結構沒變：確認卡和事項都用既有的 `AgentNote`，不需要 `prisma db push`。
 
 ## 建議的下一步
 
-1. 合併、部署，照 ACC-013 §4 在正式站工作室各問一題配對和燈號。
-2. 請品牌顧問在一對一工作台確認幾份知識檔，配對建議才會用到人脈圈和客戶。
-3. Owner 回覆上面四件事。
+1. 合併 PR #4 部署，照 ACC-013 §7 在正式站工作室各問一題配對和燈號。
+2. 在正式站試 `/me/ai` 請假再取消（ACC-013 5.6），在一個群組按「現在整理」（6.3）。
+3. 請品牌顧問確認幾份知識檔，配對建議才會用到人脈圈和客戶。
+4. digest 手動跑兩週後，決定要不要排程（ARC-009 §5.4）。

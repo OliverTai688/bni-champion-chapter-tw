@@ -118,7 +118,8 @@ const myScorecardTool: AgentTool = {
     // Only the bound member of this private chat; the tool takes no name on purpose.
     if (!context.memberId) throw new Error('要先綁定會員身分，才能查自己的燈號。');
     const card = await getMemberScorecard(context.memberId);
-    const page = context.origin ? liffLink(context.origin, '/me/scorecard') : null;
+    // LINE links open in LIFF; on the website (no origin) the page path is enough.
+    const page = context.origin ? liffLink(context.origin, '/me/scorecard') : '/me/scorecard';
     if (card.state === 'no-data') return JSON.stringify({ data: false, note: '分會還沒有確認過的 PALMS 資料。', page });
     if (card.state === 'no-rows') return JSON.stringify({ data: false, note: `最新一期（${card.latestLabel}）的 PALMS 裡沒有你的資料，可以請幹部確認。`, page });
     return JSON.stringify({
