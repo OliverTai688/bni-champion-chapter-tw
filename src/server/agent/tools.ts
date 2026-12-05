@@ -18,6 +18,8 @@ export interface AgentToolContext {
   sourcePostId?: string | null;
   /** Site origin, for absolute links in LINE answers. */
   origin?: string | null;
+  /** Site origin for answers read on the website (studio, 我的 AI): plain links, no LIFF. */
+  siteOrigin?: string | null;
   /** Set by runAgent: the AgentRun this work is recorded in. */
   runId?: string | null;
   /** Drafts saved during this run, filled by the draft tools so the reply can link to them. */

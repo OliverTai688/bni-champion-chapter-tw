@@ -265,6 +265,8 @@ model AgentRun {
 - 燈號只在幹部上傳 PALMS 時更新（BNI Connect 沒有 API）。兩支燈號工具都帶 `freshness`（`getPalmsFreshness()`：資料到哪天、幾天前）；超過 45 天或是期中檔案時附提醒，阿麒照著說。匯出方式：BNI Connect → 報告 → 分會 → PALMS概要報告，一個月一期，要勾「顯示已放棄會員」，否則總數核對不過。私訊裡含「燈號、綠燈、升燈、PALMS」等字的訊息交給阿麒（`src/server/line/events.ts`）。
 - 交流區是 `getLeaderAccess()` 共用的，比知識檔的門檻寬。用了知識檔工具的回覆（看 `AgentRun.toolNames`），對沒有 `getProfileAccess()` 的人顯示成「只有在任的領導團隊看得到」，也不放進他們發問時阿麒讀的對話紀錄。
 
+- 網站頁面連結：`get_site_links`（`src/server/a-qi/site-links.ts`，`SITE_PAGES` 一份清單）在群組、私訊、工作室、我的 AI 都有。群組不給幹部頁。LINE 裡用 LIFF 連結；網站上用請求的網址（`requestOrigin()`，`AgentToolContext.siteOrigin`）。新增頁面時記得加進 `SITE_PAGES`。
+
 #### 7.1.2 網站「我的 AI」（`/me/ai`，2026-12-05，ACC-013 §5）
 
 - 會員登入網站後和阿麒一對一，對話串 `member:<memberId>`，只有本人的頁面讀得到。`AgentRun.job` 是 `member_reply`，算 `chat` 預算池（有幹部任期的算 `admin`）。

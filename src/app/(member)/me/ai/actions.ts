@@ -8,6 +8,7 @@ import { fail, isObjectId, ok, text, type ActionState } from '@/server/tbx/actio
 import { ensureWeeklyEvent, getEventByKey } from '@/server/tbx/events';
 import { logOperation } from '@/server/tbx/log';
 import { registerIntent, type IntentChoice } from '@/server/tbx/participation';
+import { requestOrigin } from '@/server/tbx/site-origin';
 import { requireMember } from '@/server/tbx/viewer';
 
 /** A confirmation card stays usable for a day; after that the member asks again. */
@@ -20,7 +21,7 @@ export async function askAQiAction(_prev: ActionState, formData: FormData): Prom
     const message = text(formData, 'message');
     if (!message) throw new Error('請輸入要問阿麒的事。');
     if (message.length > MAX_MEMBER_MESSAGE) throw new Error(`請在 ${MAX_MEMBER_MESSAGE} 字以內。`);
-    await answerMemberOnSite({ memberId: viewer.member.id, memberName: viewer.member.displayName, text: message });
+    await answerMemberOnSite({ memberId: viewer.member.id, memberName: viewer.member.displayName, text: message, siteOrigin: await requestOrigin() });
     revalidatePath('/me/ai');
     return ok('');
   } catch (error) {

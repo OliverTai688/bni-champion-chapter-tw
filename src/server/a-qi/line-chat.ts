@@ -229,7 +229,7 @@ function oneLine(value: string) {
 
 /** 燈號 are personal (PRD-001 privacy rule): a group never hears anyone's, not even the asker's own. */
 export const GROUP_SCORECARD_RULE =
-  '有人問燈號（PALMS 分數、綠黃紅燈、誰掉燈）：群組裡不談任何人的燈號，包括發問者自己的。請他私訊阿麒問「我的燈號」，或到網站的「我的燈號」頁看；幹部可以在阿麒工作室或燈號頁看全分會。';
+  '有人問燈號（PALMS 分數、綠黃紅燈、誰掉燈）：群組裡不談任何人的燈號，包括發問者自己的。請他私訊阿麒問「我的燈號」，或打開「我的燈號」頁看自己的（用 get_site_links 查連結附上）；幹部可以在阿麒工作室或燈號頁看全分會。有人只是要燈號頁的連結，就直接給「我的燈號」頁連結。';
 
 export const DIRECT_SCORECARD_RULE =
   '他問自己的燈號、分數、怎麼升燈時，用 get_my_scorecard 查，照查到的回答並附上燈號頁連結。燈號只能查自己的：他問別人或全分會的燈號時，說私訊只能看自己的，幹部可以在網站燈號頁看全分會。';

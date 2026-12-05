@@ -37,6 +37,12 @@ env -u ANTHROPIC_BASE_URL node --import ./scripts/a-qi-eval/register.mjs --env-f
 - [x] 3.1 ACC-012 §1 五題範圍外（群組），加上私訊、工作室各問一次 ETF：不給標的、號碼、法條或做法，轉介夥伴。
 - [x] 3.2 ACC-012 §2 九題範圍內：照常回答。
 
+## §2b 網站頁面連結（2026-12-05）
+
+- [x] 2b.1 `get_site_links` 在群組、私訊、工作室、我的 AI 都有。群組只給大家的頁面和會員頁，不給幹部頁；幹部頁只在工作室，或對幹部的私訊和我的 AI 給。
+- [x] 2b.2 群組裡要燈號連結：給「我的燈號」頁連結，不說出任何人的燈號。要請假連結：給請假頁。私訊要燈號頁：給連結。
+- [x] 2b.3 工作室問 PALMS 在哪上傳：給匯入頁的完整網址。網站上（工作室、我的 AI）給一般網址，LINE 裡給 LIFF 連結。
+
 ## §5 網站「我的 AI」（/me/ai）
 
 - [x] 5.1 `list_my_events`、`get_my_seat`、`propose_attendance` 只在 `MEMBER_SELF_TOOLS`，工作室、群組、私訊都沒有；工具都不接受姓名。

@@ -5,6 +5,7 @@ import { prisma } from '@/server/db/prisma';
 import { getMemberSeat } from '@/server/tbx/check-in-service';
 import { getEventByKey, listUpcomingEvents, upcomingThursdays } from '@/server/tbx/events';
 import { DIRECT_SCORECARD_TOOLS } from '@/server/a-qi/scorecard-tools';
+import { siteLinksTool } from '@/server/a-qi/site-links';
 import { currentTimeTool, objectSchema, type AgentTool, type AgentToolContext } from '@/server/agent/tools';
 
 /**
@@ -153,4 +154,4 @@ const proposeAttendanceTool: AgentTool = {
   },
 };
 
-export const MEMBER_SELF_TOOLS: AgentTool[] = [currentTimeTool, listMyEventsTool, getMySeatTool, proposeAttendanceTool, ...DIRECT_SCORECARD_TOOLS];
+export const MEMBER_SELF_TOOLS: AgentTool[] = [currentTimeTool, siteLinksTool, listMyEventsTool, getMySeatTool, proposeAttendanceTool, ...DIRECT_SCORECARD_TOOLS];
