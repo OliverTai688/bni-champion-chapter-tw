@@ -183,6 +183,36 @@ function summarizePeriod(period: PalmsPeriod): PeriodSummary {
   };
 }
 
+/** After this many days without a newer PALMS file, 阿麒 warns that the lights may be out of date. */
+export const PALMS_STALE_DAYS = 45;
+
+export interface PalmsFreshness {
+  /** Label of the newest confirmed period. */
+  label: string;
+  /** Last day the numbers cover, Taiwan time (YYYY-MM-DD): the export day for a mid-period file. */
+  dataUntil: string;
+  daysOld: number;
+  isPartial: boolean;
+  stale: boolean;
+}
+
+/** How old the newest confirmed PALMS data is. `null` when nothing has been confirmed. */
+export async function getPalmsFreshness(now: Date = new Date()): Promise<PalmsFreshness | null> {
+  const latest = await prisma.palmsPeriod.findFirst({ where: { isCurrent: true }, orderBy: { to: 'desc' } });
+  if (!latest) return null;
+  const summary = summarizePeriod(latest);
+  const until = summary.isPartial && summary.exportedAt ? summary.exportedAt : summary.to;
+  const { year, month, day } = taipeiParts(until);
+  const daysOld = Math.max(0, Math.floor((now.getTime() - until.getTime()) / DAY_MS));
+  return {
+    label: summary.label,
+    dataUntil: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+    daysOld,
+    isPartial: summary.isPartial,
+    stale: daysOld > PALMS_STALE_DAYS,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Scoring rules
 // ---------------------------------------------------------------------------

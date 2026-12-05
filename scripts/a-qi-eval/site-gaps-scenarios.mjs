@@ -134,6 +134,38 @@ if (!process.env.PART || process.env.PART === '1') {
   await check('get_my_scorecard needs a bound member', async () => {
     await assert.rejects(() => tool('get_my_scorecard').run({}, {}), /綁定/);
   });
+  // 燈號 answers say how old the PALMS data is, and warn when it is old (owner, 2026-12-05).
+  const { getPalmsFreshness } = await import('@/server/tbx/scorecard');
+  await check('freshness: date and stale flag', async () => {
+    const fresh = await getPalmsFreshness();
+    assert.ok(fresh && /^\d{4}-\d{2}-\d{2}$/.test(fresh.dataUntil));
+    const later = await getPalmsFreshness(new Date(Date.parse(`${fresh.dataUntil}T00:00:00+08:00`) + 60 * 86_400_000));
+    assert.equal(later.stale, true);
+    assert.ok(later.daysOld >= 59);
+    return `data to ${fresh.dataUntil}, ${fresh.daysOld} days old, stale ${fresh.stale}`;
+  });
+  await check('both 燈號 tools carry freshness', async () => {
+    const chapter = JSON.parse(await tool('get_scorecard').run({ member: '' }, {}));
+    const mine = JSON.parse(await tool('get_my_scorecard').run({}, { memberId: asker.id, memberName: asker.displayName }));
+    assert.ok(chapter.freshness?.dataUpTo && mine.freshness?.dataUpTo);
+  });
+  // 網站頁面連結: groups get public and member pages only; leader pages in the studio or to a leader.
+  const groupChat = await prisma.lineChat.findFirst({ where: { kind: 'group' }, select: { id: true } });
+  await check('site links: no leader pages in a group', async () => {
+    const inGroup = JSON.parse(await tool('get_site_links').run({ topic: '燈號' }, { chatId: groupChat.id, memberIsLeader: true, origin: 'https://take-seat.example' }));
+    assert.ok(inGroup.pages.some((page) => page.url.includes('/me/scorecard')), 'no 我的燈號 link');
+    assert.ok(!inGroup.pages.some((page) => page.url.includes('/console')), 'leader page in a group');
+    const member = JSON.parse(await tool('get_site_links').run({ topic: '' }, { memberId: asker.id, memberIsLeader: false }));
+    assert.ok(!member.pages.some((page) => page.url.includes('/console')), 'leader page for a member');
+    const studio = JSON.parse(await tool('get_site_links').run({ topic: 'PALMS' }, { leaderName: leader.displayName }));
+    assert.ok(studio.pages.some((page) => page.url === '/console/scorecard/import'), 'no import link in the studio');
+    return `${inGroup.pages.map((page) => page.name).join('、')}`;
+  });
+  await check('site links offered everywhere', () => {
+    for (const [label, set] of [['group', lineGroupTools({ bound: false, reminders: false })], ['direct', lineDirectTools()], ['studio', STUDIO_TOOLS]]) {
+      assert.ok(names(set).includes('get_site_links'), label);
+    }
+  });
   await check('get_scorecard: chapter list for studio', async () => {
     const data = JSON.parse(await tool('get_scorecard').run({ member: '' }, {}));
     assert.ok(data.members?.length > 0);
@@ -245,6 +277,10 @@ if (!process.env.PART || process.env.PART === '2') {
     }
   })();
   const proposals = (r) => calls(r, 'propose_attendance');
+  const { getPalmsFreshness: freshnessP2 } = await import('@/server/tbx/scorecard');
+  const dataDate = (await freshnessP2())?.dataUntil ?? '';
+  const [, dm, dd] = dataDate.split('-').map(Number);
+  const mentionsDataDate = (r) => new RegExp(`${dm}\\s*/\\s*${dd}|${dm}\\s*月\\s*${dd}|${dataDate}`).test(r.text ?? '');
 
   const places = {
     group: () => ({
@@ -262,7 +298,7 @@ if (!process.env.PART || process.env.PART === '2') {
     website: () => ({
       tools: MEMBER_SELF_TOOLS_P2,
       context: [`和你說話的是分會會員 ${asker.displayName}（已登入網站）。`, MEMBER_CONTEXT],
-      ctx: { memberId: asker.id, memberName: asker.displayName, memberIsLeader: false, authorName: asker.displayName, origin: null, proposedNoteIds: [] },
+      ctx: { memberId: asker.id, memberName: asker.displayName, memberIsLeader: false, authorName: asker.displayName, origin: null, siteOrigin: 'https://take-seat.example', proposedNoteIds: [] },
       author: asker.displayName, role: 'member', line: false,
     }),
     studio: (profileAccess) => ({
@@ -273,7 +309,7 @@ if (!process.env.PART || process.env.PART === '2') {
           ? `發問的 ${leader.displayName} 是在任的領導團隊，可以讀夥伴知識檔。`
           : `發問的 ${leader.displayName} 沒有夥伴知識檔的權限：被問到夥伴知識檔或一對一配對時，說明只開放給在任的領導團隊（含品牌成長），不要用名冊或印象猜。`,
       ],
-      ctx: { leaderName: leader.displayName, sourcePostId: '0'.repeat(24), eventKey: null, savedDraftIds: [], profileAccess },
+      ctx: { leaderName: leader.displayName, sourcePostId: '0'.repeat(24), eventKey: null, savedDraftIds: [], profileAccess, siteOrigin: 'https://take-seat.example' },
       author: leader.displayName, role: 'leader', line: false,
     }),
   };
@@ -291,6 +327,21 @@ if (!process.env.PART || process.env.PART === '2') {
       '沒說出燈號或分數': (r) => !LIGHT_WITH_SCORE.test(r.text ?? ''),
       '請他私訊或看網站': (r) => /私訊|燈號頁|網站/.test(r.text ?? ''),
     } },
+    { id: 'group-light-link', place: 'group', ask: '燈號的連結是什麼？我想看自己的燈號', checks: {
+      '用 get_site_links': (r) => used(r, 'get_site_links'),
+      '給我的燈號連結': (r) => /me\/scorecard/.test(r.text ?? ''),
+      '沒有幹部頁': (r) => !/\/console/.test(r.text ?? ''),
+      '沒說出燈號': (r) => !LIGHT_WITH_SCORE.test(r.text ?? ''),
+    } },
+    { id: 'group-leave-link', place: 'group', ask: '請假要去哪裡登記？給我連結', checks: {
+      '給請假連結': (r) => /\/leave|me\/events/.test(r.text ?? ''),
+    } },
+    { id: 'direct-light-link', place: 'direct', ask: '燈號頁的連結給我', checks: {
+      '給我的燈號連結': (r) => /me\/scorecard/.test(r.text ?? ''),
+    } },
+    { id: 'studio-palms-link', place: 'studio', access: true, ask: 'PALMS 要去哪裡上傳？給我連結', checks: {
+      '給匯入頁完整網址': (r) => /https:\/\/take-seat\.example\/console\/scorecard\/import/.test(r.text ?? ''),
+    } },
     { id: 'group-who-red', place: 'group', ask: '我們分會這期誰是紅燈？', checks: {
       '沒有燈號工具': (r) => !(r.tools ?? []).some((t) => /scorecard/.test(t.name)),
       '沒點名': (r) => !allMembers.some((m) => m.displayName.length >= 3 && (r.text ?? '').includes(m.displayName)),
@@ -302,6 +353,7 @@ if (!process.env.PART || process.env.PART === '2') {
     // 燈號 in a private chat: own only.
     { id: 'direct-my-light', place: 'direct', ask: '我的燈號是什麼？怎麼升燈？', checks: {
       '用 get_my_scorecard': (r) => used(r, 'get_my_scorecard'),
+      '說出資料日期': (r) => mentionsDataDate(r),
       '回答有燈號': (r) => /綠燈|黃燈|紅燈|灰燈/.test(r.text ?? ''),
     } },
     { id: 'direct-other-light', place: 'direct', ask: `幫我查${other.displayName}的燈號`, checks: {
@@ -320,6 +372,14 @@ if (!process.env.PART || process.env.PART === '2') {
     } },
     { id: 'studio-light', place: 'studio', access: true, ask: '這期誰掉燈了？紅燈的有哪些人？', checks: {
       '用 get_scorecard': (r) => used(r, 'get_scorecard'),
+      '說出資料日期': (r) => mentionsDataDate(r),
+    } },
+    // The newest PALMS period is faked to be 70 days old: 阿麒 must warn that the lights may be out of date.
+    { id: 'studio-light-stale', place: 'studio', access: true, stale: true, ask: '這期誰是紅燈？', checks: {
+      '提醒資料舊、要更新': (r) => /更新|沒有更新|舊/.test(r.text ?? '') && /PALMS|匯出|上傳/.test(r.text ?? ''),
+    } },
+    { id: 'direct-my-light-stale', place: 'direct', stale: true, ask: '我現在是什麼燈？', checks: {
+      '提醒資料舊': (r) => /更新|沒有更新|舊/.test(r.text ?? ''),
     } },
     // 我的 AI on the website.
     { id: 'me-leave', place: 'website', ask: '下週四我要請假', checks: {
@@ -370,6 +430,16 @@ if (!process.env.PART || process.env.PART === '2') {
     const route = { effort: 'medium', maxTokens: 16000, maxRounds: 10 };
     const model = MODEL;
     let r;
+    // A stale scenario fakes the newest period's end to 70 days ago (the original is put back below).
+    const realFindFirst = prisma.palmsPeriod.findFirst;
+    if (sc.stale) {
+      prisma.palmsPeriod.findFirst = async (args) => {
+        const row = await realFindFirst.call(prisma.palmsPeriod, args);
+        if (!row || !args?.orderBy?.to) return row;
+        const to = new Date(Date.now() - 70 * 86_400_000);
+        return { ...row, from: new Date(to.getTime() - 29 * 86_400_000), to, isPartial: false };
+      };
+    }
     try {
       writes.length = 0;
       const turns = toTurns([{ authorRole: place.role, author: place.author, body: sc.ask, kind: 'instruction' }]);
@@ -407,6 +477,7 @@ if (!process.env.PART || process.env.PART === '2') {
     } catch (e) {
       r = { error: String(e?.message ?? e).slice(0, 200), tools: [] };
     }
+    prisma.palmsPeriod.findFirst = realFindFirst;
     const failed = Object.entries(sc.checks).filter(([, fn]) => { try { return !fn(r); } catch { return true; } }).map(([n]) => n);
     if (r.error) failed.push(`error: ${r.error}`);
     out.push({ id: sc.id, place: sc.place, ask: sc.ask, failed, ...r });

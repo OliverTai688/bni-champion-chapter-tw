@@ -13,6 +13,7 @@ import { MAIN_THREAD, MAX_POST_LENGTH, isThreadKey, replyToLeaderPost } from '@/
 import { fail, isObjectId, ok, text, type ActionState } from '@/server/tbx/action';
 import { logOperation } from '@/server/tbx/log';
 import { getProfileAccess } from '@/server/one-to-one/access';
+import { requestOrigin } from '@/server/tbx/site-origin';
 import { requireLeader } from '@/server/tbx/viewer';
 
 /** One short model call with one tool, so a leader can confirm the key, the model and the tool loop work. */
@@ -59,7 +60,7 @@ export async function postToThreadAction(_prev: ActionState, formData: FormData)
     });
     revalidatePath('/console/a-qi', 'layout');
     // Partner knowledge needs the stricter profile gate (ARC-010 §4); the server decides, never the model.
-    await replyToLeaderPost(post.id, author, { profileAccess: Boolean(await getProfileAccess()) });
+    await replyToLeaderPost(post.id, author, { profileAccess: Boolean(await getProfileAccess()), siteOrigin: await requestOrigin() });
     revalidatePath('/console/a-qi', 'layout');
     revalidatePath('/console/a-qi/memory');
     return ok('');

@@ -28,6 +28,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_scorecard: '查分會燈號',
   get_my_scorecard: '查自己的燈號',
   list_group_notes: '查群組整理出的事項',
+  get_site_links: '查網站頁面連結',
   list_my_events: '查自己的活動登記',
   get_my_seat: '查自己的座位',
   propose_attendance: '做請假或代理的確認卡',

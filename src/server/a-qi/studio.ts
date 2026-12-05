@@ -81,7 +81,7 @@ export function toTurns(posts: AgentPost[]): AgentTurn[] {
  * Runs inside the leader's request (not after the response) so the Vercel OIDC token used for
  * Claude sign-in comes from a live request.
  */
-export async function replyToLeaderPost(postId: string, leaderName: string, options: { profileAccess: boolean }) {
+export async function replyToLeaderPost(postId: string, leaderName: string, options: { profileAccess: boolean; siteOrigin?: string | null }) {
   const post = await prisma.agentPost.findUnique({ where: { id: postId } });
   if (!post || post.authorRole !== 'leader') return null;
 
@@ -94,7 +94,7 @@ export async function replyToLeaderPost(postId: string, leaderName: string, opti
   const hidden = options.profileAccess ? new Set<string>() : await profileAnswerIds(ordered);
   const turns = toTurns(await withActionRecords(ordered.filter((item) => !hidden.has(item.id))));
   const eventKey = eventKeyOfThread(post.threadKey);
-  const context: AgentToolContext = { leaderName, sourcePostId: post.id, eventKey, savedDraftIds: [], profileAccess: options.profileAccess };
+  const context: AgentToolContext = { leaderName, sourcePostId: post.id, eventKey, savedDraftIds: [], profileAccess: options.profileAccess, siteOrigin: options.siteOrigin ?? null };
 
   const result = await runAgent({
     job: 'studio_reply',

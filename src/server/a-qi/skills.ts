@@ -23,6 +23,7 @@ export const SKILL_IDS = [
   'partner_knowledge',
   'scorecard',
   'self_service',
+  'site_links',
 ] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
 
@@ -165,6 +166,15 @@ export const A_QI_SKILLS: readonly AQiSkill[] = [
     places: ['website'],
     control: 'fixed',
     needs: '已登入網站的夥伴本人',
+  },
+  {
+    id: 'site_links',
+    name: '網站頁面連結',
+    summary: '給分會網站各頁面的連結：活動頁、接龍、請假、我的燈號、我的提醒、登入綁定；幹部頁只在工作室或對幹部給，群組裡不給。',
+    trigger: '有人要某個頁面的連結，或問某件事在網站哪裡看',
+    tools: ['get_site_links'],
+    places: ['group', 'direct', 'studio', 'website'],
+    control: 'fixed',
   },
 ];
 

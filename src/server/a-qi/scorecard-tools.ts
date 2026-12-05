@@ -11,7 +11,7 @@ import {
   type MetricResult,
 } from '@/lib/tbx/scoring';
 import { liffLink } from '@/server/reminders/flex';
-import { getMemberScorecard, getScorecardOverview, type TrendPoint } from '@/server/tbx/scorecard';
+import { getMemberScorecard, getPalmsFreshness, getScorecardOverview, type PalmsFreshness, type TrendPoint } from '@/server/tbx/scorecard';
 import { objectSchema, type AgentTool } from '@/server/agent/tools';
 
 /**
@@ -51,6 +51,27 @@ function key(value: string) {
 
 const RULE_NOTE = '燈號是近 6 期 PALMS 的滾動計分（綠、黃、紅、灰）。規則還是預設示意版時要提醒幹部到燈號頁調整。';
 
+/**
+ * How old the numbers are (owner, 2026-12-05): the lights only change when a leader uploads PALMS, so every
+ * answer says what date the data runs to, and warns when it is old.
+ */
+function freshnessForAQi(freshness: PalmsFreshness | null, audience: 'leader' | 'member') {
+  if (!freshness) return null;
+  const who = audience === 'leader' ? '請到燈號頁從 BNI Connect 匯出最新的 PALMS 上傳' : '可以提醒幹部更新 PALMS';
+  return {
+    dataUpTo: freshness.dataUntil,
+    daysOld: freshness.daysOld,
+    newestPeriod: `${freshness.label}${freshness.isPartial ? '（期中匯出）' : ''}`,
+    warning: freshness.stale
+      ? `PALMS 資料只到 ${freshness.dataUntil}，已經 ${freshness.daysOld} 天沒有更新，燈號可能和現在不一樣，${who}。`
+      : freshness.isPartial
+        ? `最新一期是期中匯出的數字（到 ${freshness.dataUntil}），月底後重新匯出才完整。`
+        : null,
+  };
+}
+
+const FRESHNESS_NOTE = '回答燈號時，先說資料到哪一天（freshness.dataUpTo）。freshness.warning 不是空的，一定要照著提醒。';
+
 const chapterScorecardTool: AgentTool = {
   name: 'get_scorecard',
   description:
@@ -62,12 +83,13 @@ const chapterScorecardTool: AgentTool = {
     const raw = asObject(input);
     const name = typeof raw.member === 'string' ? raw.member.trim().slice(0, 40) : '';
     const header = {
+      freshness: freshnessForAQi(await getPalmsFreshness(), 'leader'),
       rule: overview.rule.name,
       rulePlaceholder: overview.rule.isPlaceholder,
       period: overview.selected.label,
       window: `${overview.window.firstLabel} 到 ${overview.window.lastLabel}（${overview.window.periodsUsed}/${overview.window.size} 期，${overview.window.weeks} 週）`,
       previousPeriod: overview.previousLabel,
-      note: RULE_NOTE,
+      note: `${RULE_NOTE} ${FRESHNESS_NOTE}`,
     };
     if (!name) {
       const members = [...overview.members].sort((a, b) => b.score - a.score);
@@ -124,6 +146,7 @@ const myScorecardTool: AgentTool = {
     if (card.state === 'no-rows') return JSON.stringify({ data: false, note: `最新一期（${card.latestLabel}）的 PALMS 裡沒有你的資料，可以請幹部確認。`, page });
     return JSON.stringify({
       name: context.memberName ?? null,
+      freshness: freshnessForAQi(await getPalmsFreshness(), 'member'),
       period: card.period.label,
       isLatest: card.isLatest,
       latestPeriod: card.latestLabel,
@@ -136,7 +159,7 @@ const myScorecardTool: AgentTool = {
       trend: trendForAQi(card.trend),
       window: `近 ${card.periodsWithData}/${card.windowSize} 期，${card.weeks} 週`,
       page,
-      note: `${RULE_NOTE} 回答時附上 page，讓他看完整的燈號頁。`,
+      note: `${RULE_NOTE} ${FRESHNESS_NOTE} 回答時附上 page，讓他看完整的燈號頁。`,
     });
   },
 };

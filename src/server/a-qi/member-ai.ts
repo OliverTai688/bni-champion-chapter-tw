@@ -54,7 +54,7 @@ export async function listMemberThread(memberId: string): Promise<MemberThreadPo
 }
 
 /** Saves the member's message, runs 阿麒 on it inside the request, and saves the answer. */
-export async function answerMemberOnSite(input: { memberId: string; memberName: string; text: string }) {
+export async function answerMemberOnSite(input: { memberId: string; memberName: string; text: string; siteOrigin?: string | null }) {
   const threadKey = memberThreadKey(input.memberId);
   const post = await prisma.agentPost.create({
     data: {
@@ -78,6 +78,7 @@ export async function answerMemberOnSite(input: { memberId: string; memberName: 
     authorName: input.memberName,
     threadPostId: post.id,
     origin: null,
+    siteOrigin: input.siteOrigin ?? null,
     proposedNoteIds: [],
   };
 
