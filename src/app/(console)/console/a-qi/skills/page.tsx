@@ -5,11 +5,11 @@ import { LeaderOnlyNotice } from '@/components/tbx/members/leader-only';
 import { Card, PageHeader, Stat } from '@/components/tbx/ui';
 import { formatDateTime } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
-import { REMINDER_TOOLS } from '@/server/a-qi/reminder-tools';
 import {
   A_QI_SKILLS,
   SKILL_PLACE_LABEL,
   STUDIO_PLACE,
+  WEBSITE_PLACE,
   TRACKING_START,
   isSkillOn,
   loadSkillUsage,
@@ -20,7 +20,7 @@ import {
   type ReviewPeriod,
   type SkillUsage,
 } from '@/server/a-qi/skills';
-import { STUDIO_TOOLS } from '@/server/a-qi/studio-tools';
+import { ALL_A_QI_TOOLS } from '@/server/a-qi/studio-tools';
 import { isLeader } from '@/server/tbx/viewer';
 import { setGroupSkillAction } from './actions';
 
@@ -88,6 +88,7 @@ function SkillCard({ skill, chats, byPlace }: { skill: AQiSkill; chats: Chat[]; 
   const extraRows = [
     skill.places.includes('studio') ? { key: STUDIO_PLACE, label: SKILL_PLACE_LABEL.studio, usage: byPlace.get(STUDIO_PLACE) ?? NO_USAGE } : null,
     skill.places.includes('direct') ? { key: DIRECT_PLACE, label: '私訊（所有夥伴合計）', usage: direct } : null,
+    skill.places.includes('website') ? { key: WEBSITE_PLACE, label: '我的 AI（所有夥伴合計）', usage: byPlace.get(WEBSITE_PLACE) ?? NO_USAGE } : null,
   ].filter((row): row is NonNullable<typeof row> => Boolean(row));
   const usedIn = groups.filter((chat) => byPlace.has(chat.id)).length;
 
@@ -313,7 +314,7 @@ export default async function AQiSkillsPage({ searchParams }: { searchParams: Se
   const totalRequests = [...requests.values()].reduce((sum, row) => sum + row.total, 0);
   const previousRequests = before ? [...before.requests.values()].reduce((sum, row) => sum + row.total, 0) : null;
 
-  const unfiled = toolsWithoutSkill([...STUDIO_TOOLS, ...REMINDER_TOOLS].map((tool) => tool.name).concat([...seenTools]));
+  const unfiled = toolsWithoutSkill(ALL_A_QI_TOOLS.map((tool) => tool.name).concat([...seenTools]));
   const groupIds = new Set(chats.filter((chat) => chat.kind === 'group' || chat.kind === 'room').map((chat) => chat.id));
   const activeGroups = chats.filter((chat) => groupIds.has(chat.id) && !chat.leftAt).length;
   const groupsWithUsage = [...requests.keys()].filter((place) => groupIds.has(place)).length;
@@ -329,6 +330,7 @@ export default async function AQiSkillsPage({ searchParams }: { searchParams: Se
       })),
     { key: STUDIO_PLACE, label: SKILL_PLACE_LABEL.studio },
     { key: DIRECT_PLACE, label: '私訊（所有夥伴合計）' },
+    { key: WEBSITE_PLACE, label: '我的 AI（所有夥伴合計）' },
   ];
   const showsEstimates = !period || period.since < TRACKING_START;
   const periodLabel = period ? period.label : '全部';

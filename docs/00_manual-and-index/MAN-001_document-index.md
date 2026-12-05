@@ -128,3 +128,8 @@ Keep filenames lowercase after the prefix and use hyphens.
 ## A-Qi Scope Limit (2026-12-03)
 
 - `docs/08_acceptance-and-qa/ACC-012_a-qi-scope-limit-acceptance.md` - 阿麒 declines questions outside chapter development (investing, math, law, tax…) and points to chapter partners; rule lives in PRD-004 §五 and `A_QI_BASE_PROMPT`.
+
+## A-Qi Site Gaps (2026-12-05)
+
+- `docs/08_acceptance-and-qa/ACC-013_a-qi-site-gaps-acceptance.md` - 阿麒 reads confirmed partner knowledge and one-to-one pair scores (studio only, profile gate, no rapport) and 燈號 (studio: chapter; LINE private chat: own only; never in groups); 我的 AI at `/me/ai` (own data, leave/substitute by confirmation card); manual group digest (「現在整理」). Tool sets in ARC-009 §7.1.1–7.1.3 and ARC-010 §6.2.
+- `docs/2_agent-input/generated/agent-loop/reports/a-qi-site-gaps-20261205.md` - what shipped, eval results, the owner's decisions (no studio reminders, MCP `save_seating` stays direct) and what is left.

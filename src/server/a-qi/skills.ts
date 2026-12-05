@@ -11,16 +11,29 @@ import { prisma } from '@/server/db/prisma';
  * 新增工具時，記得把它放進某個技能；技能頁會列出還沒歸類的工具。
  */
 
-export const SKILL_IDS = ['meeting_info', 'chain', 'seating', 'reminders', 'memory', 'group_log', 'weekly_deck', 'cross_group'] as const;
+export const SKILL_IDS = [
+  'meeting_info',
+  'chain',
+  'seating',
+  'reminders',
+  'memory',
+  'group_log',
+  'weekly_deck',
+  'cross_group',
+  'partner_knowledge',
+  'scorecard',
+  'self_service',
+] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
 
 /** Where a skill can run. */
-export type SkillPlace = 'group' | 'direct' | 'studio';
+export type SkillPlace = 'group' | 'direct' | 'studio' | 'website';
 
 export const SKILL_PLACE_LABEL: Record<SkillPlace, string> = {
   group: 'LINE 群組',
   direct: 'LINE 私訊',
   studio: '阿麒工作室',
+  website: '網站「我的 AI」',
 };
 
 /**
@@ -117,11 +130,41 @@ export const A_QI_SKILLS: readonly AQiSkill[] = [
   {
     id: 'cross_group',
     name: '跨群組查詢',
-    summary: '列出阿麒加入的群組、跨群組搜尋訊息。只在工作室給幹部用，群組裡永遠不會有。',
+    summary: '列出阿麒加入的群組、跨群組搜尋訊息、查阿麒從群組整理出的事項。只在工作室給幹部用，群組裡永遠不會有。',
     trigger: '幹部要查阿麒加入了哪些群組，或跨群組找某件事',
-    tools: ['list_groups', 'search_group_messages'],
+    tools: ['list_groups', 'search_group_messages', 'list_group_notes'],
     places: ['studio'],
     control: 'fixed',
+  },
+  {
+    id: 'partner_knowledge',
+    name: '夥伴知識與一對一配對',
+    summary: '讀夥伴已確認的一對一知識檔（事業、收穫、行業標籤，不含私人興趣），算配對分數、建議誰跟誰約一對一。只在工作室給在任幹部用。',
+    trigger: '幹部問某位夥伴在做什麼、適合引薦什麼客戶，或要一對一配對建議',
+    tools: ['get_partner_profile', 'suggest_one_to_one'],
+    places: ['studio'],
+    control: 'fixed',
+    needs: '在任領導團隊（含品牌成長），和一對一工作台同一道門檻',
+  },
+  {
+    id: 'scorecard',
+    name: '燈號',
+    summary: '查 PALMS 燈號：工作室的幹部看全分會，LINE 私訊的夥伴只看自己的。群組裡不談任何人的燈號。',
+    trigger: '幹部問分會或某位夥伴的燈號、誰掉燈；夥伴私訊問自己的燈號、怎麼升燈',
+    tools: ['get_scorecard', 'get_my_scorecard'],
+    places: ['studio', 'direct', 'website'],
+    control: 'fixed',
+    needs: '工作室：幹部；私訊和網站：夥伴本人（只看自己）',
+  },
+  {
+    id: 'self_service',
+    name: '會員自助',
+    summary: '在網站「我的 AI」查自己接下來的活動和出席登記、自己的座位，請假或找代理時做成確認卡，會員按確認才登記。',
+    trigger: '夥伴說要請假、找代理、改回出席，或問自己這週有沒有登記、坐哪裡',
+    tools: ['list_my_events', 'get_my_seat', 'propose_attendance'],
+    places: ['website'],
+    control: 'fixed',
+    needs: '已登入網站的夥伴本人',
   },
 ];
 
@@ -182,6 +225,8 @@ export const TRACKING_START = new Date('2026-12-04T06:09:25Z');
 /** A chat id, or `studio` for 阿麒工作室 (runs with no chat). */
 export type UsagePlace = string;
 export const STUDIO_PLACE = 'studio';
+/** 我的 AI on the website (job member_reply), all members together. */
+export const WEBSITE_PLACE = 'website';
 
 export interface SkillUsage {
   calls: number;
@@ -215,7 +260,7 @@ export function skillsInRequest(text: string): SkillId[] {
   return REQUEST_KEYWORDS.filter(([, pattern]) => pattern.test(text)).map(([id]) => id);
 }
 
-const REQUEST_JOBS = ['line_reply', 'studio_reply'];
+const REQUEST_JOBS = ['line_reply', 'studio_reply', 'member_reply'];
 const MAX_ROWS = 5000;
 
 function later(a: Date | null, b: Date | null) {
@@ -250,7 +295,7 @@ export async function loadSkillUsage(options: { since?: Date | null; until?: Dat
           where: { job: { in: REQUEST_JOBS }, startedAt: trackedWhen },
           orderBy: { startedAt: 'desc' },
           take: MAX_ROWS,
-          select: { chatId: true, toolNames: true, startedAt: true },
+          select: { job: true, chatId: true, toolNames: true, startedAt: true },
         })
       : Promise.resolve([]),
     untracked
@@ -345,7 +390,7 @@ export async function loadSkillUsage(options: { since?: Date | null; until?: Dat
     }
     // get_current_time alone is the clock, not a request for meeting info.
     if (skills.size === 1 && skills.has('meeting_info') && (run.toolNames ?? []).every((tool) => tool === 'get_current_time')) skills.clear();
-    count(run.chatId ?? STUDIO_PLACE, skills, run.startedAt, false);
+    count(run.job === 'member_reply' ? WEBSITE_PLACE : (run.chatId ?? STUDIO_PLACE), skills, run.startedAt, false);
   }
   for (const post of oldRequests) {
     const skills = new Set<SkillId>([...skillsInRequest(post.body ?? ''), ...(evidence.get(post.id) ?? [])]);

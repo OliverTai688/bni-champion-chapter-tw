@@ -91,7 +91,7 @@ export interface MonthSpend {
 /** Runs written before the pool was recorded: LINE replies were chat, everything else leaders' work. */
 function poolOf(job: string, pool: string | null): BudgetPool {
   if (pool === 'chat' || pool === 'admin') return pool;
-  return job === 'line_reply' ? 'chat' : 'admin';
+  return job === 'line_reply' || job === 'member_reply' ? 'chat' : 'admin';
 }
 
 export async function spendBetween(from: Date, to?: Date): Promise<MonthSpend> {

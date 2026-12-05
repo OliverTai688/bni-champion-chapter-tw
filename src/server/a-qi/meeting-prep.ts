@@ -5,7 +5,7 @@ import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { SEAT_DRAFT } from '@/server/a-qi/drafts';
 import { memoryPromptText } from '@/server/a-qi/memory';
-import { STUDIO_TOOLS } from '@/server/a-qi/studio-tools';
+import { MEETING_PREP_TOOLS } from '@/server/a-qi/studio-tools';
 import { STUDIO_TIMEOUT_MS, eventThreadKey, postAsAQi } from '@/server/a-qi/studio';
 import { AI_NOT_CONFIGURED_TEXT, type AgentTrigger } from '@/server/agent/config';
 import { dynamicContext, studioSystemPrompt } from '@/server/agent/prompts';
@@ -47,7 +47,7 @@ export async function runMeetingPrep(input: { eventKey: string; trigger: AgentTr
       await memoryPromptText(),
     ]),
     prompt: meetingPrepRequest(event.weekId),
-    tools: STUDIO_TOOLS,
+    tools: MEETING_PREP_TOOLS,
     context,
     maxRounds: 10,
     maxTokens: 16_000,

@@ -23,6 +23,14 @@ const TOOL_LABELS: Record<string, string> = {
   list_memories: '查記憶',
   save_seat_draft: '存座位草稿',
   get_seating_context: '查座位資料',
+  get_partner_profile: '讀夥伴知識檔',
+  suggest_one_to_one: '一對一配對',
+  get_scorecard: '查分會燈號',
+  get_my_scorecard: '查自己的燈號',
+  list_group_notes: '查群組整理出的事項',
+  list_my_events: '查自己的活動登記',
+  get_my_seat: '查自己的座位',
+  propose_attendance: '做請假或代理的確認卡',
 };
 
 const RECORD = /〔系統紀錄[^〕]*〕\s*/g;

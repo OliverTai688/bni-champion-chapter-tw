@@ -19,7 +19,11 @@ import { getEventByKey, isEventPublic } from '@/server/tbx/events';
 import { currentTimeTool, objectSchema, type AgentTool } from '@/server/agent/tools';
 import { REMINDER_TOOLS, listRemindersTool } from '@/server/a-qi/reminder-tools';
 import { CHAIN_TOOLS } from '@/server/a-qi/chain-tools';
+import { PARTNER_TOOLS } from '@/server/a-qi/partner-tools';
+import { DIRECT_SCORECARD_TOOLS, STUDIO_SCORECARD_TOOLS } from '@/server/a-qi/scorecard-tools';
+import { MEMBER_SELF_TOOLS } from '@/server/a-qi/member-tools';
 import { chainForDate, seatingNotesFor } from '@/server/a-qi/talent-chain';
+import { DIGEST_KINDS, DIGEST_KIND_LABEL, digestNotesFor, type DigestKind } from '@/server/a-qi/digest';
 import { A_QI_ADD_FRIEND_URL } from '@/lib/line-client';
 import { formatEventDate, taipeiDateKey } from '@/lib/tbx/labels';
 
@@ -70,7 +74,7 @@ const seatingContextTool: AgentTool = {
     const context = await getSeatingContext(eventKey);
     const previousWeek = context.grid ? null : await previousGridSnapshot(eventKey);
     // PRD-009 R4.5: guests from the groups' 人才接龍 and seating instructions for this date.
-    const [chain, seatingNotes] = await Promise.all([chainForDate(eventKey), seatingNotesFor(eventKey)]);
+    const [chain, seatingNotes, groupNotes] = await Promise.all([chainForDate(eventKey), seatingNotesFor(eventKey), digestNotesFor(eventKey)]);
     // The playbook is already in the system prompt; leave the rule text and spatial plan out.
     return JSON.stringify({
       event: context.event,
@@ -90,6 +94,12 @@ const seatingContextTool: AgentTool = {
         pending: guest.pending,
       })),
       seatingNotes: seatingNotes.map((note) => ({ text: note.text, by: note.by })),
+      // ARC-009 §5.2: what the digest found in the groups about this meeting. Unconfirmed ones go into openQuestions.
+      groupNotes,
+      groupNotesNote:
+        groupNotes.length > 0
+          ? 'groupNotes 是阿麒從群組訊息整理出的請假、代理、值日等事項。confirmed 為 true 的照做；false 的也可以用，但要寫進 openQuestions 請幹部確認。和 attendance 不一致時以 attendance 為準，並在 openQuestions 說明。'
+          : null,
       chainNote:
         chain.guests.length > 0
           ? 'talentChain 是群組人才接龍收到的來賓。attendance 裡還沒有的來賓也要排進草稿（賓號照接龍順序），並寫進 openQuestions 請幹部確認；pending 的要特別說明。seatingNotes 是這天的座位交代，照做，做不到就寫進 openQuestions。'
@@ -452,7 +462,42 @@ export const eventLinksTool: AgentTool = {
   },
 };
 
-export const STUDIO_TOOLS: AgentTool[] = [
+const listGroupNotesTool: AgentTool = {
+  name: 'list_group_notes',
+  description:
+    '列出阿麒從記錄中的群組訊息整理出的事項（請假、代理、值日、新夥伴、代理職務、需求），含狀態（待確認、已確認、不採用）和來自哪個群組。eventKey 給日期時只列那場例會的，給空字串列最近的。幹部問「群組裡有誰說要請假」「最近有什麼要處理」時用。',
+  inputSchema: objectSchema({ eventKey: { type: 'string', description: '例會日期 YYYY-MM-DD；不限就給空字串' } }),
+  async run(input) {
+    const eventKey = stringField(input, 'eventKey', 10);
+    const notes = await prisma.agentNote.findMany({
+      where: {
+        kind: { in: [...DIGEST_KINDS] },
+        ...(/^\d{4}-\d{2}-\d{2}$/.test(eventKey) ? { eventKey } : { status: { in: ['pending', 'confirmed'] } }),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 40,
+      select: { kind: true, eventKey: true, summary: true, status: true, confidence: true, chatId: true, createdAt: true },
+    });
+    const chats = await prisma.lineChat.findMany({ where: { id: { in: [...new Set(notes.map((note) => note.chatId).filter((id): id is string => Boolean(id)))] } }, select: { id: true, name: true } });
+    const chatName = new Map(chats.map((chat) => [chat.id, chat.name ?? '未命名群組']));
+    const STATUS: Record<string, string> = { pending: '待確認', confirmed: '已確認', dismissed: '不採用', applied: '已處理' };
+    return JSON.stringify({
+      note: notes.length === 0 ? '沒有整理出的事項。幹部可以在群組頁按「現在整理」。' : '事項是阿麒的整理，待確認的要請幹部到群組頁確認。',
+      notes: notes.map((note) => ({
+        kind: DIGEST_KIND_LABEL[note.kind as DigestKind] ?? note.kind,
+        eventKey: note.eventKey,
+        summary: note.summary,
+        status: STATUS[note.status] ?? note.status,
+        confidence: note.confidence,
+        group: note.chatId ? chatName.get(note.chatId) ?? null : null,
+        foundAt: note.createdAt.toISOString().slice(0, 10),
+      })),
+    });
+  },
+};
+
+/** Tools a LINE group may also get (lineGroupTools picks from this list, never from STUDIO_TOOLS). */
+const SHARED_TOOLS: AgentTool[] = [
   currentTimeTool,
   listEventsTool,
   seatingContextTool,
@@ -470,20 +515,34 @@ export const STUDIO_TOOLS: AgentTool[] = [
 ];
 
 /**
+ * 阿麒工作室. On top of the shared tools: partner knowledge (needs context.profileAccess) and the chapter's
+ * 燈號. These are studio only; adding a tool here never puts it in a LINE group.
+ */
+export const STUDIO_TOOLS: AgentTool[] = [...SHARED_TOOLS, listGroupNotesTool, ...PARTNER_TOOLS, ...STUDIO_SCORECARD_TOOLS];
+
+/** Meeting prep runs on a schedule with no leader asking, so no partner knowledge and no 燈號. */
+export const MEETING_PREP_TOOLS: AgentTool[] = SHARED_TOOLS;
+
+/**
  * Tools for answering an @阿麒 in a LINE group that leaders opened for AI. Everyone in the group
  * reads the answer, so other groups' messages stay out; only bound members can add memories.
  */
 export function lineGroupTools(options: { bound: boolean; reminders: boolean; toolsOff?: ReadonlySet<string> }) {
   // toolsOff: tools of the skills a leader turned off in this group (技能頁).
   const hidden = new Set(['list_groups', 'search_group_messages', ...(options.bound ? [] : ['propose_memory']), ...(options.toolsOff ?? [])]);
-  const tools = STUDIO_TOOLS.filter((tool) => !hidden.has(tool.name));
+  const tools = SHARED_TOOLS.filter((tool) => !hidden.has(tool.name));
   // Reminders need a bound member: who asked, and who may delete it, come from MemberIdentity (PRD-008 Q3).
   // Anyone may look at the group's reminders (the card shows them to the group anyway), so 阿麒 can check before answering.
   if (!options.reminders) return tools;
   return options.bound ? [...tools, ...REMINDER_TOOLS] : [...tools, listRemindersTool];
 }
 
-/** A private chat with 阿麒: only reminders for now (PRD-008), plus the clock. */
+/** A private chat with 阿麒: reminders (PRD-008), the member's own 燈號, plus the clock. */
 export function lineDirectTools() {
-  return [currentTimeTool, ...REMINDER_TOOLS];
+  return [currentTimeTool, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS];
 }
+
+/** Every tool 阿麒 has anywhere, for the skills page and the SKILL.md export. */
+export const ALL_A_QI_TOOLS: AgentTool[] = [
+  ...new Map([...STUDIO_TOOLS, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS, ...MEMBER_SELF_TOOLS].map((tool) => [tool.name, tool])).values(),
+];

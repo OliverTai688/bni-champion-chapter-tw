@@ -22,11 +22,19 @@ function obj(value: Prisma.JsonValue | null | undefined): Record<string, unknown
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
-function toProfile(row: MemberProfile): PartnerProfile {
+/**
+ * `forAQi`: the version 阿麒 may read (ARC-010 §4, PRD-006 Q5). Confirmed rows only, and rapport,
+ * review notes and source file names are never filled in, so they cannot reach a prompt.
+ */
+export interface LoadPartnersOptions {
+  forAQi?: boolean;
+}
+
+function toProfile(row: MemberProfile, options: LoadPartnersOptions = {}): PartnerProfile {
   const b = obj(row.business);
   const referral = obj(b.referral as Prisma.JsonValue);
   const g = obj(row.gains);
-  const r = row.rapport ? obj(row.rapport) : null;
+  const r = !options.forAQi && row.rapport ? obj(row.rapport) : null;
   const business: ProfileBusiness = {
     company: str(b.company),
     title: str(b.title),
@@ -67,8 +75,8 @@ function toProfile(row: MemberProfile): PartnerProfile {
     top3Tags: row.top3Tags,
     customerTags: row.customerTags,
     formDate: row.formDate ? taipeiDateKey(row.formDate) : null,
-    sources,
-    reviewNotes: row.reviewNotes,
+    sources: options.forAQi ? [] : sources,
+    reviewNotes: options.forAQi ? [] : row.reviewNotes,
   };
 }
 
@@ -78,7 +86,7 @@ function periodLabel(from: Date, to: Date) {
   return `${f}–${t}`;
 }
 
-export async function loadPartners(): Promise<Partner[]> {
+export async function loadPartners(options: LoadPartnersOptions = {}): Promise<Partner[]> {
   const members = await prisma.member.findMany({
     where: { category: 'member', isActive: true },
     orderBy: { displayName: 'asc' },
@@ -90,7 +98,7 @@ export async function loadPartners(): Promise<Partner[]> {
 
   const [profiles, sessions, periods] = await Promise.all([
     prisma.memberProfile.findMany({
-      where: { memberId: { in: ids }, status: { in: ['draft', 'confirmed'] } },
+      where: { memberId: { in: ids }, status: { in: options.forAQi ? ['confirmed'] : ['draft', 'confirmed'] } },
       orderBy: { version: 'desc' },
     }),
     prisma.meetingSession.findMany({
@@ -174,7 +182,7 @@ export async function loadPartners(): Promise<Partner[]> {
       joinedAt: m.joinedAt ? taipeiDateKey(m.joinedAt) : null,
       mentorName: m.mentorId ? (nameById.get(m.mentorId) ?? null) : null,
       chains: chainsByName.get(m.displayName) ?? [],
-      profile: profileRow ? toProfile(profileRow) : null,
+      profile: profileRow ? toProfile(profileRow, options) : null,
       signals,
     };
   });

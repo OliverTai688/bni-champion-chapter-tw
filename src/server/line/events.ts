@@ -96,6 +96,7 @@ function helpText(origin: string) {
     '・打「座位」：看今天的座位表和你的位子',
     '・打「抽獎」、「投票」：打開今天的活動頁',
     '・跟我說「提醒我 12/9 前交簡報」「提醒小樹每天…」：時間到我會私訊負責人；打「我的提醒」看列表',
+    '・私訊問我「我的燈號」：看你自己這期的燈號和怎麼升燈',
     '・打「刪除我的群組訊息」：刪掉我在群組記錄的你的訊息',
     '',
     `今天的活動頁：${lineLink(origin, '/today')}`,
@@ -224,6 +225,13 @@ async function handleUserText(event: LineEvent, userId: string, value: string, o
   // Reminder requests go to 阿麒 (PRD-008): the reminder is for this member or other partners.
   if (/提醒|remind/i.test(value)) {
     if (!member) return reply(event, [text(`要用提醒，${bindText(origin)}`)]);
+    const chat = await upsertChat('user', userId);
+    return answerDirectMessage({ chat, member, lineUserId: userId, text: value, replyToken: event.replyToken, origin });
+  }
+
+  // 燈號 questions go to 阿麒 too, which reads only this member's own scorecard (get_my_scorecard).
+  if (/燈號|綠燈|黃燈|紅燈|灰燈|升燈|掉燈|palms/i.test(value)) {
+    if (!member) return reply(event, [text(`要查自己的燈號，${bindText(origin)}`)]);
     const chat = await upsertChat('user', userId);
     return answerDirectMessage({ chat, member, lineUserId: userId, text: value, replyToken: event.replyToken, origin });
   }

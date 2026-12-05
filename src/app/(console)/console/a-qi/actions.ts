@@ -12,6 +12,7 @@ import { MAX_MEMORY_LENGTH, isMemoryScope } from '@/server/a-qi/memory';
 import { MAIN_THREAD, MAX_POST_LENGTH, isThreadKey, replyToLeaderPost } from '@/server/a-qi/studio';
 import { fail, isObjectId, ok, text, type ActionState } from '@/server/tbx/action';
 import { logOperation } from '@/server/tbx/log';
+import { getProfileAccess } from '@/server/one-to-one/access';
 import { requireLeader } from '@/server/tbx/viewer';
 
 /** One short model call with one tool, so a leader can confirm the key, the model and the tool loop work. */
@@ -57,7 +58,8 @@ export async function postToThreadAction(_prev: ActionState, formData: FormData)
       data: { threadKey, author, authorRole: 'leader', kind: 'instruction', body, replyToId: null, draftId: null, noteIds: [], runId: null },
     });
     revalidatePath('/console/a-qi', 'layout');
-    await replyToLeaderPost(post.id, author);
+    // Partner knowledge needs the stricter profile gate (ARC-010 §4); the server decides, never the model.
+    await replyToLeaderPost(post.id, author, { profileAccess: Boolean(await getProfileAccess()) });
     revalidatePath('/console/a-qi', 'layout');
     revalidatePath('/console/a-qi/memory');
     return ok('');
