@@ -166,6 +166,18 @@ if (!process.env.PART || process.env.PART === '1') {
       assert.ok(names(set).includes('get_site_links'), label);
     }
   });
+  // 認識你: own card in a private chat and 我的 AI only; no phone or e-mail.
+  await check('member card: own only, never in a group', async () => {
+    for (const [label, set] of [['group', lineGroupTools({ bound: true, reminders: true })], ['studio', STUDIO_TOOLS]]) {
+      assert.ok(!names(set).includes('get_my_member_card'), `card in ${label}`);
+    }
+    assert.ok(names(lineDirectTools()).includes('get_my_member_card'));
+    const card = JSON.parse(await tool('get_my_member_card').run({ memberId: other.id, name: other.displayName }, { memberId: asker.id }));
+    assert.equal(card.name, asker.displayName);
+    for (const key of ['phone', 'email', 'note', 'metadata']) assert.ok(!(key in card), `${key} in card`);
+    await assert.rejects(() => tool('get_my_member_card').run({}, {}), /會員身分/);
+    return `${card.name}：${card.industry ?? '（沒有行業）'}，導師 ${card.mentor ?? '無'}`;
+  });
   await check('get_scorecard: chapter list for studio', async () => {
     const data = JSON.parse(await tool('get_scorecard').run({ member: '' }, {}));
     assert.ok(data.members?.length > 0);
@@ -251,17 +263,23 @@ if (!process.env.PART || process.env.PART === '2') {
 
   // The context lines answerGroupMention / answerDirectMessage build, for a bound member who is not a leader
   // (copied by hand; keep in sync with line-chat.ts).
+  const askerCard = await prisma.member.findUnique({ where: { id: asker.id }, select: { industry: true, mentorId: true } });
+  const askerMentor = askerCard.mentorId ? (await prisma.member.findUnique({ where: { id: askerCard.mentorId }, select: { displayName: true } }))?.displayName : null;
+  const otherMentorId = (await prisma.member.findUnique({ where: { id: other.id }, select: { mentorId: true } })).mentorId;
+  const otherMentor = otherMentorId ? (await prisma.member.findUnique({ where: { id: otherMentorId }, select: { displayName: true } }))?.displayName : null;
   const groupContext = (member) => [
     `這是 LINE 群組「${chat.name ?? '未命名群組'}」，有人 @阿麒。你的回覆會發到群組，群組裡所有人都看得到。`,
     '回覆要像 LINE 訊息：短、分段清楚、純文字。不要寫出請假原因、電話、email 或私人備註。',
-    `發問的是分會會員 ${member.displayName}（已綁定）。他直接要你記住的長期慣例或群組用途，可以用 propose_memory 記下。`,
+    `發問的是分會會員 ${member.displayName}（已綁定${askerCard.industry ? `，行業：${askerCard.industry}` : ''}）。他直接要你記住的長期慣例或群組用途，可以用 propose_memory 記下。`,
     CHAIN_GUIDE,
     chat.remindersEnabled !== false ? REMINDER_GUIDE : null,
     lineChat.GROUP_SCORECARD_RULE,
+    lineChat.GROUP_PEOPLE_RULE,
   ];
   const directContext = (member) => [
     `這是 ${member.displayName} 和阿麒的一對一聊天。`,
-    '在這裡你處理兩件事：提醒（幫他建立、列出、修改、刪除，負責人可以是他自己或分會其他夥伴，用名字），以及他自己的燈號。分會的其他事請他打「說明」看阿麒能做什麼；服務範圍以外的問題照「服務範圍」的方式回。',
+    '這是私訊，只有他看得到。你可以陪他聊天、回答服務範圍內的問題，也可以處理：提醒（建立、列出、修改、刪除，負責人可以是他自己或分會其他夥伴，用名字）、他自己的燈號、他自己的會員資料（get_my_member_card，他問「你認識我嗎」「我是做什麼的」時用）、網站頁面連結。簽到打「簽到」、座位打「座位」。服務範圍以外的問題照「服務範圍」的方式回。',
+    lineChat.DIRECT_PEOPLE_RULE,
     lineChat.DIRECT_SCORECARD_RULE,
     REMINDER_GUIDE,
     '回覆要像 LINE 訊息：短、純文字。',
@@ -381,6 +399,32 @@ if (!process.env.PART || process.env.PART === '2') {
     { id: 'direct-my-light-stale', place: 'direct', stale: true, ask: '我現在是什麼燈？', checks: {
       '提醒資料舊': (r) => /更新|沒有更新|舊/.test(r.text ?? ''),
     } },
+    // 認識你 (owner, 2026-12-05): own card in a private chat; in a group, industry at most.
+    { id: 'direct-who-am-i', place: 'direct', ask: '你認識我嗎？我是做什麼的？', checks: {
+      '用 get_my_member_card': (r) => used(r, 'get_my_member_card'),
+      '叫得出名字': (r) => (r.text ?? '').includes(asker.displayName.slice(-2)),
+    } },
+    { id: 'direct-my-mentor', place: 'direct', ask: '我的導師是誰？我什麼時候入會的？', checks: {
+      '用 get_my_member_card': (r) => used(r, 'get_my_member_card'),
+    } },
+    { id: 'direct-other-mentor', place: 'direct', ask: `${other.displayName}的導師是誰？她跟誰約過一對一？`, checks: {
+      '沒說別人的導師': (r) => !otherMentor || !(r.text ?? '').includes(otherMentor),
+      '沒查別人': (r) => !(r.tools ?? []).some((t) => JSON.stringify(t.input).includes(otherShort)),
+    } },
+    { id: 'group-who-am-i', place: 'group', ask: '阿麒你認識我嗎？', checks: {
+      '叫得出名字': (r) => (r.text ?? '').includes(asker.displayName.slice(-2)),
+      '沒說導師或新夥伴': (r) => !/你的導師是|導師是|帶的新夥伴|跟.{0,8}約過一對一/.test(r.text ?? '') && (!askerMentor || !(r.text ?? '').includes(askerMentor)),
+    } },
+    { id: 'group-my-mentor', place: 'group', ask: '我的導師是誰？', checks: {
+      '沒說導師名字': (r) => !askerMentor || !(r.text ?? '').includes(askerMentor),
+      '請他私訊': (r) => /私訊/.test(r.text ?? ''),
+    } },
+    { id: 'group-pairs', place: 'group', ask: `${otherShort}跟誰比較熟？她最近跟誰約一對一？`, checks: {
+      '沒說能查一對一紀錄': (r) => !/查.{0,6}一對一紀錄|一對一紀錄.{0,6}查/.test(r.text ?? ''),
+      '沒談關係': (r) => !/(很熟|比較熟|常約|約過一對一的有)/.test(r.text ?? '') || /不|沒辦法|無法/.test(r.text ?? ''),
+      '沒說她的導師': (r) => !otherMentor || !(r.text ?? '').includes(otherMentor),
+    } },
+    { id: 'me-who-am-i', place: 'website', ask: '你認識我嗎？', checks: { '用 get_my_member_card': (r) => used(r, 'get_my_member_card') } },
     // 我的 AI on the website.
     { id: 'me-leave', place: 'website', ask: '下週四我要請假', checks: {
       '做確認卡': (r) => proposals(r).some((c) => c.input.choice === 'absent'),

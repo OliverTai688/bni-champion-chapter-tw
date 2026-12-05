@@ -154,4 +154,48 @@ const proposeAttendanceTool: AgentTool = {
   },
 };
 
-export const MEMBER_SELF_TOOLS: AgentTool[] = [currentTimeTool, siteLinksTool, listMyEventsTool, getMySeatTool, proposeAttendanceTool, ...DIRECT_SCORECARD_TOOLS];
+/**
+ * The member's own card (owner, 2026-12-05): in a private chat or 我的 AI, 阿麒 may know who it is talking to.
+ * Own data only, from the session or MemberIdentity. Phone, e-mail and leaders' notes stay out, and so does
+ * the partner knowledge profile (leaders only). Never offered in a group: there only the industry is
+ * background (line-chat.ts).
+ */
+export const myMemberCardTool: AgentTool = {
+  name: 'get_my_member_card',
+  description:
+    '讀正在跟你說話的這位夥伴自己的會員資料：姓名、行業、公司、自我介紹、目標客戶、行政分組、現在的分會職位、入會日期、導師、他帶的新夥伴。他問「你認識我嗎」「我是做什麼的」「我的職位」時用。只能讀他自己的。',
+  inputSchema: objectSchema(),
+  async run(_input, context) {
+    const me = memberOf(context);
+    const now = new Date();
+    const member = await prisma.member.findUnique({
+      where: { id: me.id },
+      select: { displayName: true, industry: true, company: true, intro: true, targetCustomers: true, adminGroup: true, joinedAt: true, mentorId: true },
+    });
+    if (!member) throw new Error('找不到你的會員資料。');
+    const [terms, mentor, mentees] = await Promise.all([
+      prisma.roleTerm.findMany({
+        where: { memberId: me.id, startsAt: { lte: now }, OR: [{ endsAt: null }, { endsAt: { isSet: false } }, { endsAt: { gte: now } }] },
+        select: { role: true },
+      }),
+      member.mentorId ? prisma.member.findUnique({ where: { id: member.mentorId }, select: { displayName: true } }) : null,
+      prisma.member.findMany({ where: { mentorId: me.id, isActive: true }, select: { displayName: true } }),
+    ]);
+    return JSON.stringify({
+      name: member.displayName,
+      industry: member.industry,
+      company: member.company,
+      intro: member.intro,
+      targetCustomers: member.targetCustomers,
+      adminGroup: member.adminGroup,
+      roles: [...new Set(terms.map((term) => term.role))],
+      joinedAt: member.joinedAt ? taipeiDateKey(member.joinedAt) : null,
+      mentor: mentor?.displayName ?? null,
+      mentees: mentees.map((row) => row.displayName),
+      page: '/me/profile',
+      hint: '這是他自己的資料，可以自然地跟他聊。資料不對或是空的，請他到「我的會員資料」頁更新（用 get_site_links 取連結）。',
+    });
+  },
+};
+
+export const MEMBER_SELF_TOOLS: AgentTool[] = [currentTimeTool, siteLinksTool, myMemberCardTool, listMyEventsTool, getMySeatTool, proposeAttendanceTool, ...DIRECT_SCORECARD_TOOLS];

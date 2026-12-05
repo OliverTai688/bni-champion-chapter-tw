@@ -24,6 +24,7 @@ export const SKILL_IDS = [
   'scorecard',
   'self_service',
   'site_links',
+  'my_card',
 ] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
 
@@ -175,6 +176,16 @@ export const A_QI_SKILLS: readonly AQiSkill[] = [
     tools: ['get_site_links'],
     places: ['group', 'direct', 'studio', 'website'],
     control: 'fixed',
+  },
+  {
+    id: 'my_card',
+    name: '認識你',
+    summary: '在私訊和網站「我的 AI」讀這位夥伴自己的會員資料（行業、公司、職位、導師、入會日期），陪他聊。群組裡只把發問者的行業當背景，不談導師、一對一或夥伴之間的關係。',
+    trigger: '夥伴問「你認識我嗎」「我是做什麼的」「我的職位是什麼」',
+    tools: ['get_my_member_card'],
+    places: ['direct', 'website'],
+    control: 'fixed',
+    needs: '已綁定或已登入的夥伴本人',
   },
 ];
 

@@ -21,7 +21,7 @@ import { REMINDER_TOOLS, listRemindersTool } from '@/server/a-qi/reminder-tools'
 import { CHAIN_TOOLS } from '@/server/a-qi/chain-tools';
 import { PARTNER_TOOLS } from '@/server/a-qi/partner-tools';
 import { DIRECT_SCORECARD_TOOLS, STUDIO_SCORECARD_TOOLS } from '@/server/a-qi/scorecard-tools';
-import { MEMBER_SELF_TOOLS } from '@/server/a-qi/member-tools';
+import { MEMBER_SELF_TOOLS, myMemberCardTool } from '@/server/a-qi/member-tools';
 import { siteLinksTool } from '@/server/a-qi/site-links';
 import { chainForDate, seatingNotesFor } from '@/server/a-qi/talent-chain';
 import { DIGEST_KINDS, DIGEST_KIND_LABEL, digestNotesFor, type DigestKind } from '@/server/a-qi/digest';
@@ -539,9 +539,9 @@ export function lineGroupTools(options: { bound: boolean; reminders: boolean; to
   return options.bound ? [...tools, ...REMINDER_TOOLS] : [...tools, listRemindersTool];
 }
 
-/** A private chat with 阿麒: reminders (PRD-008), the member's own 燈號, site links, plus the clock. */
+/** A private chat with 阿麒: reminders (PRD-008), the member's own 燈號 and card, site links, plus the clock. */
 export function lineDirectTools() {
-  return [currentTimeTool, siteLinksTool, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS];
+  return [currentTimeTool, siteLinksTool, myMemberCardTool, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS];
 }
 
 /** Every tool 阿麒 has anywhere, for the skills page and the SKILL.md export. */

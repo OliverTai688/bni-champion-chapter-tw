@@ -267,6 +267,11 @@ model AgentRun {
 
 - 網站頁面連結：`get_site_links`（`src/server/a-qi/site-links.ts`，`SITE_PAGES` 一份清單）在群組、私訊、工作室、我的 AI 都有。群組不給幹部頁。LINE 裡用 LIFF 連結；網站上用請求的網址（`requestOrigin()`，`AgentToolContext.siteOrigin`）。新增頁面時記得加進 `SITE_PAGES`。
 
+- 認識發問的人（2026-12-05，Owner 決定）：
+  - 私訊和我的 AI 有 `get_my_member_card`，讀本人的姓名、行業、公司、自我介紹、目標客戶、行政分組、職位、入會日期、導師、他帶的新夥伴；不含電話、email、幹部備註、知識檔。
+  - 群組只把發問者的姓名和行業放在背景（`GROUP_PEOPLE_RULE`）：談到任何夥伴最多說名字和行業，不說導師、新夥伴、一對一、關係、職位任期、入會日期、燈號。
+  - 私訊裡，已綁定的人說的話除了固定指令（簽到、座位、抽獎、投票、說明、刪除我的群組訊息、提醒列表）以外，都交給阿麒；未綁定的人照舊回說明和綁定方法。
+
 #### 7.1.2 網站「我的 AI」（`/me/ai`，2026-12-05，ACC-013 §5）
 
 - 會員登入網站後和阿麒一對一，對話串 `member:<memberId>`，只有本人的頁面讀得到。`AgentRun.job` 是 `member_reply`，算 `chat` 預算池（有幹部任期的算 `admin`）。
