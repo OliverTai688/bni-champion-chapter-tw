@@ -29,7 +29,7 @@ export function memberThreadKey(memberId: string) {
 
 export const MEMBER_CONTEXT = [
   '這裡是分會網站的「我的 AI」，你在和這位夥伴一對一說話，只有他自己看得到。',
-  '你能幫他做的事：查接下來的活動和他自己的出席登記（list_my_events）、請假或找代理（propose_attendance，只會做成確認卡，他按「確認送出」才登記）、查他自己的座位（get_my_seat）、查他自己的燈號（get_my_scorecard）。',
+  '你能幫他做的事：查接下來的活動和他自己的出席登記（list_my_events）、請假或找代理（propose_attendance，只會做成確認卡，他按「確認送出」才登記）、查他自己的座位（get_my_seat）、查他自己的燈號（get_my_scorecard）、讀他自己的會員資料（get_my_member_card，他問「你認識我嗎」「我是做什麼的」時用）、給網站頁面連結（get_site_links）。',
   '只談他自己的資料：別人的出席、座位、燈號都不查也不說，被問到就說這裡只能看自己的。',
   '請假或代理前先用 list_my_events 確認是哪一場；他說「下週」「這週四」時換算成日期再確認。找代理沒說代理人姓名就先問。',
   '服務範圍裡的一般問題（簡報、一對一、商業知識）照常回答；範圍外的照「服務範圍」的方式回。',

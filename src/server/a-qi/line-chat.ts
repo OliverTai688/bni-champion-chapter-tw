@@ -231,6 +231,17 @@ function oneLine(value: string) {
 export const GROUP_SCORECARD_RULE =
   '有人問燈號（PALMS 分數、綠黃紅燈、誰掉燈）：群組裡不談任何人的燈號，包括發問者自己的。請他私訊阿麒問「我的燈號」，或打開「我的燈號」頁看自己的（用 get_site_links 查連結附上）；幹部可以在阿麒工作室或燈號頁看全分會。有人只是要燈號頁的連結，就直接給「我的燈號」頁連結。';
 
+/**
+ * People (owner, 2026-12-05). In a group 阿麒 knows who asked, as background, and at most says someone's
+ * industry. Mentors, one-to-ones and how partners relate stay out of groups. In a private chat the member
+ * may talk about their own card.
+ */
+export const GROUP_PEOPLE_RULE =
+  '談到任何夥伴（包括發問者）：群組裡最多說名字和行業。不要說誰的導師是誰、誰帶哪位新夥伴、誰跟誰約過一對一、夥伴之間的關係或互動、職位任期、入會日期、燈號。有人問自己的導師、職位、入會日期，請他私訊阿麒問；問別人的，說群組裡不談這些。阿麒沒有一對一紀錄可以查，不要說可以私訊查一對一紀錄。發問者的背景資料是讓你知道在跟誰說話，不要主動講出來。';
+
+export const DIRECT_PEOPLE_RULE =
+  '他自己的資料可以跟他聊。別的夥伴，最多說名字和行業；別人的導師、一對一、關係、燈號、出席都不說。';
+
 export const DIRECT_SCORECARD_RULE =
   '他問自己的燈號、分數、怎麼升燈時，用 get_my_scorecard 查，照查到的回答並附上燈號頁連結。燈號只能查自己的：他問別人或全分會的燈號時，說私訊只能看自己的，幹部可以在網站燈號頁看全分會。';
 
@@ -255,6 +266,8 @@ export async function answerGroupMention(input: {
   const chainOn = isSkillOn(chat, 'chain');
   // Reminders have their own line below; the rest of the skills a leader turned off here are named once.
   const off = skillsOffIn(chat).filter((skill) => skill.id !== 'reminders');
+  // Background only (owner, 2026-12-05): who is asking and their industry, nothing about their relationships.
+  const asker = member ? await prisma.member.findUnique({ where: { id: member.id }, select: { industry: true } }) : null;
 
   return runLineChat({
     chat,
@@ -269,7 +282,7 @@ export async function answerGroupMention(input: {
       `這是 LINE 群組「${chat.name ?? '未命名群組'}」，有人 @阿麒。你的回覆會發到群組，群組裡所有人都看得到。`,
       '回覆要像 LINE 訊息：短、分段清楚、純文字。不要寫出請假原因、電話、email 或私人備註。',
       member
-        ? `發問的是分會會員 ${member.displayName}（已綁定）。他直接要你記住的長期慣例或群組用途，可以用 propose_memory 記下。`
+        ? `發問的是分會會員 ${member.displayName}（已綁定${asker?.industry ? `，行業：${asker.industry}` : ''}）。他直接要你記住的長期慣例或群組用途，可以用 propose_memory 記下。`
         : '發問的人沒有綁定會員身分，不能用 propose_memory，也不能建立提醒。他請你提醒時，請他先綁定姓名，或請已綁定的夥伴交代。但他交代的來賓和座位安排照樣用 record_guest、record_seating_note 記下（擁有者決定）。',
       chainOn ? CHAIN_GUIDE : null,
       member && remindersOn ? REMINDER_GUIDE : null,
@@ -277,6 +290,7 @@ export async function answerGroupMention(input: {
         ? `幹部在這個群組關掉了這些功能：${off.map((skill) => skill.name).join('、')}。有人要你做這些事時，說這個群組沒有開這項功能，可以請幹部在阿麒工作室的技能頁開啟。`
         : null,
       GROUP_SCORECARD_RULE,
+      GROUP_PEOPLE_RULE,
       bindingGuide(input.origin),
       member && !remindersOn ? '這個群組的幹部關掉了提醒功能。有人請你提醒時，說這個群組沒有開提醒，可以私訊阿麒建立。' : null,
       mentionLines(input.mentions),
@@ -308,7 +322,8 @@ export async function answerDirectMessage(input: {
     tools: lineDirectTools(),
     context: [
       `這是 ${input.member.displayName} 和阿麒的一對一聊天。`,
-      '在這裡你處理兩件事：提醒（幫他建立、列出、修改、刪除，負責人可以是他自己或分會其他夥伴，用名字），以及他自己的燈號。分會的其他事請他打「說明」看阿麒能做什麼；服務範圍以外的問題照「服務範圍」的方式回。',
+      '這是私訊，只有他看得到。你可以陪他聊天、回答服務範圍內的問題，也可以處理：提醒（建立、列出、修改、刪除，負責人可以是他自己或分會其他夥伴，用名字）、他自己的燈號、他自己的會員資料（get_my_member_card，他問「你認識我嗎」「我是做什麼的」時用）、網站頁面連結。簽到打「簽到」、座位打「座位」。服務範圍以外的問題照「服務範圍」的方式回。',
+      DIRECT_PEOPLE_RULE,
       DIRECT_SCORECARD_RULE,
       REMINDER_GUIDE,
       bindingGuide(input.origin),

@@ -97,6 +97,7 @@ function helpText(origin: string) {
     '・打「抽獎」、「投票」：打開今天的活動頁',
     '・跟我說「提醒我 12/9 前交簡報」「提醒小樹每天…」：時間到我會私訊負責人；打「我的提醒」看列表',
     '・私訊問我「我的燈號」：看你自己這期的燈號和怎麼升燈',
+    '・綁定姓名後，私訊可以直接跟我聊：你自己的資料、燈號、提醒，或簡報、一對一、經營的想法',
     '・打「刪除我的群組訊息」：刪掉我在群組記錄的你的訊息',
     '',
     `今天的活動頁：${lineLink(origin, '/today')}`,
@@ -239,7 +240,15 @@ async function handleUserText(event: LineEvent, userId: string, value: string, o
   if (matches(value, COMMANDS.lottery)) return reply(event, [text(`抽獎頁：${lineLink(origin, '/today/lottery')}`)]);
   if (matches(value, COMMANDS.vote)) return reply(event, [text(`投票頁：${lineLink(origin, '/today/vote')}`)]);
 
-  // Free-form questions go to the AI in LINE-007; until then 阿麒 explains what it can do.
+  // 說明 / 選單 keep the fixed menu (free, instant) instead of a model answer.
+  if (matches(value, COMMANDS.help)) return reply(event, [text(helpText(origin))]);
+
+  // Anything else from a bound member is a conversation with 阿麒 (owner, 2026-12-05): chat, questions about
+  // themselves, the chapter. Unbound people get the menu and how to bind.
+  if (member) {
+    const chat = await upsertChat('user', userId);
+    return answerDirectMessage({ chat, member, lineUserId: userId, text: value, replyToken: event.replyToken, origin });
+  }
   return reply(event, [text(helpText(origin))]);
 }
 
