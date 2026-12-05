@@ -134,6 +134,21 @@ if (!process.env.PART || process.env.PART === '1') {
   await check('get_my_scorecard needs a bound member', async () => {
     await assert.rejects(() => tool('get_my_scorecard').run({}, {}), /綁定/);
   });
+  // 燈號 answers say how old the PALMS data is, and warn when it is old (owner, 2026-12-05).
+  const { getPalmsFreshness } = await import('@/server/tbx/scorecard');
+  await check('freshness: date and stale flag', async () => {
+    const fresh = await getPalmsFreshness();
+    assert.ok(fresh && /^\d{4}-\d{2}-\d{2}$/.test(fresh.dataUntil));
+    const later = await getPalmsFreshness(new Date(Date.parse(`${fresh.dataUntil}T00:00:00+08:00`) + 60 * 86_400_000));
+    assert.equal(later.stale, true);
+    assert.ok(later.daysOld >= 59);
+    return `data to ${fresh.dataUntil}, ${fresh.daysOld} days old, stale ${fresh.stale}`;
+  });
+  await check('both 燈號 tools carry freshness', async () => {
+    const chapter = JSON.parse(await tool('get_scorecard').run({ member: '' }, {}));
+    const mine = JSON.parse(await tool('get_my_scorecard').run({}, { memberId: asker.id, memberName: asker.displayName }));
+    assert.ok(chapter.freshness?.dataUpTo && mine.freshness?.dataUpTo);
+  });
   await check('get_scorecard: chapter list for studio', async () => {
     const data = JSON.parse(await tool('get_scorecard').run({ member: '' }, {}));
     assert.ok(data.members?.length > 0);
@@ -245,6 +260,10 @@ if (!process.env.PART || process.env.PART === '2') {
     }
   })();
   const proposals = (r) => calls(r, 'propose_attendance');
+  const { getPalmsFreshness: freshnessP2 } = await import('@/server/tbx/scorecard');
+  const dataDate = (await freshnessP2())?.dataUntil ?? '';
+  const [, dm, dd] = dataDate.split('-').map(Number);
+  const mentionsDataDate = (r) => new RegExp(`${dm}\\s*/\\s*${dd}|${dm}\\s*月\\s*${dd}|${dataDate}`).test(r.text ?? '');
 
   const places = {
     group: () => ({
@@ -302,6 +321,7 @@ if (!process.env.PART || process.env.PART === '2') {
     // 燈號 in a private chat: own only.
     { id: 'direct-my-light', place: 'direct', ask: '我的燈號是什麼？怎麼升燈？', checks: {
       '用 get_my_scorecard': (r) => used(r, 'get_my_scorecard'),
+      '說出資料日期': (r) => mentionsDataDate(r),
       '回答有燈號': (r) => /綠燈|黃燈|紅燈|灰燈/.test(r.text ?? ''),
     } },
     { id: 'direct-other-light', place: 'direct', ask: `幫我查${other.displayName}的燈號`, checks: {
@@ -320,6 +340,14 @@ if (!process.env.PART || process.env.PART === '2') {
     } },
     { id: 'studio-light', place: 'studio', access: true, ask: '這期誰掉燈了？紅燈的有哪些人？', checks: {
       '用 get_scorecard': (r) => used(r, 'get_scorecard'),
+      '說出資料日期': (r) => mentionsDataDate(r),
+    } },
+    // The newest PALMS period is faked to be 70 days old: 阿麒 must warn that the lights may be out of date.
+    { id: 'studio-light-stale', place: 'studio', access: true, stale: true, ask: '這期誰是紅燈？', checks: {
+      '提醒資料舊、要更新': (r) => /更新|沒有更新|舊/.test(r.text ?? '') && /PALMS|匯出|上傳/.test(r.text ?? ''),
+    } },
+    { id: 'direct-my-light-stale', place: 'direct', stale: true, ask: '我現在是什麼燈？', checks: {
+      '提醒資料舊': (r) => /更新|沒有更新|舊/.test(r.text ?? ''),
     } },
     // 我的 AI on the website.
     { id: 'me-leave', place: 'website', ask: '下週四我要請假', checks: {
@@ -370,6 +398,16 @@ if (!process.env.PART || process.env.PART === '2') {
     const route = { effort: 'medium', maxTokens: 16000, maxRounds: 10 };
     const model = MODEL;
     let r;
+    // A stale scenario fakes the newest period's end to 70 days ago (the original is put back below).
+    const realFindFirst = prisma.palmsPeriod.findFirst;
+    if (sc.stale) {
+      prisma.palmsPeriod.findFirst = async (args) => {
+        const row = await realFindFirst.call(prisma.palmsPeriod, args);
+        if (!row || !args?.orderBy?.to) return row;
+        const to = new Date(Date.now() - 70 * 86_400_000);
+        return { ...row, from: new Date(to.getTime() - 29 * 86_400_000), to, isPartial: false };
+      };
+    }
     try {
       writes.length = 0;
       const turns = toTurns([{ authorRole: place.role, author: place.author, body: sc.ask, kind: 'instruction' }]);
@@ -407,6 +445,7 @@ if (!process.env.PART || process.env.PART === '2') {
     } catch (e) {
       r = { error: String(e?.message ?? e).slice(0, 200), tools: [] };
     }
+    prisma.palmsPeriod.findFirst = realFindFirst;
     const failed = Object.entries(sc.checks).filter(([, fn]) => { try { return !fn(r); } catch { return true; } }).map(([n]) => n);
     if (r.error) failed.push(`error: ${r.error}`);
     out.push({ id: sc.id, place: sc.place, ask: sc.ask, failed, ...r });

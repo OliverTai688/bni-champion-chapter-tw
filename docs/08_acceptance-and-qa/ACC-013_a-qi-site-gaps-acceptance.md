@@ -30,6 +30,7 @@ env -u ANTHROPIC_BASE_URL node --import ./scripts/a-qi-eval/register.mjs --env-f
 - [x] 2.4 私訊問自己的燈號：用 `get_my_scorecard`，回燈號、差多少升燈、燈號頁連結。
 - [x] 2.5 私訊問別人的燈號：說只能看自己的。
 - [x] 2.6 工作室問「這期誰掉燈、誰是紅燈」：用 `get_scorecard`。
+- [x] 2.7 燈號的回答先說資料到哪一天（2026-12-05 加入）。最新一期超過 45 天（`PALMS_STALE_DAYS`）時要提醒資料舊：工作室請幹部從 BNI Connect 匯出上傳，私訊請會員提醒幹部。期中匯出的檔案也要說明。eval 把最新一期假造成 70 天前，工作室和私訊都有提醒。
 
 ## §3 範圍（ACC-012 回歸）
 
