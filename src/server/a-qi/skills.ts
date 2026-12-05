@@ -11,7 +11,18 @@ import { prisma } from '@/server/db/prisma';
  * 新增工具時，記得把它放進某個技能；技能頁會列出還沒歸類的工具。
  */
 
-export const SKILL_IDS = ['meeting_info', 'chain', 'seating', 'reminders', 'memory', 'group_log', 'weekly_deck', 'cross_group'] as const;
+export const SKILL_IDS = [
+  'meeting_info',
+  'chain',
+  'seating',
+  'reminders',
+  'memory',
+  'group_log',
+  'weekly_deck',
+  'cross_group',
+  'partner_knowledge',
+  'scorecard',
+] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
 
 /** Where a skill can run. */
@@ -122,6 +133,26 @@ export const A_QI_SKILLS: readonly AQiSkill[] = [
     tools: ['list_groups', 'search_group_messages'],
     places: ['studio'],
     control: 'fixed',
+  },
+  {
+    id: 'partner_knowledge',
+    name: '夥伴知識與一對一配對',
+    summary: '讀夥伴已確認的一對一知識檔（事業、收穫、行業標籤，不含私人興趣），算配對分數、建議誰跟誰約一對一。只在工作室給在任幹部用。',
+    trigger: '幹部問某位夥伴在做什麼、適合引薦什麼客戶，或要一對一配對建議',
+    tools: ['get_partner_profile', 'suggest_one_to_one'],
+    places: ['studio'],
+    control: 'fixed',
+    needs: '在任領導團隊（含品牌成長），和一對一工作台同一道門檻',
+  },
+  {
+    id: 'scorecard',
+    name: '燈號',
+    summary: '查 PALMS 燈號：工作室的幹部看全分會，LINE 私訊的夥伴只看自己的。群組裡不談任何人的燈號。',
+    trigger: '幹部問分會或某位夥伴的燈號、誰掉燈；夥伴私訊問自己的燈號、怎麼升燈',
+    tools: ['get_scorecard', 'get_my_scorecard'],
+    places: ['studio', 'direct'],
+    control: 'fixed',
+    needs: '工作室：幹部；私訊：已綁定姓名的夥伴（只看自己）',
   },
 ];
 

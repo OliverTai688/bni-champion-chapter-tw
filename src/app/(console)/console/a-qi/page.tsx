@@ -10,6 +10,7 @@ import { MAIN_THREAD, listThreadPosts } from '@/server/a-qi/studio';
 import { AI_NOT_CONFIGURED_TEXT } from '@/server/agent/config';
 import { formatUsd } from '@/server/agent/pricing';
 import { getAgentStatus } from '@/server/agent/runs';
+import { getProfileAccess } from '@/server/one-to-one/access';
 import { isLeader } from '@/server/tbx/viewer';
 import { DraftChip } from './draft-chip';
 import { AQiThread } from './thread';
@@ -20,7 +21,7 @@ export const maxDuration = 300;
 export default async function AQiStudioPage() {
   if (!(await isLeader())) return <LeaderOnlyNotice />;
   const [posts, status, memoryCount, meetings, chainDates] = await Promise.all([
-    listThreadPosts(MAIN_THREAD),
+    getProfileAccess().then((access) => listThreadPosts(MAIN_THREAD, { profileAccess: Boolean(access) })),
     getAgentStatus(),
     prisma.agentMemory.count({ where: { isActive: true } }),
     listPrepMeetings(),

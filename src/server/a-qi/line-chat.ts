@@ -227,6 +227,13 @@ function oneLine(value: string) {
   return flat.length > 68 ? `${flat.slice(0, 67)}…` : flat;
 }
 
+/** 燈號 are personal (PRD-001 privacy rule): a group never hears anyone's, not even the asker's own. */
+export const GROUP_SCORECARD_RULE =
+  '有人問燈號（PALMS 分數、綠黃紅燈、誰掉燈）：群組裡不談任何人的燈號，包括發問者自己的。請他私訊阿麒問「我的燈號」，或到網站的「我的燈號」頁看；幹部可以在阿麒工作室或燈號頁看全分會。';
+
+export const DIRECT_SCORECARD_RULE =
+  '他問自己的燈號、分數、怎麼升燈時，用 get_my_scorecard 查，照查到的回答並附上燈號頁連結。燈號只能查自己的：他問別人或全分會的燈號時，說私訊只能看自己的，幹部可以在網站燈號頁看全分會。';
+
 export async function answerGroupMention(input: {
   chat: LineChat;
   kind: ChatKind;
@@ -269,6 +276,7 @@ export async function answerGroupMention(input: {
       off.length > 0
         ? `幹部在這個群組關掉了這些功能：${off.map((skill) => skill.name).join('、')}。有人要你做這些事時，說這個群組沒有開這項功能，可以請幹部在阿麒工作室的技能頁開啟。`
         : null,
+      GROUP_SCORECARD_RULE,
       bindingGuide(input.origin),
       member && !remindersOn ? '這個群組的幹部關掉了提醒功能。有人請你提醒時，說這個群組沒有開提醒，可以私訊阿麒建立。' : null,
       mentionLines(input.mentions),
@@ -300,7 +308,8 @@ export async function answerDirectMessage(input: {
     tools: lineDirectTools(),
     context: [
       `這是 ${input.member.displayName} 和阿麒的一對一聊天。`,
-      '在這裡你只處理提醒：幫他建立、列出、修改、刪除提醒，負責人可以是他自己或分會其他夥伴（用名字）。分會的其他事請他打「說明」看阿麒能做什麼；服務範圍以外的問題照「服務範圍」的方式回。',
+      '在這裡你處理兩件事：提醒（幫他建立、列出、修改、刪除，負責人可以是他自己或分會其他夥伴，用名字），以及他自己的燈號。分會的其他事請他打「說明」看阿麒能做什麼；服務範圍以外的問題照「服務範圍」的方式回。',
+      DIRECT_SCORECARD_RULE,
       REMINDER_GUIDE,
       bindingGuide(input.origin),
       '回覆要像 LINE 訊息：短、純文字。',

@@ -8,6 +8,7 @@ import { draftReport, listSeatDrafts } from '@/server/a-qi/drafts';
 import { eventThreadKey, listThreadPosts } from '@/server/a-qi/studio';
 import { findLatestSeatMapByWeekId } from '@/server/repositories/seating-workspace-repository';
 import { getEventByKey } from '@/server/tbx/events';
+import { getProfileAccess } from '@/server/one-to-one/access';
 import { isLeader } from '@/server/tbx/viewer';
 import { runMeetingPrepAction } from '../../actions';
 import { DraftChip } from '../../draft-chip';
@@ -24,7 +25,7 @@ export default async function AQiEventPage({ params }: { params: Promise<{ event
 
   const threadKey = eventThreadKey(event.weekId);
   const [posts, drafts, seatMap] = await Promise.all([
-    listThreadPosts(threadKey),
+    getProfileAccess().then((access) => listThreadPosts(threadKey, { profileAccess: Boolean(access) })),
     listSeatDrafts(event.id),
     findLatestSeatMapByWeekId(event.weekId),
   ]);

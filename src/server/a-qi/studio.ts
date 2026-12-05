@@ -6,6 +6,7 @@ import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { memoryPromptText } from '@/server/a-qi/memory';
 import { VERIFY_PAST_WORK, withActionRecords, withoutActionRecords } from '@/server/a-qi/past-actions';
+import { PROFILE_TOOL_NAMES } from '@/server/a-qi/partner-tools';
 import { STUDIO_TOOLS } from '@/server/a-qi/studio-tools';
 import { AI_NOT_CONFIGURED_TEXT } from '@/server/agent/config';
 import { dynamicContext, studioSystemPrompt } from '@/server/agent/prompts';
@@ -36,9 +37,30 @@ export function eventKeyOfThread(threadKey: string) {
   return threadKey.startsWith('event:') ? threadKey.slice('event:'.length) : null;
 }
 
-export async function listThreadPosts(threadKey: string, take = PAGE_POSTS) {
-  const posts = await prisma.agentPost.findMany({ where: { threadKey }, orderBy: { createdAt: 'desc' }, take });
-  return posts.reverse();
+/** Shown instead of an answer that read partner knowledge, to viewers without getProfileAccess(). */
+export const PROFILE_HIDDEN_TEXT = '（這則回覆用到夥伴知識檔，只有在任的領導團隊看得到。）';
+
+/**
+ * 阿麒 answers whose run read partner knowledge (ARC-010 §4). The thread is shared by everyone who passes
+ * getLeaderAccess(), which is looser than the profile gate, so these answers are masked for the others
+ * and left out of the history 阿麒 reads when one of them posts.
+ */
+async function profileAnswerIds(posts: AgentPost[]) {
+  const runIds = [...new Set(posts.filter((post) => post.authorRole === 'a_qi' && post.runId).map((post) => post.runId as string))];
+  if (runIds.length === 0) return new Set<string>();
+  const runs = await prisma.agentRun.findMany({
+    where: { id: { in: runIds }, toolNames: { hasSome: [...PROFILE_TOOL_NAMES] } },
+    select: { id: true },
+  });
+  const restricted = new Set(runs.map((run) => run.id));
+  return new Set(posts.filter((post) => post.runId && restricted.has(post.runId)).map((post) => post.id));
+}
+
+export async function listThreadPosts(threadKey: string, options: { profileAccess: boolean }, take = PAGE_POSTS) {
+  const posts = (await prisma.agentPost.findMany({ where: { threadKey }, orderBy: { createdAt: 'desc' }, take })).reverse();
+  if (options.profileAccess) return posts;
+  const hidden = await profileAnswerIds(posts);
+  return posts.map((post) => (hidden.has(post.id) ? { ...post, body: PROFILE_HIDDEN_TEXT } : post));
 }
 
 /** Leader posts become user turns, 阿麒's replies assistant turns. The history must start with a leader post. */
@@ -59,7 +81,7 @@ export function toTurns(posts: AgentPost[]): AgentTurn[] {
  * Runs inside the leader's request (not after the response) so the Vercel OIDC token used for
  * Claude sign-in comes from a live request.
  */
-export async function replyToLeaderPost(postId: string, leaderName: string) {
+export async function replyToLeaderPost(postId: string, leaderName: string, options: { profileAccess: boolean }) {
   const post = await prisma.agentPost.findUnique({ where: { id: postId } });
   if (!post || post.authorRole !== 'leader') return null;
 
@@ -68,9 +90,11 @@ export async function replyToLeaderPost(postId: string, leaderName: string) {
     orderBy: { createdAt: 'desc' },
     take: HISTORY_POSTS,
   });
-  const turns = toTurns(await withActionRecords(history.reverse()));
+  const ordered = history.reverse();
+  const hidden = options.profileAccess ? new Set<string>() : await profileAnswerIds(ordered);
+  const turns = toTurns(await withActionRecords(ordered.filter((item) => !hidden.has(item.id))));
   const eventKey = eventKeyOfThread(post.threadKey);
-  const context: AgentToolContext = { leaderName, sourcePostId: post.id, eventKey, savedDraftIds: [] };
+  const context: AgentToolContext = { leaderName, sourcePostId: post.id, eventKey, savedDraftIds: [], profileAccess: options.profileAccess };
 
   const result = await runAgent({
     job: 'studio_reply',
@@ -79,6 +103,9 @@ export async function replyToLeaderPost(postId: string, leaderName: string) {
     dynamicSystem: dynamicContext([
       `今天是 ${taipeiDateKey()}（台灣時間）。`,
       eventKey ? `這是 ${eventKey} 例會的對話串，eventKey 是 ${eventKey}。` : '這是交流區的主對話串。',
+      options.profileAccess
+        ? `發問的 ${leaderName} 是在任的領導團隊，可以讀夥伴知識檔。`
+        : `發問的 ${leaderName} 沒有夥伴知識檔的權限：被問到夥伴知識檔或一對一配對時，說明只開放給在任的領導團隊（含品牌成長），不要用名冊或印象猜。`,
       VERIFY_PAST_WORK,
       await memoryPromptText(),
     ]),

@@ -40,6 +40,11 @@ export interface AgentToolContext {
   threadPostId?: string | null;
   /** Set by the talent chain tools: which chain card to send after the answer (PRD-009 R2). */
   chainCard?: { kind: 'added' | 'list'; eventKey: string; ids: string[] } | { kind: 'upcoming' } | null;
+  /**
+   * The leader who asked passes getProfileAccess() (a current leadership term, allowlist or the admin password).
+   * Set by the studio server action only; the partner knowledge tools refuse without it.
+   */
+  profileAccess?: boolean;
   /** Set when an unbound person's instruction was recorded: the reply ends with the binding link (PRD-009 R4.3). */
   bindingHint?: boolean;
 }

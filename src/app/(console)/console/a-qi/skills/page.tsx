@@ -5,7 +5,6 @@ import { LeaderOnlyNotice } from '@/components/tbx/members/leader-only';
 import { Card, PageHeader, Stat } from '@/components/tbx/ui';
 import { formatDateTime } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
-import { REMINDER_TOOLS } from '@/server/a-qi/reminder-tools';
 import {
   A_QI_SKILLS,
   SKILL_PLACE_LABEL,
@@ -20,7 +19,7 @@ import {
   type ReviewPeriod,
   type SkillUsage,
 } from '@/server/a-qi/skills';
-import { STUDIO_TOOLS } from '@/server/a-qi/studio-tools';
+import { ALL_A_QI_TOOLS } from '@/server/a-qi/studio-tools';
 import { isLeader } from '@/server/tbx/viewer';
 import { setGroupSkillAction } from './actions';
 
@@ -313,7 +312,7 @@ export default async function AQiSkillsPage({ searchParams }: { searchParams: Se
   const totalRequests = [...requests.values()].reduce((sum, row) => sum + row.total, 0);
   const previousRequests = before ? [...before.requests.values()].reduce((sum, row) => sum + row.total, 0) : null;
 
-  const unfiled = toolsWithoutSkill([...STUDIO_TOOLS, ...REMINDER_TOOLS].map((tool) => tool.name).concat([...seenTools]));
+  const unfiled = toolsWithoutSkill(ALL_A_QI_TOOLS.map((tool) => tool.name).concat([...seenTools]));
   const groupIds = new Set(chats.filter((chat) => chat.kind === 'group' || chat.kind === 'room').map((chat) => chat.id));
   const activeGroups = chats.filter((chat) => groupIds.has(chat.id) && !chat.leftAt).length;
   const groupsWithUsage = [...requests.keys()].filter((place) => groupIds.has(place)).length;

@@ -19,6 +19,8 @@ import { getEventByKey, isEventPublic } from '@/server/tbx/events';
 import { currentTimeTool, objectSchema, type AgentTool } from '@/server/agent/tools';
 import { REMINDER_TOOLS, listRemindersTool } from '@/server/a-qi/reminder-tools';
 import { CHAIN_TOOLS } from '@/server/a-qi/chain-tools';
+import { PARTNER_TOOLS } from '@/server/a-qi/partner-tools';
+import { DIRECT_SCORECARD_TOOLS, STUDIO_SCORECARD_TOOLS } from '@/server/a-qi/scorecard-tools';
 import { chainForDate, seatingNotesFor } from '@/server/a-qi/talent-chain';
 import { A_QI_ADD_FRIEND_URL } from '@/lib/line-client';
 import { formatEventDate, taipeiDateKey } from '@/lib/tbx/labels';
@@ -452,7 +454,8 @@ export const eventLinksTool: AgentTool = {
   },
 };
 
-export const STUDIO_TOOLS: AgentTool[] = [
+/** Tools a LINE group may also get (lineGroupTools picks from this list, never from STUDIO_TOOLS). */
+const SHARED_TOOLS: AgentTool[] = [
   currentTimeTool,
   listEventsTool,
   seatingContextTool,
@@ -470,20 +473,32 @@ export const STUDIO_TOOLS: AgentTool[] = [
 ];
 
 /**
+ * 阿麒工作室. On top of the shared tools: partner knowledge (needs context.profileAccess) and the chapter's
+ * 燈號. These are studio only; adding a tool here never puts it in a LINE group.
+ */
+export const STUDIO_TOOLS: AgentTool[] = [...SHARED_TOOLS, ...PARTNER_TOOLS, ...STUDIO_SCORECARD_TOOLS];
+
+/** Meeting prep runs on a schedule with no leader asking, so no partner knowledge and no 燈號. */
+export const MEETING_PREP_TOOLS: AgentTool[] = SHARED_TOOLS;
+
+/**
  * Tools for answering an @阿麒 in a LINE group that leaders opened for AI. Everyone in the group
  * reads the answer, so other groups' messages stay out; only bound members can add memories.
  */
 export function lineGroupTools(options: { bound: boolean; reminders: boolean; toolsOff?: ReadonlySet<string> }) {
   // toolsOff: tools of the skills a leader turned off in this group (技能頁).
   const hidden = new Set(['list_groups', 'search_group_messages', ...(options.bound ? [] : ['propose_memory']), ...(options.toolsOff ?? [])]);
-  const tools = STUDIO_TOOLS.filter((tool) => !hidden.has(tool.name));
+  const tools = SHARED_TOOLS.filter((tool) => !hidden.has(tool.name));
   // Reminders need a bound member: who asked, and who may delete it, come from MemberIdentity (PRD-008 Q3).
   // Anyone may look at the group's reminders (the card shows them to the group anyway), so 阿麒 can check before answering.
   if (!options.reminders) return tools;
   return options.bound ? [...tools, ...REMINDER_TOOLS] : [...tools, listRemindersTool];
 }
 
-/** A private chat with 阿麒: only reminders for now (PRD-008), plus the clock. */
+/** A private chat with 阿麒: reminders (PRD-008), the member's own 燈號, plus the clock. */
 export function lineDirectTools() {
-  return [currentTimeTool, ...REMINDER_TOOLS];
+  return [currentTimeTool, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS];
 }
+
+/** Every tool 阿麒 has anywhere, for the skills page and the SKILL.md export. */
+export const ALL_A_QI_TOOLS: AgentTool[] = [...STUDIO_TOOLS, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS];

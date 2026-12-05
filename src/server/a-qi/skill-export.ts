@@ -2,10 +2,9 @@ import 'server-only';
 
 import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
-import { REMINDER_TOOLS } from '@/server/a-qi/reminder-tools';
 import { CHAIN_GUIDE, REMINDER_GUIDE, SEATING_DRAFT_GUIDE } from '@/server/a-qi/skill-guides';
 import { A_QI_SKILLS, SKILL_PLACE_LABEL, type AQiSkill, type SkillId } from '@/server/a-qi/skills';
-import { STUDIO_TOOLS } from '@/server/a-qi/studio-tools';
+import { ALL_A_QI_TOOLS } from '@/server/a-qi/studio-tools';
 import type { AgentTool } from '@/server/agent/tools';
 
 /**
@@ -43,7 +42,7 @@ export function scrubNames(text: string, names: readonly string[]) {
 
 const SOURCE = 'BNI 長冠軍分會 take-seat 的 AI 助理「阿麒」';
 
-const TOOL_BY_NAME = new Map<string, AgentTool>([...STUDIO_TOOLS, ...REMINDER_TOOLS].map((tool) => [tool.name, tool]));
+const TOOL_BY_NAME = new Map<string, AgentTool>(ALL_A_QI_TOOLS.map((tool) => [tool.name, tool]));
 
 /** The 阿麒 prompt text each skill brings with it, beyond its tool descriptions. */
 const GUIDES: Partial<Record<SkillId, string[]>> = {
