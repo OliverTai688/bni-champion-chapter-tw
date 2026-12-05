@@ -69,15 +69,18 @@ const STATE_CHIP: Record<string, string> = { ok: 'tb-chip-present', warn: 'tb-ch
 export function ChainBoard({ view, photos, memberHref }: { view: ChainBusinessView; photos: PhotoMap; memberHref?: (name: string) => string }) {
   const states = view.subs.map((sub) => sub.state);
   const count = (state: string) => states.filter((value) => value === state).length;
-  const vacant = view.subs.filter((sub) => !sub.leader || sub.leader.startsWith('出缺')).length;
+  // Same counts as the original dashboard: 需要調整 = red sub-chains, 出缺 = a leader who left.
+  const vacant = view.subs.filter((sub) => sub.leader.startsWith('出缺')).length;
+  const gaps = view.waves.reduce((total, wave) => total + wave.items.length, 0);
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[
           ['會員', `${view.cards.length} 人`],
           ['子鏈運作中', `${count('ok')} / ${view.subs.length}`],
-          ['需要調整', `${count('warn') + count('bad')} 條`],
+          ['需要調整的子鏈', `${count('bad')} 條`],
           ['鏈長出缺', `${vacant} 條`],
+          ['邀新缺口', `${gaps} 項`],
         ].map(([label, value]) => (
           <div key={label} className="tb-card p-3">
             <div className="text-xs text-tb-faint">{label}</div>
@@ -110,13 +113,17 @@ export function ChainBoard({ view, photos, memberHref }: { view: ChainBusinessVi
                       <span className={`tb-chip ${STATE_CHIP[sub.state] ?? 'tb-chip-plain'}`}>{sub.stateLabel}</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {sub.leader && !sub.leader.startsWith('出缺') ? (
+                      {!sub.leader ? (
+                        <span className="tb-chip tb-chip-plain">未指定鏈長</span>
+                      ) : !sub.leader.startsWith('出缺') ? (
                         <span className="inline-flex items-center gap-1 text-xs">
                           <NameChip name={sub.leader} photos={photos} href={memberHref?.(sub.leader)} />
                           <span className="text-tb-faint">鏈長</span>
                         </span>
                       ) : (
-                        <span className="tb-chip tb-chip-absent">鏈長出缺</span>
+                        <span className="tb-chip tb-chip-absent" title={sub.leader}>
+                          鏈長出缺
+                        </span>
                       )}
                       {sub.members.map((name) => (
                         <NameChip key={name} name={name} photos={photos} href={memberHref?.(name)} />
