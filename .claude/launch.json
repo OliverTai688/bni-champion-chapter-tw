@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "one-to-one-local",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd /Users/pzps0964713/Documents/github/take-seat/.claude/worktrees/eloquent-hypatia-3ea82d && AUTH_SECRET=601259032a39cf0f538b481ade49d9c4833a28c0dab9f888 DATABASE_URL='mongodb://127.0.0.1:27027/take-seat-dev?replicaSet=rs0&directConnection=true' ADMIN_PASSWORD=toolbox-local-dev CRON_SECRET=local-cron LINE_MESSAGING_CHANNEL_SECRET=local-line-secret LINE_MESSAGING_ACCESS_TOKEN=fake-local-token pnpm exec next start -p 3219"
+      ],
+      "port": 3219
+    }
+  ]
+}
