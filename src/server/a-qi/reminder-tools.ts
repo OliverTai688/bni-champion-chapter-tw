@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { prisma } from '@/server/db/prisma';
+import { liffLink, reminderPagePath } from '@/server/reminders/flex';
 import { objectSchema, type AgentTool, type AgentToolContext } from '@/server/agent/tools';
 import {
   OPEN_STATUSES,
@@ -148,9 +149,10 @@ async function chatReminders(context: AgentToolContext, open: boolean) {
   return prisma.reminder.findMany({ where: { chatId, ...statusFilter }, orderBy: { createdAt: 'desc' }, take: 40 });
 }
 
-const listRemindersTool: AgentTool = {
+export const listRemindersTool: AgentTool = {
   name: 'list_reminders',
-  description: '列出這個群組（私訊時是對方自己的）提醒，含 id。要刪除、完成、修改提醒前先用它找到是哪一件。show: true 會在回覆後面附上提醒列表卡片。',
+  description:
+    '列出這個群組（私訊時是對方自己的）提醒，含 id 和提醒頁連結。要刪除、完成、修改提醒前先用它找到是哪一件；有人問某個提醒有沒有建好，也先用它查，照查到的回答。show: true 會在回覆後面附上提醒列表卡片。',
   strict: false,
   inputSchema: objectSchema({
     open: { type: 'boolean', description: 'true 只列還沒完成的' },
@@ -164,8 +166,11 @@ const listRemindersTool: AgentTool = {
       const card = chat?.kind === 'user' ? await remindersForCard({ memberId: actorOf(context).memberId as string }) : await remindersForCard({ chatId: chatOf(context) });
       context.reminderCard = { kind: 'list', ids: card.rows.map((row) => row.id) };
     }
-    return JSON.stringify(
-      rows.map((row) => ({
+    const chat = await prisma.lineChat.findUnique({ where: { id: chatOf(context) }, select: { id: true, kind: true } });
+    return JSON.stringify({
+      // The same list people see on the reminders page; give the link when someone wants to check for themselves.
+      page: chat && context.origin ? liffLink(context.origin, reminderPagePath(chat)) : null,
+      reminders: rows.map((row) => ({
         id: row.id,
         task: row.task,
         who: assigneeText(readAssignees(row.assignees), row.createdByName),
@@ -173,7 +178,7 @@ const listRemindersTool: AgentTool = {
         status: REMINDER_STATUS_LABEL[row.status] ?? row.status,
         createdBy: row.createdByName,
       })),
-    );
+    });
   },
 };
 

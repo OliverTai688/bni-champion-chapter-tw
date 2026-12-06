@@ -9,6 +9,7 @@ import {
 } from '@/lib/seating-week';
 import { toAdminSeatingWorkspaceDTO } from '@/application/seating/mappers';
 import { findLatestSeatMapByWeekId } from '@/server/repositories/seating-workspace-repository';
+import { loadProxyNameByMember } from '@/server/tbx/proxy-seats';
 
 function isSeatData(value: unknown): value is SeatData {
   return Boolean(value && typeof value === 'object' && typeof (value as SeatData).name === 'string');
@@ -34,8 +35,20 @@ function toSeatDataFromSeat(seat: ReturnType<typeof toAdminSeatingWorkspaceDTO>[
   };
 }
 
+/** Fills `proxyName` on proxy seats from the event's substitute registrations, never from saved data. */
+function withProxyName(seat: SeatData | null, proxyByMember: Map<string, string>): SeatData | null {
+  if (!seat) return seat;
+  const { proxyName: _stale, ...rest } = seat;
+  void _stale;
+  const proxyName = seat.role === '代理' ? proxyByMember.get(seat.name.trim()) : undefined;
+  return proxyName ? { ...rest, proxyName } : rest;
+}
+
 export async function loadSeatingEditorState(weekId: string) {
-  const seatMap = await findLatestSeatMapByWeekId(weekId);
+  const [seatMap, proxyByMember] = await Promise.all([
+    findLatestSeatMapByWeekId(weekId),
+    loadProxyNameByMember(weekId).catch(() => new Map<string, string>()),
+  ]);
 
   if (!seatMap) {
     if (weekId === CURRENT_MEETING_WEEK.id) {
@@ -59,7 +72,8 @@ export async function loadSeatingEditorState(weekId: string) {
   const mainSeats = dto.seats
     .filter((seat) => seat.zone === 'main')
     .sort((a, b) => a.position - b.position)
-    .map(toSeatDataFromSeat);
+    .map(toSeatDataFromSeat)
+    .map((seat) => withProxyName(seat, proxyByMember));
   const layout: SeatingLayout = {
     topRoles,
     mainGrid: [mainSeats],

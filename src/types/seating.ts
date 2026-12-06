@@ -18,6 +18,7 @@ export interface SeatData {
   isDuty?: boolean;        // 值日生
   isPhoto?: boolean;       // 攝影
   role?: string;           // 行業 / 職稱
+  proxyName?: string;      // 代理座位：實際到場的代理人（讀取時由代理登記帶入，不靠存檔）
   attendanceStatus?: string; // 報到狀態
 }
 

@@ -14,7 +14,8 @@
     "seed:current-layout:write": "node scripts/seed-current-layout.mjs --write",
     "release:preflight": "node scripts/release-preflight.mjs",
     "test:reminders": "node --test scripts/test-reminder-schedule.mjs",
-    "test:talent-chain": "node --test scripts/test-talent-chain.mjs"
+    "test:talent-chain": "node --test scripts/test-talent-chain.mjs",
+    "test:seating-rules": "node --test scripts/test-seating-rules.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

@@ -11,6 +11,8 @@ export type AgentProviderName = 'anthropic' | 'fake';
 
 const DEFAULT_MODEL_DIGEST = 'claude-haiku-5-5';
 const DEFAULT_MODEL_STUDIO = 'claude-sonnet-5-5';
+/** Members' LINE chat: about 1/20 of Sonnet's price (ARC-009 §8.2). Leaders' requests stay on the studio model. */
+const DEFAULT_MODEL_CHAT = 'claude-haiku-5-5';
 const DEFAULT_DAILY_TOKEN_BUDGET = 2_000_000;
 /** The owner sponsors up to US$50 a month; US$15 of it is kept for leaders' work (排座位、例會準備、提醒、交流區). */
 const DEFAULT_MONTHLY_BUDGET_USD = 50;
@@ -40,7 +42,7 @@ export interface AgentConfig {
   /** False when the provider cannot sign in: 阿麒 answers「AI 未設定」and skips model work. */
   configured: boolean;
   auth: AgentAuthMode;
-  models: { digest: string; studio: string };
+  models: { digest: string; studio: string; chat: string };
   dailyTokenBudget: number;
   /** Hard monthly cap in US dollars, Taiwan calendar months. */
   monthlyBudgetUsd: number;
@@ -76,6 +78,7 @@ export function getAgentConfig(): AgentConfig {
     models: {
       digest: process.env.AGENT_MODEL_DIGEST?.trim() || DEFAULT_MODEL_DIGEST,
       studio: process.env.AGENT_MODEL_STUDIO?.trim() || DEFAULT_MODEL_STUDIO,
+      chat: process.env.AGENT_MODEL_CHAT?.trim() || DEFAULT_MODEL_CHAT,
     },
     dailyTokenBudget: positiveInt(process.env.AGENT_DAILY_TOKEN_BUDGET, DEFAULT_DAILY_TOKEN_BUDGET),
     monthlyBudgetUsd,
@@ -88,9 +91,10 @@ export function defaultPoolForJob(job: AgentJob): BudgetPool {
   return job === 'line_reply' ? 'chat' : 'admin';
 }
 
-/** Reading group messages uses the small model; everything else uses the studio model. */
-export function modelForJob(config: AgentConfig, job: AgentJob) {
-  return job === 'digest' ? config.models.digest : config.models.studio;
+/** Reading group messages uses the small model, members' chat the chat model, everything else the studio model. */
+export function modelForJob(config: AgentConfig, job: AgentJob, pool: BudgetPool = defaultPoolForJob(job)) {
+  if (job === 'digest') return config.models.digest;
+  return pool === 'chat' ? config.models.chat : config.models.studio;
 }
 
 export const AI_NOT_CONFIGURED_TEXT = 'AI 未設定。群組記錄和快速指令照常運作。';

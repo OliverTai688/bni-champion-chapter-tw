@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Standalone Remotion project for the promo trailer (own deps and lint).
+    "trailer/**",
+    // Agent skill reference files (contain example code, not app source).
+    ".claude/**",
   ]),
 ]);
 

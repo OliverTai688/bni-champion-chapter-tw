@@ -8,7 +8,7 @@ import { prisma } from '@/server/db/prisma';
 import { adoptSeatDraft, discardSeatDraft, recordDraftSetup } from '@/server/a-qi/drafts';
 import { runMeetingPrep } from '@/server/a-qi/meeting-prep';
 import { setUpAdoptedMeeting } from '@/server/a-qi/meeting-setup';
-import { MAX_MEMORY_LENGTH, isMemoryScope } from '@/server/a-qi/memory';
+import { MAX_MEMORY_LENGTH, adoptPendingRule, isMemoryScope, rejectPendingRule, restoreReplacedRule } from '@/server/a-qi/memory';
 import { MAIN_THREAD, MAX_POST_LENGTH, isThreadKey, replyToLeaderPost } from '@/server/a-qi/studio';
 import { fail, isObjectId, ok, text, type ActionState } from '@/server/tbx/action';
 import { logOperation } from '@/server/tbx/log';
@@ -122,6 +122,50 @@ export async function deleteMemoryAction(_prev: ActionState, formData: FormData)
     });
     revalidatePath('/console/a-qi/memory');
     return ok('已刪除。');
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** A member's change to a standing seating rule: a leader adopts it (the old rules are replaced) or rejects it. */
+export async function reviewPendingRuleAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const viewer = await requireLeader();
+    const id = text(formData, 'id');
+    const decision = text(formData, 'decision');
+    if (!isObjectId(id)) throw new Error('找不到這項待確認的更動。');
+    const name = viewer.leaderName || '幹部';
+    if (decision === 'adopt') await adoptPendingRule(id, name);
+    else await rejectPendingRule(id, name);
+    await logOperation({
+      actorRole: 'admin',
+      actorName: viewer.leaderName,
+      action: decision === 'adopt' ? 'agent_memory_adopted' : 'agent_memory_rejected',
+      targetType: 'AgentMemory',
+      targetId: id,
+    });
+    revalidatePath('/console/a-qi/memory');
+    return ok(decision === 'adopt' ? '已採用，原本的規則已被取代。' : '已不採用，原本的規則不變。');
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function restoreRuleAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const viewer = await requireLeader();
+    const id = text(formData, 'id');
+    if (!isObjectId(id)) throw new Error('找不到這條規則。');
+    await restoreReplacedRule(id, viewer.leaderName || '幹部');
+    await logOperation({
+      actorRole: 'admin',
+      actorName: viewer.leaderName,
+      action: 'agent_memory_restored',
+      targetType: 'AgentMemory',
+      targetId: id,
+    });
+    revalidatePath('/console/a-qi/memory');
+    return ok('已還原。');
   } catch (error) {
     return fail(error);
   }

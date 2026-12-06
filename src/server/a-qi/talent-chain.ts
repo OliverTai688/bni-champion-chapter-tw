@@ -11,6 +11,7 @@ import {
   type ParsedChain,
 } from '@/lib/a-qi/talent-chain';
 import { matchMemberName, type RosterMember } from '@/lib/a-qi/member-names';
+import { planStandingRule, type StandingRule } from '@/lib/a-qi/seating-rules';
 import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { MAX_MEMORY_LENGTH } from '@/server/a-qi/memory';
@@ -188,6 +189,9 @@ async function recordChain(chain: ParsedChain, source: ChainSource, roster: Rost
   }
   for (const conflict of merged.conflicts) {
     if (conflict.reason !== 'referrer' || !conflict.incoming) continue;
+    // "柏詠" and "王柏詠" are the same member: not a conflict for a leader.
+    const was = matchMemberName(conflict.existing, roster);
+    if (was && was.id === matchMemberName(conflict.incoming, roster)?.id) continue;
     touch(conflict.key).conflicts.push({ field: 'referrer', value: conflict.incoming, at, by });
   }
   for (const entry of merged.unchanged) touch(guestKey(entry));
@@ -604,16 +608,91 @@ export async function updateGuest(input: {
   return { ok: true, action: 'updated', eventKey: input.eventKey, noteId: note.id, changed };
 }
 
+export interface GuestEdit {
+  guestName: string;
+  englishName: string | null;
+  industry: string | null;
+  referrer: string | null;
+  relationIndex: number | null;
+  joinIntent: number | null;
+  purpose: string | null;
+  host: string | null;
+  notes: string[];
+}
+
+const EDIT_FIELDS = ['guestName', 'englishName', 'industry', 'referrer', 'relationIndex', 'joinIntent', 'purpose', 'host'] as const;
+
+/**
+ * A member or leader editing one chain guest on the chain page (owner, 2026-12-04). Unlike a repost,
+ * what they type is what is kept: a cleared field becomes blank. The copy text is built from these
+ * notes, so it follows at once. A renamed guest must not collide with another guest of that date.
+ */
+export async function editChainGuest(input: { eventKey: string; noteId: string; edit: GuestEdit; actorName: string }) {
+  const note = await prisma.agentNote.findFirst({ where: { id: input.noteId, kind: GUEST_KIND, eventKey: input.eventKey, status: { in: OPEN_STATUSES } } });
+  const data = note ? readGuestData(note) : null;
+  if (!note || !data) throw new Error('找不到這位接龍來賓，可能已經被移走或取消。');
+  const guestName = input.edit.guestName.trim();
+  if (!guestName || guestName.length > 30) throw new Error('請填來賓姓名（30 字以內）。');
+
+  const entry: ChainEntry = { ...data.entry, ...input.edit, guestName, notes: input.edit.notes };
+  const key = guestKey(entry);
+  if (key !== guestKey(data.entry)) {
+    const others = await prisma.agentNote.findMany({ where: { kind: GUEST_KIND, eventKey: input.eventKey, status: { in: OPEN_STATUSES }, id: { not: note.id } } });
+    if (others.some((other) => { const otherData = readGuestData(other); return otherData !== null && guestKey(otherData.entry) === key; })) {
+      throw new Error(`這天已經有一位「${guestName}」。`);
+    }
+  }
+
+  const changed: string[] = EDIT_FIELDS.filter((field) => !same(data.entry[field], entry[field]));
+  if (data.entry.notes.join('\n') !== entry.notes.join('\n')) changed.push('notes');
+  if (changed.length === 0) return { changed };
+
+  // Fixing the referrer here settles a referrer conflict, as it does through 阿麒.
+  const conflicts = changed.includes('referrer') ? [] : data.conflicts;
+  const next = guestData(entry, await roster(), conflicts);
+  await prisma.agentNote.update({
+    where: { id: note.id },
+    data: {
+      data: json(next),
+      summary: guestSummary(next),
+      subjectKey: `guest:${input.eventKey}:${key}`,
+      memberId: next.referrerMemberId,
+      status: note.status === 'pending' && data.conflicts.length > 0 && conflicts.length === 0 ? 'confirmed' : note.status,
+      history: json([...history(note), { at: new Date().toISOString(), by: input.actorName, action: 'updated', changes: [...changed, 'web'] } satisfies HistoryItem]),
+    },
+  });
+  return { changed };
+}
+
+function same(a: string | number | null, b: string | number | null) {
+  return (a ?? null) === (b ?? null);
+}
+
 export interface SeatingNoteData {
   text: string;
   subjects: string[];
   subjectMemberIds: string[];
 }
 
+export interface SeatingNoteResult {
+  saved: boolean;
+  kind: 'standing' | 'date';
+  id: string | null;
+  replaced: string | null;
+  reason?: string;
+  /** Standing rule waiting for a leader on the memory page; the old rule stays in force. */
+  pending?: boolean;
+  /** Meeting dates a one-time or multi-week instruction was written for. */
+  dates?: string[];
+  /** Active rules about the same people: ask whether to replace them or keep both. */
+  conflicts?: { id: string; text: string; by: string }[];
+}
+
 /**
  * A seating instruction from any group (PRD-009 R4). One date → an AgentNote for that date; "every week
  * from now on" → a seating memory every draft reads. Recorded for bound and unbound people alike (Q4).
- * A correction replaces the same person's previous instruction of the same kind.
+ * For a date, a correction replaces the same person's previous instruction for that date. Standing rules
+ * replace others only by id, and may need a leader's confirmation (ARC-009 §8.3).
  */
 export async function recordSeatingNote(input: {
   eventKey: string | null;
@@ -622,34 +701,69 @@ export async function recordSeatingNote(input: {
   correction: boolean;
   source: ChainSource;
   threadPostId: string | null;
-}): Promise<{ saved: boolean; kind: 'standing' | 'date'; id: string | null; replaced: string | null; reason?: string }> {
+  /** Standing rules only: ids of the active rules this one replaces. */
+  replaces?: string[];
+  /** Standing rules only: the speaker wants both rules kept. */
+  keepBoth?: boolean;
+  /** Leaders replace any standing rule at once; everyone else needs confirmation for others' rules. */
+  actorIsLeader?: boolean;
+  /** Dated instructions: how many weekly meetings from eventKey on (1–8). */
+  weeks?: number;
+}): Promise<SeatingNoteResult> {
   const text = input.text.trim();
   if (!text) return { saved: false, kind: input.eventKey ? 'date' : 'standing', id: null, replaced: null, reason: '沒有內容。' };
   const author = input.source.authorName ?? '群組成員';
 
   if (!input.eventKey) {
     if (text.length > MAX_MEMORY_LENGTH) return { saved: false, kind: 'standing', id: null, replaced: null, reason: `長期規則請在 ${MAX_MEMORY_LENGTH} 字以內。` };
-    let replaced: string | null = null;
-    if (input.correction) {
-      const previous = await prisma.agentMemory.findFirst({ where: { scope: 'seating', isActive: true, createdBy: author }, orderBy: { createdAt: 'desc' } });
-      if (previous) {
-        await prisma.agentMemory.update({ where: { id: previous.id }, data: { isActive: false, updatedBy: author } });
-        replaced = previous.text;
-      }
-    }
-    const duplicate = await prisma.agentMemory.findFirst({ where: { isActive: true, text }, select: { id: true } });
-    if (duplicate) return { saved: false, kind: 'standing', id: duplicate.id, replaced, reason: '已經記過同樣的規則。' };
-    const memory = await prisma.agentMemory.create({
-      data: { scope: 'seating', text, sourcePostIds: input.threadPostId ? [input.threadPostId] : [], createdBy: author, updatedBy: null, isActive: true },
-    });
-    return { saved: true, kind: 'standing', id: memory.id, replaced };
+    return recordStandingRule({ ...input, text, author });
   }
 
+  // Anyone may change seats for the meetings they name; only open-ended rules need more (ARC-009 §8.3).
+  const dates = weeklyDates(input.eventKey, input.weeks ?? 1);
+  const results: SeatingNoteResult[] = [];
+  for (const eventKey of dates) results.push(await recordDateNote({ ...input, eventKey, text, author }));
+  return {
+    saved: results.some((result) => result.saved),
+    kind: 'date',
+    id: results[0]?.id ?? null,
+    replaced: results.map((result) => result.replaced).filter(Boolean).join('；') || null,
+    dates,
+  };
+}
+
+/** The meeting date and the weekly ones after it; meetings are weekly, a skipped week simply gets an unused note. */
+function weeklyDates(first: string, weeks: number) {
+  const count = Math.min(Math.max(Math.trunc(weeks) || 1, 1), MAX_NOTE_WEEKS);
+  const start = new Date(`${first}T00:00:00Z`);
+  return Array.from({ length: count }, (_, index) => {
+    const day = new Date(start.getTime() + index * 7 * 86_400_000);
+    return day.toISOString().slice(0, 10);
+  });
+}
+
+const MAX_NOTE_WEEKS = 8;
+
+async function recordDateNote(input: {
+  eventKey: string;
+  text: string;
+  author: string;
+  subjects: string[];
+  correction: boolean;
+  source: ChainSource;
+}): Promise<SeatingNoteResult> {
+  const { text, author } = input;
   const at = new Date().toISOString();
   let replaced: string | null = null;
   if (input.correction) {
     const previous = await prisma.agentNote.findFirst({
-      where: { kind: SEATING_NOTE_KIND, eventKey: input.eventKey, status: { in: OPEN_STATUSES }, authorName: author },
+      where: {
+        kind: SEATING_NOTE_KIND,
+        eventKey: input.eventKey,
+        status: { in: OPEN_STATUSES },
+        authorName: author,
+        ...(input.source.messageId ? { NOT: { sourceMessageIds: { has: input.source.messageId } } } : {}),
+      },
       orderBy: { createdAt: 'desc' },
     });
     if (previous) {
@@ -685,6 +799,105 @@ export async function recordSeatingNote(input: {
     },
   });
   return { saved: true, kind: 'date', id: note.id, replaced };
+}
+
+const STANDING_RULE_SELECT = { id: true, text: true, createdBy: true, authorMemberId: true, subjects: true, subjectMemberIds: true } as const;
+
+function toStandingRule(row: { id: string; text: string; createdBy: string; authorMemberId: string | null; subjects: string[] | null; subjectMemberIds: string[] | null }): StandingRule {
+  return { ...row, authorMemberId: row.authorMemberId ?? null, subjects: row.subjects ?? [], subjectMemberIds: row.subjectMemberIds ?? [] };
+}
+
+async function recordStandingRule(input: {
+  text: string;
+  author: string;
+  subjects: string[];
+  source: ChainSource;
+  threadPostId: string | null;
+  replaces?: string[];
+  keepBoth?: boolean;
+  actorIsLeader?: boolean;
+}): Promise<SeatingNoteResult> {
+  const { text, author } = input;
+  const members = await roster();
+  const matched = input.subjects.map((name) => matchMemberName(name, members)).filter((member): member is RosterMember => member !== null);
+  const subjectMemberIds = [...new Set(matched.map((member) => member.id))];
+  const subjectNames = [...new Set([...input.subjects, ...matched.map((member) => member.displayName)])];
+  const waiting = await prisma.agentMemory.findFirst({ where: { scope: 'seating', status: 'pending', text }, select: { id: true } });
+  if (waiting) return { saved: false, kind: 'standing', id: waiting.id, replaced: null, pending: true, reason: '同樣的更動已經在等幹部確認。' };
+  const active = (await prisma.agentMemory.findMany({ where: { scope: 'seating', isActive: true }, select: STANDING_RULE_SELECT })).map(toStandingRule);
+  const plan = planStandingRule(
+    { text, subjectNames, subjectMemberIds, replaces: input.replaces ?? [], keepBoth: input.keepBoth === true },
+    active,
+    { name: author, memberId: input.source.authorMemberId, isLeader: input.actorIsLeader === true },
+  );
+
+  if (plan.action === 'duplicate') return { saved: false, kind: 'standing', id: plan.id, replaced: null, reason: '已經記過同樣的規則。' };
+  if (plan.action === 'ask') {
+    return {
+      saved: false,
+      kind: 'standing',
+      id: null,
+      replaced: null,
+      conflicts: plan.conflicts.map((rule) => ({ id: rule.id, text: rule.text, by: rule.createdBy })),
+      reason: plan.unknownIds.length > 0 ? 'replaces 裡有不是目前規則的 id，請從 conflicts 選。' : '目前有講到同一個人的規則，還沒存。',
+    };
+  }
+
+  const replacing = active.filter((rule) => plan.replaceIds.includes(rule.id));
+  const fields = {
+    scope: 'seating',
+    text,
+    sourcePostIds: input.threadPostId ? [input.threadPostId] : [],
+    createdBy: author,
+    updatedBy: null,
+    authorMemberId: input.source.authorMemberId,
+    subjects: input.subjects.slice(0, 8),
+    subjectMemberIds,
+    replaces: plan.replaceIds,
+  };
+
+  if (plan.action === 'pending') {
+    const memory = await prisma.agentMemory.create({ data: { ...fields, isActive: false, status: 'pending' } });
+    await logOperation({
+      actorRole: 'member',
+      actorName: author,
+      action: 'agent_memory_proposed',
+      targetType: 'AgentMemory',
+      targetId: memory.id,
+      metadata: { replaces: plan.replaceIds },
+    });
+    await prisma.agentPost.create({
+      data: {
+        threadKey: 'main',
+        author: '阿麒',
+        authorRole: 'a_qi',
+        kind: 'report',
+        body: [`${author} 想更改座位規則，請到記憶頁確認（採用前，原本的規則照常有效）：`, ...replacing.map((rule) => `原本：${rule.text}`), `改成：${text}`].join('\n'),
+        replyToId: null,
+        draftId: null,
+        noteIds: [],
+        runId: null,
+      },
+    });
+    return { saved: true, kind: 'standing', id: memory.id, replaced: null, pending: true };
+  }
+
+  const memory = await prisma.agentMemory.create({ data: { ...fields, isActive: true } });
+  if (replacing.length > 0) {
+    await prisma.agentMemory.updateMany({
+      where: { id: { in: plan.replaceIds }, isActive: true },
+      data: { isActive: false, status: 'replaced', replacedById: memory.id, updatedBy: author },
+    });
+    await logOperation({
+      actorRole: input.actorIsLeader ? 'admin' : 'member',
+      actorName: author,
+      action: 'agent_memory_replaced',
+      targetType: 'AgentMemory',
+      targetId: memory.id,
+      metadata: { replaces: plan.replaceIds },
+    });
+  }
+  return { saved: true, kind: 'standing', id: memory.id, replaced: replacing.map((rule) => rule.text).join('；') || null };
 }
 
 /** Seating instructions for one date, for seat drafts and the chain page. */

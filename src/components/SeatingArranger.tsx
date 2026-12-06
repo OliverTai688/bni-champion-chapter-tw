@@ -132,8 +132,8 @@ function SortableSeat({
       )}
       {isProxy && (
         <div className="absolute top-0 right-0 transform translate-x-1/4 -translate-y-1/4">
-          <span className="px-2 py-0.5 bg-gray-400 dark:bg-gray-500 text-[9px] font-black text-white rounded-full shadow-lg tracking-tighter">
-            代理
+          <span className="px-2 py-0.5 bg-gray-400 dark:bg-gray-500 text-[9px] font-black text-white rounded-full shadow-lg tracking-tighter whitespace-nowrap">
+            {seat.proxyName ? `代理·${seat.proxyName}` : '代理'}
           </span>
         </div>
       )}

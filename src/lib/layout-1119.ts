@@ -1,12 +1,12 @@
 // 115/11/19 BNI長冠軍分會座位表
 // 領導團隊：主席 古又帆、副主席 黃子宜、活動 陳泓睿、教育協調 黎士銓
-//          財務秘書 林育群（代理財務秘書：田謦蓉本週請代理，曾任秘書的戴嘉慧也代理）
+//          財務秘書 張媁淇（代理財務秘書：田謦蓉本週請代理；原排林育群代理，11/19 改由張媁淇代理，兩人座位對調）
 // 資訊組：值日生 吳振綱  音控 郭子郁  攝影 林道元（中間走道 二排7）
 // 來賓 5 位（人才接龍；來賓正後方為對應執事）
 //   賓1 李茜芸（花藝師，引薦 古又帆，關係 3 / 意願 3）／ 執事 蘇子茵
 //   賓2 郭晟修（五金衛浴，引薦 陳俊鳴，關係 3 / 意願 2）／ 執事 陳志誠
 //   賓3 董隽綨（生技，引薦 黃子宜，關係 3 / 意願 3）／ 執事 叢晧日（叢導）
-//   賓4 林葳（中日畫家，引薦 程睿紳，關係 4 / 意願 2）／ 執事 張媁淇（Mecco）
+//   賓4 林葳（中日畫家，引薦 程睿紳，關係 4 / 意願 2）／ 執事 林育群（與張媁淇對調）
 //   賓5 王耀德（新加坡會計師 Malcolm Heng SG PAC，引薦 古又帆，新加坡分會參訪）／ 執事 邱柏瀚（jerry）
 // 引薦人 陳俊鳴 坐三排1、程睿紳 坐二排3，分別與 賓2、賓4 同一排長椅相鄰；古又帆、黃子宜在主持團
 // 導生 譚旭良 坐在 馬廷軒 旁邊（一排 5 / 6）
@@ -23,7 +23,7 @@ import { Roster, SeatingLayout } from '@/types/seating';
 export const ROSTER_1119: Roster = {
   hostTeam: [
     { role: '活動協調', name: '陳泓睿' },
-    { role: '財務秘書', name: '林育群' },
+    { role: '財務秘書', name: '張媁淇' },
     { role: '主席',    name: '古又帆' },
     { role: '副主席',  name: '黃子宜' },
     { role: '教育協調', name: '黎士銓' },
@@ -36,7 +36,7 @@ export const ROSTER_1119: Roster = {
     { number: '賓1', guestName: '李茜芸', hostName: '蘇子茵' },
     { number: '賓2', guestName: '郭晟修', hostName: '陳志誠' },
     { number: '賓3', guestName: '董隽綨', hostName: '叢晧日' },
-    { number: '賓4', guestName: '林葳',   hostName: '張媁淇' },
+    { number: '賓4', guestName: '林葳',   hostName: '林育群' },
     { number: '賓5', guestName: '王耀德', hostName: '邱柏瀚' },
   ],
 
@@ -60,7 +60,7 @@ export const ROSTER_1119: Roster = {
 export const LAYOUT_1119: SeatingLayout = {
   topRoles: [
     { id: 'top-活動協調', name: '陳泓睿', role: '活動協調', isGuest: false },
-    { id: 'top-財務秘書', name: '林育群', role: '財務秘書', isGuest: false },
+    { id: 'top-財務秘書', name: '張媁淇', role: '財務秘書', isGuest: false },
     { id: 'top-主席',    name: '古又帆', role: '主席',     isGuest: false },
     { id: 'top-副主席',  name: '黃子宜', role: '副主席',   isGuest: false },
     { id: 'top-教育協調', name: '黎士銓', role: '教育協調', isGuest: false },
@@ -95,10 +95,10 @@ export const LAYOUT_1119: SeatingLayout = {
       { id: 'g-3-2', name: '王柏詠', isGuest: false },
       { id: 'g-3-3', name: '黃佳琪', isGuest: false },
     ],
-    // 列 4：馬廷軒 / 張媁淇(執·賓4) / 陳軾(王柏詠正後方) / 林家均
+    // 列 4：馬廷軒 / 林育群(執·賓4) / 陳軾(王柏詠正後方) / 林家均
     [
       { id: 'g-4-0', name: '馬廷軒', isGuest: false },
-      { id: 'g-4-1', name: '張媁淇', isGuest: false, isHost: true, hostFor: '賓4' },
+      { id: 'g-4-1', name: '林育群', isGuest: false, isHost: true, hostFor: '賓4' },
       { id: 'g-4-2', name: '陳軾', isGuest: false },
       { id: 'g-4-3', name: '林家均', isGuest: false },
     ],

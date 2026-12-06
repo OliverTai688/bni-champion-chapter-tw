@@ -104,7 +104,7 @@ export default async function AQiStatusPage() {
                 <Stat value={status.runsToday} label="今天執行次數" />
               </div>
               <p className="text-xs text-tb-muted">
-                模型：讀群組 {status.models.digest}・例會準備和交流區 {status.models.studio}
+                模型：夥伴聊天 {status.models.chat}・幹部的要求、例會準備和交流區 {status.models.studio}・讀群組 {status.models.digest}
                 {status.provider === 'fake' ? '（本機測試用的假模型）' : `・登入方式：${AUTH_LABEL[status.auth] ?? status.auth}`}
               </p>
               <ActionForm action={checkAgentAction}>

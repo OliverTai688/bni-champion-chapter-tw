@@ -274,7 +274,8 @@ model AgentRun {
   | `ANTHROPIC_API_KEY` | Claude 金鑰（Secret）。 |
   | `AGENT_PROVIDER` | `anthropic`（預設）。 |
   | `AGENT_MODEL_DIGEST` | 讀群組用，例如 `claude-haiku-5-5`。 |
-  | `AGENT_MODEL_STUDIO` | 例會準備和交流區用，例如 `claude-sonnet-5-5`。 |
+  | `AGENT_MODEL_STUDIO` | 幹部的要求、例會準備和交流區用，例如 `claude-sonnet-5-5`。 |
+  | `AGENT_MODEL_CHAT` | 夥伴在 LINE 聊天用，預設 `claude-haiku-5-5`。 |
   | `AGENT_DAILY_TOKEN_BUDGET` | 每天的 token 上限。 |
   | `AGENT_MONTHLY_BUDGET_USD` | 每月費用上限（美元），預設 `50`。 |
   | `AGENT_ADMIN_RESERVE_USD` | 每月上限裡保留給行政工作的金額，預設 `15`；聊天最多用 `上限 − 保留`。 |
@@ -299,6 +300,40 @@ model AgentRun {
 - 每日 token 上限保留，只擋排程工作。
 - `/console/a-qi/status` 顯示本月總費用、聊天、行政、上個月費用。本月和上個月都到上限 80% 時，提示可以跟分會談預算。
 - Anthropic Console 另外設同樣金額的 spend limit 當最後保險。
+
+### 8.2 降低聊天費用（2026-12-03）
+
+2026-12-02、03 的 LINE 回覆：快取寫入占 37%、一般輸入 38%、輸出 22%。一則只呼叫一次模型的回覆，快取過期時約 US$0.027，快取還在時約 US$0.008。
+
+- 夥伴聊天（`budgetPool = chat`）用 `AGENT_MODEL_CHAT`，預設 Claude Haiku 5.5，價格約 Sonnet 5.5 的 1/20。幹部的要求照樣用 Sonnet。Haiku 5.5 沒有伺服器端 fallback，被安全分類拒絕時就回失敗訊息。
+- 夥伴聊天一次最多呼叫模型 4 次。閒聊用 effort `low`、輸出 4,000 token；訊息裡有接龍、來賓、座位、執事、代理、請假、提醒、日期這類字眼時用 `medium`、8,000 token（`chatLimits()`，Haiku 在 `low` 會把「1/7」記成今年）。幹部的要求維持 `medium`、10 次、16,000 token（排座位草稿要用）。
+- 要換回 Sonnet：在 Vercel 設 `AGENT_MODEL_CHAT=claude-sonnet-5-5`，重新部署。
+- 2026-12-03 比較：最近 20 則非幹部的 LINE 提問，同樣的提示和對話紀錄，只看模型第一步（工具不執行）。Sonnet 5.5（medium）US$0.268，Haiku 5.5（low）US$0.014，約 1/19；平均回應 3.8 秒對 2.6 秒。16 題兩者做法相同（閒聊、範圍外問題、接龍、座位交代）。Haiku 較弱的地方：一題來賓交代少記了一條座位備註、把「執事」讀錯；另一題沒順手顯示接龍卡。Sonnet 有一題把別人的讚美當成要再記一次來賓。結論：夥伴聊天用 Haiku，記來賓和座位這類細節仍以幹部（Sonnet）為主。
+- 補強 Haiku（2026-12-03）：
+  - `record_guest` 每位來賓多一個 `seating` 欄位，伺服器自動寫成那天的座位交代（同一句不重複記），不靠模型另外呼叫 `record_seating_note`。
+  - 工具說明寫清楚「某某（執事）」「某某當執事」就是執事；沒寫年份、月日已過就是明年；過去的日期被拒絕時，錯誤訊息直接建議明年的日期。
+  - `record_seating_note` 的 `correction` 只在訊息明說更正時給 true；伺服器不會讓同一則訊息的第二條更正取代第一條。
+- 回歸測試：`scripts/a-qi-eval/guest-scenarios.mjs`，22 個來賓和座位情境（括號執事、兩位來賓、跨年日期、沒給日期、改期、取消、查詢不寫入、更正規則等），跑完整的工具迴圈，讀的工具真的跑、寫的工具只記錄。先 `ant auth login`，不用 API 金鑰。2026-12-03：Haiku（正式設定）66/66（每題 3 次），Sonnet 22/22，Haiku 全用 `low` 會錯跨年日期。改提示或換模型前後都跑一次。
+- 還沒做：1 小時快取（要先看一個月的正常用量，間隔常超過一小時時反而更貴）、縮短工具說明。
+
+### 8.3 座位交代的範圍和長期規則的取代（2026-12-03）
+
+- 先分清楚適用哪幾場（`record_seating_note`）：
+  - 某一場：`eventKey` 給那天。連續幾週：第一場的 `eventKey` 加 `weeks`（1–8），每一場各記一條。任何人說都直接生效。
+  - 只有明說「以後」「每週」才是長期規則（`eventKey` 空字串）。沒說範圍就先問「只有下週、連續幾週，還是以後每週？」。
+  - 排座位草稿時，那一場的交代跟長期規則衝突，以那一場的交代為準。
+- 長期座位規則只走 `record_seating_note`；`propose_memory` 不再收 `seating`。
+- `AgentMemory` 記下作者（`authorMemberId`）和提到的人（`subjects`、`subjectMemberIds`）。新規則跟現有規則講到同一個人時先不存，回傳 `conflicts`（含 id），阿麒問要取代哪一條還是兩條都留（`keepBoth`）；明說更正時用 `replaces` 帶 id。判斷在 `src/lib/a-qi/seating-rules.ts`，測試 `pnpm run test:seating-rules`。
+- 誰可以直接取代：自己（已綁定）定的規則、或幹部（有現任職務，或交流區）→ 直接生效，舊規則標成 `replaced`。夥伴要長期取代別人定的規則 → 新規則存成 `pending`，在交流區通知幹部；採用前舊規則照常有效，阿麒會問要不要先讓最近幾場照新的排。沒綁定的人一律不算「自己的規則」。
+- 記憶頁：待確認的更動（採用／不採用）、被取代的規則（還原：舊的恢復，取代它的那條停用）。都寫 `OperationLog`。
+
+### 8.4 依訊息內容選模型（2026-12-03）
+
+- LINE 的每則 @阿麒 用 `lineRoute()` 選模型，看問了什麼，不看誰在問：排座位或座位表、草稿、貼整份人才接龍、超過 400 字，以及剛做完草稿之後的下一則 → Sonnet，10 次、16,000 token、effort medium。其他（幹部的閒聊和查詢也一樣）→ Haiku，分會事務 medium、閒聊 low。誰在問只決定花哪一份預算（幹部花行政保留）。
+- 對話紀錄裡阿麒以前說錯（例如「我不能設提醒」）時，Haiku 會照舊說；提示加一句「能做什麼以這次有的工具為準」。
+- 20 則幹部的真實訊息（完整工具迴圈，寫入都擋在記憶體）：Sonnet US$0.396，分流後 US$0.020（20 則都走 Haiku）。做法和回覆品質相當；差別是 Sonnet 會主動補建提醒，Haiku 只說可以幫忙設定，不會沒被要求就私訊（也省 LINE 推播額度）。
+- 交流區（console）還是全部用 Sonnet。
+
 
 ## 9. 隱私與安全檢查表
 

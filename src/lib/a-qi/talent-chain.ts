@@ -74,6 +74,12 @@ const SEPARATOR = /[/／]/;
 const TITLE = /(人才|來賓)\s*接龍/;
 const FULL_DATE = /(\d{4})\s*[./\-年]\s*(\d{1,2})\s*[./\-月]\s*(\d{1,2})/;
 const SHORT_DATE = /(?<!\d)(\d{1,2})\s*[./月]\s*(\d{1,2})(?!\d)/;
+/**
+ * A line holding only a date ("12/17", "2026.12.17（四）", "12月17日：") after a chain: the next date's
+ * guests follow, without a title of their own (2026-12-04, 12/10 and 12/17 in one post).
+ */
+const DATE_ONLY =
+  /^(?:\d{4}\s*[./\-年]\s*)?\d{1,2}\s*[./\-月]\s*\d{1,2}\s*日?\s*(?:[（(][^（）()]{0,4}[)）])?\s*(?:例會|來賓|人才接龍|來賓接龍|接龍)?\s*[:：]?$/;
 const LEADING_NUMBER = /^\s*(\d{1,2})\s*(?:[.。、，,．)）]|\s)\s*/;
 const URL = /https?:\/\/\S+/g;
 const PHONE = /(?:\+?886[\s-]?|0)9\d{2}[\s-]?\d{3}[\s-]?\d{3}|\(?0\d{1,2}\)?[\s-]?\d{3,4}[\s-]?\d{4}/g;
@@ -162,6 +168,36 @@ function splitName(value: string): { guestName: string; englishName: string | nu
   return { guestName: name, englishName: null };
 }
 
+const isScore = (value: string | null | undefined) => /^\s*[1-5]\s*(?:分)?\s*$/.test(value ?? '');
+
+/**
+ * Cells to columns, left to right; extra cells go to the last column ("聽簡報/認識工程組"). When that
+ * leaves the scores holding words but counting from the right would put numbers there, the extra
+ * cells belong to 專業別 ("江小嬅/海南雞飯/健康平台/柏詠/3/3/認識BNI") or the missing one is 引薦人
+ * ("劉小綾/親子藝術老師/5/1/認識BNI").
+ */
+function assignCells(parts: string[], columns: ChainField[]): Partial<Record<ChainField, string | null>> {
+  const byLeft: Partial<Record<ChainField, string | null>> = {};
+  columns.forEach((column, index) => {
+    byLeft[column] = orNull(index === columns.length - 1 ? parts.slice(index).join('/') : parts[index]);
+  });
+  const extra = parts.length - columns.length;
+  const at = columns.indexOf('industry');
+  const scores = columns.filter((column) => column === 'relationIndex' || column === 'joinIntent');
+  if (extra === 0 || at < 0 || scores.length === 0 || scores.every((column) => isScore(byLeft[column]))) return byLeft;
+  if (scores.some((column) => columns.indexOf(column) < at)) return byLeft;
+
+  // Up to 專業別 from the left, the rest from the right: extra cells join 專業別, missing ones are the
+  // columns right after it (usually 引薦人), left blank.
+  const byIndustry: Partial<Record<ChainField, string | null>> = {};
+  columns.forEach((column, index) => {
+    if (index < at) byIndustry[column] = orNull(parts[index]);
+    else if (index === at) byIndustry[column] = orNull(parts.slice(at, at + Math.max(extra, 0) + 1).filter(Boolean).join('，'));
+    else byIndustry[column] = index + extra > at ? orNull(parts[index + extra]) : null;
+  });
+  return scores.every((column) => isScore(byIndustry[column])) ? byIndustry : byLeft;
+}
+
 function parseEntry(rawLine: string, lineNumber: number, columns: ChainField[]): ChainEntry | null {
   if (/https?:\/\//.test(rawLine)) return null;
   const raw = clean(rawLine);
@@ -170,11 +206,7 @@ function parseEntry(rawLine: string, lineNumber: number, columns: ChainField[]):
   const parts = body.split(SEPARATOR).map((part) => part.trim());
   if (parts.length < 3) return null;
 
-  const values: Partial<Record<ChainField, string | null>> = {};
-  columns.forEach((column, index) => {
-    const value = index === columns.length - 1 ? parts.slice(index).join('/') : parts[index];
-    values[column] = orNull(value);
-  });
+  const values = assignCells(parts, columns);
 
   const [nameText, nameNotes] = takeNotes(values.guestName ?? null);
   if (!nameText || nameText.length > 30 || /^\d+$/.test(nameText)) return null;
@@ -285,6 +317,12 @@ function scan(text: string): Block[] {
 
     if (TITLE.test(line) && !SEPARATOR.test(line.replace(FULL_DATE, '').replace(SHORT_DATE, ''))) {
       current = { title: line, columns: null, entries: [], after: [] };
+      blocks.push(current);
+      return;
+    }
+    if (DATE_ONLY.test(line)) {
+      const previous: Block | null = current;
+      current = { title: line, columns: previous?.columns ?? null, entries: [], after: [] };
       blocks.push(current);
       return;
     }
@@ -457,10 +495,37 @@ export function chainNotices(lines: string[]) {
 }
 
 /**
- * The chain in the group's own template, ready to paste into LINE: title, column list, the guests
- * numbered from 1, then the notices and, after a blank line, the links (owner, 2026-12-03).
+ * The notices and form every chain in the group ends with (owner, 2026-12-04). Used when the chain
+ * 阿麒 holds has none of its own, such as a guest added through 阿麒 before anyone posted the chain.
  */
-export function formatChain(chain: { eventKey: string; entries: ChainEntry[]; notices?: string[]; links?: string[] }): string {
+export const CHAIN_NOTICES = [
+  '太重要‼️請注意⚠️',
+  '1。請給來賓填寫以下問卷填寫，填完之後請回覆副主席，感謝',
+  '2。前一天請給來賓行前通知（在記事本裡面）',
+];
+export const CHAIN_FORM_LINK = 'https://forms.gle/4Q72NPfVdeVX7QQC8';
+
+/** The lines after the guests: the group's own notices and links, else the usual ones. */
+export function chainFooter(notices?: string[], links?: string[]): string[] {
+  const ownNotices = chainNotices(notices ?? []);
+  const ownLinks = (links ?? []).filter((link) => link.trim());
+  const lines = ownNotices.length > 0 ? ownNotices : CHAIN_NOTICES;
+  const urls = ownLinks.length > 0 ? ownLinks : [CHAIN_FORM_LINK];
+  return [...lines, '', ...urls];
+}
+
+/**
+ * The chain in the group's own template, ready to paste into LINE: title, column list, the guests
+ * numbered from 1, then the notices and, after a blank line, the form link (owner, 2026-12-03).
+ * `footer: false` leaves the notices out, for a copy of several dates that ends with them once.
+ */
+export function formatChain(chain: {
+  eventKey: string;
+  entries: ChainEntry[];
+  notices?: string[];
+  links?: string[];
+  footer?: boolean;
+}): string {
   const [year, month, day] = chain.eventKey.split('-').map(Number);
   const header = DEFAULT_COLUMNS.map((column) => COLUMN_TITLES[column]).join('/');
   const rows = chain.entries.map((entry, index) => {
@@ -470,16 +535,35 @@ export function formatChain(chain: { eventKey: string; entries: ChainEntry[]; no
     const cells = [name, entry.industry, entry.referrer, entry.relationIndex, entry.joinIntent, `${purpose}${notes}`];
     return `${index + 1}. ${cells.map((cell) => (cell === null || cell === undefined ? '' : String(cell))).join('/')}`;
   });
-  const notices = chainNotices(chain.notices ?? []);
-  const links = chain.links ?? [];
   return [
     `${year}.${month}.${day} 人才接龍🔥`,
     header,
     '',
     ...rows,
-    ...(notices.length > 0 ? ['', ...notices] : []),
-    ...(links.length > 0 ? ['', ...links] : []),
+    ...(chain.footer === false ? [] : ['', ...chainFooter(chain.notices, chain.links)]),
   ].join('\n');
+}
+
+/**
+ * Several dates in one post, the group's pattern (owner, 2026-12-04): the first date's title and
+ * column list with its guests, each later date under a bare "12/17" line with its guests numbered from
+ * 1, then the notices and the form link once at the end. Only the guest lines are tidied. The notices
+ * are the first date's own, else a later date's, else the usual ones. parseTalentChains reads it back.
+ */
+export function formatChains(chains: Array<{ eventKey: string; entries: ChainEntry[]; notices?: string[]; links?: string[] }>): string {
+  const dates = chains.filter((chain) => chain.entries.length > 0);
+  if (dates.length === 0) return '';
+  const [first, ...later] = dates;
+  const hasOwn = (chain: (typeof dates)[number]) => chainNotices(chain.notices ?? []).length > 0 || (chain.links ?? []).length > 0;
+  const notices = dates.find(hasOwn);
+  const blocks = [formatChain({ ...first, footer: false })];
+  for (const chain of later) {
+    const [, month, day] = chain.eventKey.split('-').map(Number);
+    const rows = formatChain({ ...chain, footer: false }).split('\n').slice(3);
+    blocks.push([`${month}/${day}`, ...rows].join('\n'));
+  }
+  blocks.push(chainFooter(notices?.notices, notices?.links).join('\n'));
+  return blocks.join('\n\n');
 }
 
 // ---------------------------------------------------------------------------

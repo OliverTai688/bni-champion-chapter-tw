@@ -1,11 +1,13 @@
 import 'server-only';
 
 import type { LineChat } from '@prisma/client';
+import { looksLikeTalentChain } from '@/lib/a-qi/talent-chain';
 import { stripMarkdown } from '@/lib/plain-text';
 import { taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { findMemberByLine, hasActiveLeadershipTerm } from '@/server/auth/access';
 import { memoryPromptText } from '@/server/a-qi/memory';
+import { VERIFY_PAST_WORK, withActionRecords, withoutActionRecords } from '@/server/a-qi/past-actions';
 import { CHAIN_GUIDE, REMINDER_GUIDE } from '@/server/a-qi/skill-guides';
 import { isSkillOn, skillsOffIn, toolsOffIn } from '@/server/a-qi/skills';
 import { lineDirectTools, lineGroupTools } from '@/server/a-qi/studio-tools';
@@ -28,6 +30,42 @@ import type { MentionRef } from '@/server/reminders/service';
  */
 
 const HISTORY_POSTS = 20;
+/** The small model tended to repeat an older answer from the thread ("I can't set reminders") over its tools. */
+export const TOOLS_OVER_HISTORY =
+  '你能做什麼，以這次有的工具為準。對話紀錄裡你以前說過做不到、或說錯的事，如果現在有工具做得到，就照現在的工具做，並簡單更正之前的說法。';
+const LEADER_LIMITS = { maxRounds: 10, maxTokens: 16_000, effort: 'medium' } as const;
+/** Words that mark a chapter task (來賓、座位、提醒…) rather than small talk. */
+const CHAPTER_TASK = /接龍|來賓|座位|排在|坐在|改坐|換座|換位|旁邊|每週|每周|執事|代理|請假|提醒|取消|改到|改期|\d{1,2}\s*[\/月]\s*\d{1,2}|下週|下周|這週|這周/;
+
+/**
+ * Members' chat runs on the small model with tight limits, so one message can't cost what dozens do.
+ * Small talk at low effort; chapter tasks at medium, where low effort missed details (ARC-009 §8.2).
+ */
+/** Work the small model should not do: a seat draft, or a whole talent chain to read (ARC-009 §8.4). */
+const HEAVY_TASK = /排座位|座位表|座位圖|座位草稿|排一下座位|排.{0,8}的座位|重排|草稿/;
+const HEAVY_LENGTH = 400;
+
+export function needsLargeModel(request: string) {
+  return HEAVY_TASK.test(request) || looksLikeTalentChain(request) || request.length > HEAVY_LENGTH;
+}
+
+/**
+ * Model and limits for one LINE message, chosen by what was asked, not by who asked (ARC-009 §8.4):
+ * seat drafts, pasted chains, long instructions and follow-ups to a draft go to the large model with room
+ * for many tool calls; everything else, leaders' small talk and lookups included, to the small model.
+ * Who asked still decides the budget share (leaders spend the admin reserve).
+ */
+export function lineRoute(request: string, followsDraft = false) {
+  return needsLargeModel(request) || followsDraft
+    ? ({ modelTier: 'large', ...LEADER_LIMITS } as const)
+    : ({ modelTier: 'small', ...chatLimits(request) } as const);
+}
+
+export function chatLimits(request: string) {
+  return CHAPTER_TASK.test(request)
+    ? ({ maxRounds: 4, maxTokens: 8_000, effort: 'medium' } as const)
+    : ({ maxRounds: 4, maxTokens: 4_000, effort: 'low' } as const);
+}
 /** LINE reply tokens only work shortly after the event; after this, the answer is pushed instead. */
 const REPLY_WINDOW_MS = 50_000;
 const LINE_TEXT_LIMIT = 4900;
@@ -134,26 +172,26 @@ async function runLineChat(input: {
     threadPostId: post.id,
     chainCard: null,
   };
+  const pool = context.memberIsLeader ? 'admin' : 'chat';
   const result = await runAgent({
     job: 'line_reply',
     trigger: 'leader',
     // Leaders do the chapter's admin work from LINE too (提醒、人才接龍、來賓), so they spend the admin reserve.
-    pool: context.memberIsLeader ? 'admin' : 'chat',
+    pool,
     stableSystem: studioSystemPrompt(),
-    dynamicSystem: dynamicContext([`今天是 ${taipeiDateKey()}（台灣時間）。`, ...input.context, await memoryPromptText()]),
-    prompt: toTurns(history),
+    dynamicSystem: dynamicContext([`今天是 ${taipeiDateKey()}（台灣時間）。`, ...input.context, VERIFY_PAST_WORK, TOOLS_OVER_HISTORY, await memoryPromptText()]),
+    prompt: toTurns(await withActionRecords(history)),
     tools: input.tools,
     context,
-    maxRounds: 10,
-    maxTokens: 16_000,
-    effort: 'medium',
+    // A reply right after a seat draft is usually a change to it, so it stays on the large model.
+    ...lineRoute(input.request, history.slice(-4).some((item) => item.authorRole === 'a_qi' && Boolean(item.draftId))),
     timeoutMs: STUDIO_TIMEOUT_MS,
   });
 
   const draftId = context.savedDraftIds?.at(-1) ?? null;
   let body =
     result.status === 'ok'
-      ? stripMarkdown(result.text) || '（阿麒沒有回覆內容）'
+      ? withoutActionRecords(stripMarkdown(result.text)) || '（阿麒沒有回覆內容）'
       : result.status === 'not_configured'
         ? AI_NOT_CONFIGURED_TEXT
         : result.status === 'skipped_budget'
@@ -226,6 +264,47 @@ function oneLine(value: string) {
   return flat.length > 68 ? `${flat.slice(0, 67)}…` : flat;
 }
 
+/** What 阿麒 is told about a group @mention. Exported so a model comparison can build the same prompt. */
+export function groupMentionContext(input: {
+  chat: LineChat;
+  member: { displayName: string } | null;
+  remindersOn: boolean;
+  origin: string;
+  mentions: MentionRef[];
+}) {
+  const { chat, member, remindersOn, origin, mentions } = input;
+  const chainOn = isSkillOn(chat, 'chain');
+  // Reminders have their own line below; the rest of the skills a leader turned off here are named once.
+  const off = skillsOffIn(chat).filter((skill) => skill.id !== 'reminders');
+  return [
+    `這是 LINE 群組「${chat.name ?? '未命名群組'}」，有人 @阿麒。你的回覆會發到群組，群組裡所有人都看得到。`,
+    '回覆要像 LINE 訊息：短、分段清楚、純文字。不要寫出請假原因、電話、email 或私人備註。',
+    member
+      ? `發問的是分會會員 ${member.displayName}（已綁定）。他直接要你記住的座位以外的長期慣例或群組用途，可以用 propose_memory 記下；長期座位規則用 record_seating_note。`
+      : '發問的人沒有綁定會員身分，不能用 propose_memory，也不能建立提醒。他請你提醒時，請他先綁定姓名，或請已綁定的夥伴交代。但他交代的來賓和座位安排照樣用 record_guest、record_seating_note 記下（擁有者決定）。',
+    chainOn ? CHAIN_GUIDE : null,
+    member && remindersOn ? REMINDER_GUIDE : null,
+    off.length > 0
+      ? `幹部在這個群組關掉了這些功能：${off.map((skill) => skill.name).join('、')}。有人要你做這些事時，說這個群組沒有開這項功能，可以請幹部在阿麒工作室的技能頁開啟。`
+      : null,
+    bindingGuide(origin),
+    member && !remindersOn ? '這個群組的幹部關掉了提醒功能。有人請你提醒時，說這個群組沒有開提醒，可以私訊阿麒建立。' : null,
+    mentionLines(mentions),
+    '存了座位表草稿時，系統會自動在你的回覆後面附上草稿連結，你不用自己寫網址。',
+  ].filter((line): line is string => Boolean(line));
+}
+
+/** What 阿麒 is told in a private chat. */
+export function directMessageContext(memberName: string, origin: string) {
+  return [
+    `這是 ${memberName} 和阿麒的一對一聊天。`,
+    '在這裡你只處理提醒：幫他建立、列出、修改、刪除提醒，負責人可以是他自己或分會其他夥伴（用名字）。分會的其他事請他打「說明」看阿麒能做什麼；服務範圍以外的問題照「服務範圍」的方式回。',
+    REMINDER_GUIDE,
+    bindingGuide(origin),
+    '回覆要像 LINE 訊息：短、純文字。',
+  ];
+}
+
 export async function answerGroupMention(input: {
   chat: LineChat;
   kind: ChatKind;
@@ -244,9 +323,6 @@ export async function answerGroupMention(input: {
     (input.lineUserId ? await getChatMemberName(input.kind, chat.lineId, input.lineUserId).catch(() => null) : null) ??
     '群組成員';
   const remindersOn = chat.remindersEnabled !== false;
-  const chainOn = isSkillOn(chat, 'chain');
-  // Reminders have their own line below; the rest of the skills a leader turned off here are named once.
-  const off = skillsOffIn(chat).filter((skill) => skill.id !== 'reminders');
 
   return runLineChat({
     chat,
@@ -257,22 +333,7 @@ export async function answerGroupMention(input: {
     lineUserId: input.lineUserId,
     mentions: input.mentions,
     tools: lineGroupTools({ bound: Boolean(member), reminders: remindersOn, toolsOff: toolsOffIn(chat) }),
-    context: [
-      `這是 LINE 群組「${chat.name ?? '未命名群組'}」，有人 @阿麒。你的回覆會發到群組，群組裡所有人都看得到。`,
-      '回覆要像 LINE 訊息：短、分段清楚、純文字。不要寫出請假原因、電話、email 或私人備註。',
-      member
-        ? `發問的是分會會員 ${member.displayName}（已綁定）。他直接要你記住的長期慣例或群組用途，可以用 propose_memory 記下。`
-        : '發問的人沒有綁定會員身分，不能用 propose_memory，也不能建立提醒。他請你提醒時，請他先綁定姓名，或請已綁定的夥伴交代。但他交代的來賓和座位安排照樣用 record_guest、record_seating_note 記下（擁有者決定）。',
-      chainOn ? CHAIN_GUIDE : null,
-      member && remindersOn ? REMINDER_GUIDE : null,
-      off.length > 0
-        ? `幹部在這個群組關掉了這些功能：${off.map((skill) => skill.name).join('、')}。有人要你做這些事時，說這個群組沒有開這項功能，可以請幹部在阿麒工作室的技能頁開啟。`
-        : null,
-      bindingGuide(input.origin),
-      member && !remindersOn ? '這個群組的幹部關掉了提醒功能。有人請你提醒時，說這個群組沒有開提醒，可以私訊阿麒建立。' : null,
-      mentionLines(input.mentions),
-      '存了座位表草稿時，系統會自動在你的回覆後面附上草稿連結，你不用自己寫網址。',
-    ].filter((line): line is string => Boolean(line)),
+    context: groupMentionContext({ chat, member, remindersOn, origin: input.origin, mentions: input.mentions }),
     replyToken: input.replyToken,
     origin: input.origin,
     lineMessageId: input.lineMessageId ?? null,
@@ -297,13 +358,7 @@ export async function answerDirectMessage(input: {
     lineUserId: input.lineUserId,
     mentions: [],
     tools: lineDirectTools(),
-    context: [
-      `這是 ${input.member.displayName} 和阿麒的一對一聊天。`,
-      '在這裡你只處理提醒：幫他建立、列出、修改、刪除提醒，負責人可以是他自己或分會其他夥伴（用名字）。分會的其他事請他打「說明」看阿麒能做什麼；服務範圍以外的問題照「服務範圍」的方式回。',
-      REMINDER_GUIDE,
-      bindingGuide(input.origin),
-      '回覆要像 LINE 訊息：短、純文字。',
-    ],
+    context: directMessageContext(input.member.displayName, input.origin),
     replyToken: input.replyToken,
     origin: input.origin,
   });

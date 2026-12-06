@@ -1,0 +1,292 @@
+{
+  "voice": "zh-TW-HsiaoChenNeural",
+  "scenes": [
+    {
+      "id": "intro",
+      "audio": "audio/intro.mp3",
+      "duration": 10.512,
+      "captions": [
+        {
+          "text": "每一週的例會",
+          "start": 0.097,
+          "end": 1.354
+        },
+        {
+          "text": "從簽到，到散會",
+          "start": 1.394,
+          "end": 3.206
+        },
+        {
+          "text": "其實可以更從容",
+          "start": 3.246,
+          "end": 5.314
+        },
+        {
+          "text": "長冠軍工具箱",
+          "start": 5.354,
+          "end": 6.764
+        },
+        {
+          "text": "把分會的大小事",
+          "start": 6.804,
+          "end": 8.344
+        },
+        {
+          "text": "收進同一個地方",
+          "start": 8.384,
+          "end": 10.472
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "audio": "audio/home.mp3",
+      "duration": 5.736,
+      "captions": [
+        {
+          "text": "打開首頁",
+          "start": 0.097,
+          "end": 1.177
+        },
+        {
+          "text": "簽到、座位、投票、抽獎",
+          "start": 1.217,
+          "end": 4.078
+        },
+        {
+          "text": "一鍵直達",
+          "start": 4.118,
+          "end": 5.696
+        }
+      ]
+    },
+    {
+      "id": "checkin",
+      "audio": "audio/checkin.mp3",
+      "duration": 7.32,
+      "captions": [
+        {
+          "text": "到了會場",
+          "start": 0.097,
+          "end": 1.083
+        },
+        {
+          "text": "手機點一下，就完成簽到",
+          "start": 1.123,
+          "end": 3.512
+        },
+        {
+          "text": "即時座位圖",
+          "start": 3.552,
+          "end": 4.727
+        },
+        {
+          "text": "馬上告訴你坐在哪裡",
+          "start": 4.767,
+          "end": 7.28
+        }
+      ]
+    },
+    {
+      "id": "leave",
+      "audio": "audio/leave.mp3",
+      "duration": 7.848,
+      "captions": [
+        {
+          "text": "臨時不能出席？",
+          "start": 0.097,
+          "end": 2.118
+        },
+        {
+          "text": "先登記請假或代理人",
+          "start": 2.158,
+          "end": 4.252
+        },
+        {
+          "text": "幹部排座位的時候",
+          "start": 4.292,
+          "end": 5.868
+        },
+        {
+          "text": "立刻就看得到",
+          "start": 5.908,
+          "end": 7.808
+        }
+      ]
+    },
+    {
+      "id": "vote",
+      "audio": "audio/vote.mp3",
+      "duration": 6.384,
+      "captions": [
+        {
+          "text": "長冠軍之星線上投票",
+          "start": 0.097,
+          "end": 2.156
+        },
+        {
+          "text": "禮物現場抽獎",
+          "start": 2.196,
+          "end": 3.595
+        },
+        {
+          "text": "例會的氣氛，直接拉滿",
+          "start": 3.635,
+          "end": 6.344
+        }
+      ]
+    },
+    {
+      "id": "member",
+      "audio": "audio/member.mp3",
+      "duration": 8.928,
+      "captions": [
+        {
+          "text": "在會員區",
+          "start": 0.097,
+          "end": 1.248
+        },
+        {
+          "text": "你的座位、出席紀錄和燈號分數",
+          "start": 1.288,
+          "end": 4.279
+        },
+        {
+          "text": "一目了然",
+          "start": 4.319,
+          "end": 5.34
+        },
+        {
+          "text": "還會提醒你",
+          "start": 5.38,
+          "end": 6.555
+        },
+        {
+          "text": "距離綠燈還差幾分",
+          "start": 6.595,
+          "end": 8.888
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "audio": "audio/console.mp3",
+      "duration": 9.624,
+      "captions": [
+        {
+          "text": "領導團隊的中控台",
+          "start": 0.097,
+          "end": 1.826
+        },
+        {
+          "text": "出席、排座、投票、禮物",
+          "start": 1.866,
+          "end": 4.963
+        },
+        {
+          "text": "還有全分會的燈號總覽",
+          "start": 5.003,
+          "end": 6.873
+        },
+        {
+          "text": "一個畫面，全部掌握",
+          "start": 6.913,
+          "end": 9.584
+        }
+      ]
+    },
+    {
+      "id": "teaser",
+      "audio": "audio/teaser.mp3",
+      "duration": 2.448,
+      "captions": [
+        {
+          "text": "而這，只是開始",
+          "start": 0.097,
+          "end": 2.408
+        }
+      ]
+    },
+    {
+      "id": "one-to-one",
+      "audio": "audio/one-to-one.mp3",
+      "duration": 10.776,
+      "captions": [
+        {
+          "text": "即將登場，一對一模組",
+          "start": 0.097,
+          "end": 2.826
+        },
+        {
+          "text": "約訪、紀錄、下一步",
+          "start": 2.866,
+          "end": 5.054
+        },
+        {
+          "text": "一次到位",
+          "start": 5.094,
+          "end": 6.057
+        },
+        {
+          "text": "幫助每位夥伴建立自己的人脈",
+          "start": 6.097,
+          "end": 8.557
+        },
+        {
+          "text": "發展公司品牌",
+          "start": 8.597,
+          "end": 10.736
+        }
+      ]
+    },
+    {
+      "id": "feedback",
+      "audio": "audio/feedback.mp3",
+      "duration": 7.464,
+      "captions": [
+        {
+          "text": "還有，回饋模組",
+          "start": 0.097,
+          "end": 2.389
+        },
+        {
+          "text": "你的每一個建議",
+          "start": 2.429,
+          "end": 3.804
+        },
+        {
+          "text": "都會讓這套商會系統",
+          "start": 3.844,
+          "end": 5.656
+        },
+        {
+          "text": "變得更完整",
+          "start": 5.696,
+          "end": 7.424
+        }
+      ]
+    },
+    {
+      "id": "outro",
+      "audio": "audio/outro.mp3",
+      "duration": 6.264,
+      "captions": [
+        {
+          "text": "長冠軍工具箱",
+          "start": 0.097,
+          "end": 1.555
+        },
+        {
+          "text": "和夥伴一起，持續進化",
+          "start": 1.595,
+          "end": 4.488
+        },
+        {
+          "text": "敬請期待",
+          "start": 4.528,
+          "end": 6.224
+        }
+      ]
+    }
+  ]
+}

@@ -92,8 +92,9 @@ function SeatCard({ seat, chainIds }: { seat: SeatData | null; chainIds?: string
           fontSize: 11, fontWeight: 900,
           padding: '2px 8px', borderRadius: 99,
           lineHeight: 1.5,
+          whiteSpace: 'nowrap',
         }}>
-          代理
+          {seat.proxyName ? `代理·${seat.proxyName}` : '代理'}
         </span>
       )}
       {/* Top-left badge: 值日 / 音控 / 攝影 */}

@@ -161,7 +161,7 @@ export interface AgentStatus {
   configured: boolean;
   auth: string;
   provider: string;
-  models: { digest: string; studio: string };
+  models: { digest: string; studio: string; chat: string };
   dailyTokenBudget: number;
   tokensToday: number;
   runsToday: number;

@@ -51,5 +51,11 @@ Task IDs: 1119-LAYOUT (`weekly-seating` skill)
 
 ## 5. Open Points
 
-- 林育群 acting 財務秘書 is the user's choice; 黎士銓 stays 教育協調.
+- 2026-11-19 update: 張媁淇 is now acting 財務秘書 (head table) and 林育群 takes her seat 二排5 as 執事 for 賓4 林葳. 黎士銓 stays 教育協調.
 - Not committed or pushed. The public page reads from the database, so no deploy is needed.
+
+## 6. Update 2026-11-19 06:30 — 林育群 ↔ 張媁淇
+
+- Layout: `top-財務秘書` 張媁淇, `g-4-1` 林育群 (`isHost`, `hostFor: '賓4'`); roster hostTeam and 賓4 hostName updated.
+- Production writes: re-seeded seat map (v3, replaced v2), floor plan `--write --replace` (44 seated, 0 unmatched), restored 戴宇星's `checked_in` on the new seat map (re-seed had reset it), 賓4 林葳 `Participation.hostMemberId` 張媁淇 → 林育群 with an `guest_host_change` operation log, publish re-run (slug unchanged `2026-11-19-38aebe`).
+- Validation: `check-layout.mjs` 0 errors / 0 warnings; `npx eslint src/lib/layout-1119.ts`, `npx tsc --noEmit`, `git diff --check` pass; `/e/<slug>`, `/e/2026-11-19`, `/vote`, `/lottery` return 200; live page shows 「主桌-4 張媁淇（財務秘書）」 and 「二排5 林育群（執事）」.

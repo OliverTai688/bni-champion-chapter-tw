@@ -39,6 +39,11 @@ export interface RunAgentInput {
   trigger: AgentTrigger;
   /** Which share of the monthly budget this run spends; defaults by job (LINE replies are chat). */
   pool?: BudgetPool;
+  /**
+   * Which model answers, chosen from what was asked rather than who asked (ARC-009 §8.4): `small` is the
+   * chat model, `large` the studio model. Defaults by job and pool.
+   */
+  modelTier?: 'small' | 'large';
   stableSystem: string;
   dynamicSystem?: string;
   /** A single request, or a conversation that ends with a user turn. */
@@ -88,9 +93,9 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
   const config = getAgentConfig();
   if (!config.configured) return { status: 'not_configured', text: AI_NOT_CONFIGURED_TEXT };
 
-  const requestedModel = modelForJob(config, input.job);
-
   const pool = input.pool ?? defaultPoolForJob(input.job);
+  const requestedModel =
+    input.modelTier === 'small' ? config.models.chat : input.modelTier === 'large' ? config.models.studio : modelForJob(config, input.job, pool);
   const skip = async (scope: 'daily' | 'month_chat' | 'month_total') => {
     const run = await prisma.agentRun.create({
       data: {

@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "toolbox-local",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd /Users/pzps0964713/Documents/github/take-seat && DATABASE_URL='mongodb://127.0.0.1:27027/take-seat-dev?replicaSet=rs0&directConnection=true' ADMIN_PASSWORD=\"${TBX_DEV_PASSWORD:-toolbox-local-dev}\" pnpm exec next dev -p 3217"
+      ],
+      "port": 3217
+    },
+    {
+      "name": "toolbox-local-start",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd /Users/pzps0964713/Documents/github/take-seat && DATABASE_URL='mongodb://127.0.0.1:27027/take-seat-dev?replicaSet=rs0&directConnection=true' ADMIN_PASSWORD=\"${TBX_DEV_PASSWORD:-toolbox-local-dev}\" pnpm exec next start -p 3218"
+      ],
+      "port": 3218
+    }
+  ]
+}

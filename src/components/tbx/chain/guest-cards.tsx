@@ -1,8 +1,9 @@
 import { CircleAlert } from 'lucide-react';
+import { GuestEditor } from '@/components/tbx/chain/guest-editor';
 import type { ChainEntry } from '@/lib/a-qi/talent-chain';
 import type { ChainGuestView } from '@/server/a-qi/talent-chain';
 
-/** One date's guests on the chain pages (PRD-009 R3). Server component: data only, no actions. */
+/** One date's guests on the chain pages (PRD-009 R3). Each card has 「編輯」 (members and leaders open these pages). */
 
 function Fact({ label, value }: { label: string; value: string | null }) {
   if (!value) return null;
@@ -31,7 +32,7 @@ export function asChainEntry(guest: ChainGuestView): ChainEntry {
   };
 }
 
-export function GuestCards({ guests, focus }: { guests: ChainGuestView[]; focus: string | null }) {
+export function GuestCards({ eventKey, guests, focus }: { eventKey: string; guests: ChainGuestView[]; focus: string | null }) {
   return (
     <ol className="flex flex-col gap-3">
       {guests.map((guest) => (
@@ -48,6 +49,23 @@ export function GuestCards({ guests, focus }: { guests: ChainGuestView[]; focus:
                 待確認
               </span>
             ) : null}
+            <GuestEditor
+              alignRight={!guest.pending}
+              guest={{
+                id: guest.id,
+                eventKey,
+                guestName: guest.guestName,
+                englishName: guest.englishName,
+                industry: guest.industry,
+                referrer: guest.referrer,
+                relationIndex: guest.relationIndex,
+                joinIntent: guest.joinIntent,
+                purpose: guest.purpose,
+                host: guest.host,
+                notes: guest.notes,
+                applied: guest.applied,
+              }}
+            />
           </div>
           <dl className="flex flex-col gap-1">
             <Fact label="專業別" value={guest.industry} />
@@ -60,7 +78,7 @@ export function GuestCards({ guests, focus }: { guests: ChainGuestView[]; focus:
           </dl>
           {guest.missing.length > 0 ? (
             <p className="text-xs text-tb-muted">
-              待補：{guest.missing.join('、')}。有確定的資料再 @阿麒 說，或在群組接龍補上這一行。
+              待補：{guest.missing.join('、')}。有確定的資料按「編輯」直接補，或在群組貼更新後的接龍、@阿麒 說都可以。
             </p>
           ) : null}
           {guest.conflicts.length > 0 ? <p className="text-xs text-tb-muted">{guest.conflicts.join('；')}，請幹部確認。</p> : null}

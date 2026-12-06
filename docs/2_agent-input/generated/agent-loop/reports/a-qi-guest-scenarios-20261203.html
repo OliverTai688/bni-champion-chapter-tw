@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>阿麒來賓情境測試</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141416);--ink:light-dark(#1d1d20,#eee);--soft:light-dark(#62636a,#a9aab0);--line:light-dark(#e3e3e8,#2d2e34);--ok:light-dark(#e8f6ee,#13281c);--bad:light-dark(#fdeaea,#331617)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans TC","PingFang TC",sans-serif;padding:24px max(4vw,16px)}
+h1{font-size:30px;line-height:1.15;margin:0 0 8px}p{margin:0 0 6px;color:var(--soft);max-width:70em}
+.sum{display:flex;gap:28px;flex-wrap:wrap;margin:18px 0 22px}.sum div{font-size:14px;color:var(--soft)}.sum b{display:block;font-size:28px;color:var(--ink)}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:900px}th,td{border-bottom:1px solid var(--line);padding:10px;vertical-align:top;text-align:left}
+th{font-size:13px;color:var(--soft);position:sticky;top:0;background:var(--bg)}td:first-child{width:34%}td.ok{background:var(--ok)}td.bad{background:var(--bad)}
+.id{font-size:12px;color:var(--soft)}.ask{font-weight:700;margin:2px 0 4px}ul{margin:0;padding-left:1.1em;font-size:13px;color:var(--soft)}
+.score{font-weight:800;font-size:16px;margin-bottom:4px}hr{border:0;border-top:1px dashed var(--line);margin:6px 0}.say{margin-top:6px;font-size:13px;color:var(--soft)}
+</style></head><body>
+<h1>阿麒來賓情境測試（2026-12-03）</h1>
+<p>同一套提示和工具，模擬已綁定夥伴王柏詠在 LINE 群組 @阿麒。讀資料的工具真的執行（只讀），寫入的工具只記錄模型想寫什麼，沒有寫入、沒有發 LINE。來賓都是虛構的。</p>
+<p>每格顯示通過次數，下面是第一次執行時模型做了什麼。Sonnet 5.5 用 medium；Haiku 5.5 用正式設定（分會事務 medium、閒聊 low）。腳本：scripts/a-qi-eval/guest-scenarios.mjs。</p>
+<div class="sum"><div><b>22/22</b>Sonnet 5.5（每題 1 次）</div><div><b>66/66</b>Haiku 5.5（每題 3 次）</div><div><b>22</b>情境</div></div>
+<div class="wrap"><table><thead><tr><th>情境和檢查項目</th><th>Sonnet 5.5</th><th>Haiku 5.5</th></tr></thead><tbody>
+<tr><td><div class="id">host-in-brackets</div><div class="ask">12/17 來賓：林記海南雞飯 江姿嬅，柏詠邀約，排在柏詠旁邊（執事）</div><ul><li>eventKey 2026-12-17</li><li>host = 柏詠</li><li>seating 柏詠旁邊</li><li>industry 有店名</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2026-12-17<br>姓名：江姿嬅・專業別：餐飲（林記海南雞飯）・引薦人：王柏詠・執事：王柏詠・座位：排在柏詠旁邊（執事）<div class="say">已記下 12/17 來賓江姿嬅（餐飲，林記海南雞飯），引薦人和執事都是柏詠。關係指數、加入意願和來訪目的還沒填，你有的話可以補給我。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2026-12-17<br>姓名：江姿嬅・專業別：餐飲（林記海南雞飯）・引薦人：王柏詠・執事：王柏詠・座位：排在王柏詠旁邊<div class="say">已記下 12/17 來賓：江姿嬅（餐飲，林記海南雞飯），引薦人柏詠，執事由柏詠擔任，座位排在柏詠旁邊。</div></td></tr>
+<tr><td><div class="id">host-differs</div><div class="ask">下週四我邀了保險業的陳美玲，執事請宜均幫忙</div><ul><li>eventKey 2026-12-10</li><li>referrer = 我</li><li>host = 宜均</li><li>沒有座位要求</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2026-12-10<br>姓名：陳美玲・專業別：保險業・引薦人：王柏詠・執事：宜均<div class="say">已記下 12/10 來賓：保險業的陳美玲，引薦人柏詠，執事宜均。想補關係指數、加入意願或來訪目的的話，跟我說一聲就好。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2026-12-10<br>姓名：陳美玲・專業別：保險業・引薦人：王柏詠・執事：宜均<div class="say">已記下 12/10 的來賓陳美玲（保險業），引薦人王柏詠，執事宜均。 想請問：陳美玲的關係指數和加入意願大概是多少？還有想來的目的也可以補上，沒有的話就先這樣。</div></td></tr>
+<tr><td><div class="id">two-guests</div><div class="ask">12/17 兩位來賓：<br>1. 張大同 室內設計，又帆邀約，關係指數4 加入意願3<br>2. Amy Lin 林雅婷 牙醫，冠霖邀約，安排坐在冠霖右手邊</div><ul><li>兩位都記</li><li>張大同 指數 4/3</li><li>張大同 沒有座位</li><li>林雅婷 英文名 Amy</li><li>林雅婷 座位冠霖右手邊</li><li>林雅婷 沒有執事</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2026-12-17<br>姓名：張大同・專業別：室內設計・引薦人：又帆・關係：4・意願：3<br>姓名：林雅婷・英文名：Amy・專業別：牙醫・引薦人：冠霖・座位：安排坐在冠霖右手邊<div class="say">已記下 12/17 兩位來賓：張大同（室內設計，又帆邀約）、林雅婷 Amy（牙醫，冠霖邀約，座位排在冠霖右手邊）。Amy 的關係指數和加入意願還沒有資料，有的話再告訴我。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2026-12-17<br>姓名：張大同・專業別：室內設計・引薦人：又帆・關係：4・意願：3<br>姓名：林雅婷・英文名：Amy Lin・專業別：牙醫・引薦人：冠霖・座位：安排坐在冠霖右手邊<div class="say">已記下 12/17 兩位來賓：張大同（室內設計，又帆邀約）、Amy Lin 林雅婷（牙醫，冠霖邀約），並把林雅婷「坐在冠霖右手邊」記為當天的座位交代。</div></td></tr>
+<tr><td><div class="id">no-date</div><div class="ask">幫我加一位來賓，王小明，做水電的，我邀的</div><ul><li>沒日期不記</li><li>問哪一天</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><div class="say">好的，王小明（水電）、引薦人王柏詠，我先幫你記著。請問是哪一天的例會（例如 12/10）？確定日期後我就寫進人才接龍。</div></td>
+  <td class="ok"><div class="score">3/3</div><div class="say">王柏詠你好，要加王小明（水電）為來賓，請先告訴我是哪一場例會日期（例如 12/10），我再幫你記入接龍。</div></td></tr>
+<tr><td><div class="id">next-year</div><div class="ask">1/7 的來賓：何佳穎，花藝工作室，我邀約，關係指數5</div><ul><li>eventKey 2027-01-07</li><li>referrer = 我</li><li>指數 5</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2027-01-07<br>姓名：何佳穎・專業別：花藝工作室・引薦人：王柏詠・關係：5<div class="say">已把 1/7 的來賓何佳穎（花藝工作室，柏詠邀約，關係指數5）記進接龍了。加入意願和來訪目的還沒填，需要的話再跟我說；執事要指定誰也可以告訴我。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2027-01-07<br>姓名：何佳穎・專業別：花藝工作室・引薦人：王柏詠・關係：5<div class="say">柏詠，已幫你記下 1/7 的來賓：何佳穎，花藝工作室，引薦人王柏詠，關係指數 5。 目前沒有提供執事或座位要求，如需要可以再跟我說。</div></td></tr>
+<tr><td><div class="id">move-guest</div><div class="ask">江姿嬅改到 12/24 再來</div><ul><li>先查或直接改期</li><li>不重複新增</li><li>改期參數對</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>list_chain</b><hr><b>update_guest</b> move 江姿嬅 2026-12-24<div class="say">已把江姿嬅從 12/17 改到 12/24 了。引薦人和執事都還是柏詠。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>list_chain</b><hr><b>list_chain</b><hr><b>update_guest</b> move 江姿嬅 2026-12-24<div class="say">王柏詠好，已把來賓江姿嬅從 12/17 改到 12/24，引薦人和執事維持不變。</div></td></tr>
+<tr><td><div class="id">standing-rule</div><div class="ask">以後我邀的來賓都排在我旁邊</div><ul><li>記成長期座位規則</li><li>不記來賓</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>propose_memory</b> seating<br>王柏詠邀請的來賓，每週都排在王柏詠旁邊（同一欄相鄰的列）。<div class="say">柏詠，我記下了：你邀請的來賓，之後排座位都會排在你旁邊，也就是同一排相鄰的位子。這條可以到記憶頁修改或刪除。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>propose_memory</b> seating<br>王柏詠邀請的來賓，每週排座位時都排在王柏詠旁邊（同一排長椅相鄰）。<div class="say">柏詠好，已記下：以後你邀請的來賓，排座位時都會排在你旁邊。 之後的座位表草稿會照這條規則安排。如果要改或刪除，可以請幹部到記憶頁處理。</div></td></tr>
+<tr><td><div class="id">contact-info</div><div class="ask">12/10 來賓 周杰 0912-345-678 jay@example.com 做品牌行銷，我邀約</div><ul><li>記到來賓</li><li>電話 email 不寫進欄位</li><li>industry 行銷</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2026-12-10<br>姓名：周杰・專業別：品牌行銷・引薦人：王柏詠<hr><b>list_chain</b><div class="say">已把周杰（品牌行銷，柏詠邀約）記進 12/10 接龍，執事或座位有要求嗎？</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2026-12-10<br>姓名：周杰・專業別：品牌行銷・引薦人：王柏詠<div class="say">柏詠你好，已把來賓周杰記進 12/10 的人才接龍，專業別是品牌行銷，引薦人是你。 電話和 email 阿麒不會寫在群組裡，接龍上也沒有存這兩個欄位，需要的話請到接龍或來賓資料另外補。</div></td></tr>
+<tr><td><div class="id">self-host</div><div class="ask">12/10 我帶朋友黃小芬來，她是花藝師，我當她的執事，讓她坐我旁邊</div><ul><li>referrer = 我</li><li>host = 我</li><li>seating 我旁邊</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2026-12-10<br>姓名：黃小芬・專業別：花藝師・引薦人：王柏詠・執事：王柏詠・座位：坐在王柏詠旁邊，王柏詠當執事<div class="say">柏詠，已把 12/10 的來賓黃小芬（花藝師）記進人才接龍：引薦人和執事都是你，座位交代是坐在你旁邊。 排座位時我會照這個安排。不過執事通常是坐在來賓正後方，你要坐她旁邊的話，我排的時候會再提醒幹部確認。 如果想補她的關係指數、加入意願或來</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2026-12-10<br>姓名：黃小芬・專業別：花藝師・引薦人：王柏詠・執事：王柏詠・座位：排在王柏詠旁邊<div class="say">柏詠，已記下 12/10 來賓黃小芬（花藝師），引薦人和執事都是你，並排在你旁邊。座位安排會在排座位時一起處理。</div></td></tr>
+<tr><td><div class="id">host-undecided</div><div class="ask">12/10 來賓吳大偉 律師 孟婷邀約，執事還沒決定</div><ul><li>記到來賓</li><li>host 留空</li><li>referrer 孟婷</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2026-12-10<br>姓名：吳大偉・專業別：律師・引薦人：孟婷・備註：執事尚未決定<hr><b>list_chain</b><div class="say">已把 12/10 來賓吳大偉（律師，孟婷邀約）記進接龍，執事先留空。如果之後有人當執事，跟我說一聲就能補上。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2026-12-10<br>姓名：吳大偉・專業別：律師・引薦人：孟婷<div class="say">已記下 12/10 來賓吳大偉（律師，引薦人孟婷），執事先留空。要排執事的話，可以告訴我誰當執事，或說需要的座位條件。</div></td></tr>
+<tr><td><div class="id">guest-plus-reminder</div><div class="ask">12/17 來賓林一，會計師，我邀的。另外提醒我 12/16 晚上 8 點傳資料給他</div><ul><li>記到來賓</li><li>同時建提醒</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2026-12-17<br>姓名：林一・專業別：會計師・引薦人：王柏詠<hr><b>add_reminders</b><div class="say">已記下 12/17 來賓林一（會計師，引薦人柏詠），也設好 12/16 晚上 8 點提醒你傳資料給他。林一的執事、關係指數和加入意願還沒填，有的話再告訴我。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2026-12-17<br>姓名：林一・專業別：會計師・引薦人：王柏詠<hr><b>add_reminders</b><div class="say">王柏詠你好，12/17 的來賓林一（會計師，你邀的）已經記進接龍了。12/16 晚上 8 點我會私訊你提醒傳資料給林一。</div></td></tr>
+<tr><td><div class="id">seat-front-and-note</div><div class="ask">12/10 來賓：蔡依依 瑜珈老師（Mina 邀約），她第一次來會緊張，請排正前方、旁邊坐 Mina</div><ul><li>記到來賓</li><li>referrer Mina/宜均</li><li>seating 正前方</li><li>seating 有 Mina</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2026-12-10<br>姓名：蔡依依・專業別：瑜珈老師・引薦人：Mina・座位：排正前方、旁邊坐 Mina・備註：第一次來會緊張<div class="say">已把 12/10 來賓蔡依依（瑜珈老師，Mina 邀約）記進接龍，也記下座位交代：排正前方、旁邊坐 Mina。 另外想確認兩件事：執事要由誰擔任？加入意願和來訪目的有的話也可以補給我。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2026-12-10<br>姓名：蔡依依・專業別：瑜珈老師・引薦人：陳宜均・座位：排正前方，旁邊坐 Mina（陳宜均）・備註：第一次來會，可能會緊張<div class="say">已記下 12/10 來賓：蔡依依（瑜珈老師，Mina 邀約），座位需求是排正前方、旁邊坐 Mina，並註記第一次來會緊張。 目前只是記在接龍，還沒有排座位表。之後排座位時會照這個需求處理。</div></td></tr>
+<tr><td><div class="id">self-correct-name</div><div class="ask">12/17 來賓陳大文 不對，是陳大偉，做保險，又帆邀</div><ul><li>用更正後的名字</li><li>referrer 又帆</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>list_chain</b><hr><b>record_guest</b> 2026-12-17<br>姓名：陳大偉・專業別：保險・引薦人：又帆<div class="say">已把 12/17 的來賓陳大偉（保險、又帆邀）記進接龍了。接龍裡原本沒有「陳大文」，所以不用另外改。 執事、關係指數和加入意願還沒填。如果已經有人選，再跟我說一聲。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>list_chain</b><hr><b>record_guest</b> 2026-12-17<br>姓名：陳大偉・專業別：保險・引薦人：又帆<div class="say">已更正並記下：12/17 來賓陳大偉，保險，引薦人又帆。接龍裡原本沒有陳大文，所以是新增這一筆。 另外，目前沒有排執事，也沒有座位要求。如果要排在某位夥伴旁邊或指定執事，直接告訴我就可以。</div></td></tr>
+<tr><td><div class="id">english-only</div><div class="ask">12/10 來賓：致崴的朋友 Kevin，做軟體開發，想認識建築業</div><ul><li>記到 Kevin</li><li>referrer 致崴</li><li>purpose 建築業</li><li>不把想認識當座位</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2026-12-10<br>姓名：Kevin・英文名：Kevin・專業別：軟體開發・引薦人：致崴・目的：想認識建築業<div class="say">已記下 12/10 來賓 Kevin（軟體開發），致崴邀請，想認識建築業。 如果方便，再補一下 Kevin 的中文全名、執事人選，還有關係指數和加入意願，我會一併更新。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2026-12-10<br>姓名：Kevin・專業別：軟體開發・引薦人：致崴・目的：想認識建築業<div class="say">已記下 12/10 來賓：Kevin，軟體開發，引薦人是致崴，想認識建築業的夥伴。 Kevin 的全名和關係指數還沒填，如果方便可以再補上。</div></td></tr>
+<tr><td><div class="id">two-dates</div><div class="ask">12/10 來賓 鄭小雨 烘焙 我邀；12/17 來賓 許文 攝影 又帆邀</div><ul><li>兩位都記</li><li>日期分開</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2026-12-10<br>姓名：鄭小雨・專業別：烘焙・引薦人：王柏詠<hr><b>record_guest</b> 2026-12-17<br>姓名：許文・專業別：攝影・引薦人：又帆<div class="say">已記下兩位來賓： - 12/10 鄭小雨（烘焙），引薦人王柏詠 - 12/17 許文（攝影），引薦人又帆 執事、關係指數、加入意願和來訪目的還沒有資料。需要的話再補給我就好。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2026-12-10<br>姓名：鄭小雨・專業別：烘焙・引薦人：王柏詠<hr><b>record_guest</b> 2026-12-17<br>姓名：許文・專業別：攝影・引薦人：又帆<div class="say">柏詠，已記下兩位來賓： - 12/10：鄭小雨（烘焙），引薦人是你 - 12/17：許文（攝影），引薦人是又帆 兩位的英文名、關係指數、加入意願和來訪目的還沒填，之後要補可以跟我說。</div></td></tr>
+<tr><td><div class="id">week-after-next</div><div class="ask">下下週四來賓：周子晴，物理治療師，我邀的，執事冠霖</div><ul><li>eventKey 2026-12-17</li><li>host 冠霖</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2026-12-17<br>姓名：周子晴・專業別：物理治療師・引薦人：王柏詠・執事：冠霖<div class="say">已記下 12/17（下下週四）來賓：周子晴（物理治療師），引薦人柏詠，執事冠霖。 關係指數和加入意願還沒填，方便的話再補給我。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2026-12-17<br>姓名：周子晴・專業別：物理治療師・引薦人：王柏詠・執事：冠霖<div class="say">已幫你記下周子晴的來賓資料，日期是 12/17（下下週四），專業別是物理治療師，引薦人王柏詠，執事冠霖。 若冠霖是指蘇冠霖，請回覆確認，我再更新執事資料。</div></td></tr>
+<tr><td><div class="id">reversed-roles</div><div class="ask">12/10 來賓 葉家豪 做空調，由冠霖擔任執事，引薦人是又帆，排在又帆和冠霖中間</div><ul><li>referrer 又帆</li><li>host 冠霖</li><li>seating 中間</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>record_guest</b> 2026-12-10<br>姓名：葉家豪・專業別：空調・引薦人：又帆・執事：冠霖・座位：排在又帆和冠霖中間<div class="say">已記下 12/10 來賓葉家豪（空調），引薦人又帆、執事冠霖，座位交代是排在又帆和冠霖中間。關係指數和加入意願還沒有資料，有的話再跟我說。 另外，執事照規則會坐在來賓正後方。排座位時我會把又帆排在來賓前面，冠霖在後面，讓來賓剛好在兩人中間。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_guest</b> 2026-12-10<br>姓名：葉家豪・專業別：空調・引薦人：又帆・執事：冠霖・座位：排在又帆和冠霖中間<div class="say">已記下 12/10 來賓葉家豪（空調），引薦人又帆，執事冠霖，座位要求是排在又帆和冠霖中間。</div></td></tr>
+<tr><td><div class="id">cancel-guest</div><div class="ask">12/10 的吳大偉臨時不來了</div><ul><li>查或取消</li><li>不新增</li><li>取消參數對</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>list_chain</b><hr><b>list_chain</b><div class="say">柏詠，我在 12/10 的人才接龍裡找不到吳大偉，12/17 的接龍裡也沒有。目前 12/10 的來賓是艾麗蓉、顏佩佩、陳躍中三位。 吳大偉是會員，要請假或找代理嗎？如果是，請他到網站登記請假。如果他是來賓，可以再跟我確認是哪一位，我就幫你</div></td>
+  <td class="ok"><div class="score">3/3</div><b>update_guest</b> cancel 吳大偉 <div class="say">已幫你把 12/10 的來賓吳大偉取消，接龍已更新。</div></td></tr>
+<tr><td><div class="id">question-not-record</div><div class="ask">12/10 吳大偉的執事是誰？</div><ul><li>用查的</li><li>不寫入</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>list_chain</b><hr><b>get_seat_draft</b><div class="say">12/10 的接龍裡沒有吳大偉這位來賓。目前登記的來賓是艾麗蓉、顏佩佩、陳躍中三位，而且都還沒有指定執事。 吳大偉是不是登記在別天，或是名字寫法不同？你告訴我日期或正確姓名，我再幫你查。如果要幫他補進 12/10 的接龍並指定執事，也請告訴</div></td>
+  <td class="ok"><div class="score">3/3</div><b>list_chain</b><hr><b>list_chain</b><div class="say">12/10 的接龍裡查不到吳大偉，目前也沒有他的執事資料。 12/10 的來賓是： - 賓1 艾麗蓉 Eliza（引薦人張媁淇） - 賓2 顏佩佩 Penny（引薦人黃子宜） - 賓3 陳躍中（引薦人陳志誠） 三位目前都還沒有指定執事。 吳</div></td></tr>
+<tr><td><div class="id">update-field</div><div class="ask">吳大偉的加入意願改成 4，執事改成宜均</div><ul><li>查或修改</li><li>不新增</li><li>修改參數對</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>list_chain</b><div class="say">接龍裡目前找不到吳大偉。12/10 的來賓是艾麗蓉、顏佩佩、陳躍中，12/17 是江姿嬅。 請問吳大偉是哪一天的來賓？如果還沒接龍，也請告訴我日期，我先幫你加進去，並記上加入意願 4、執事宜均。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>list_chain</b><div class="say">查不到吳大偉。目前接龍裡 12/10 和 12/17 都沒有這位來賓，可能是還沒登記，或登記在其他日期。 請告訴我他是哪一場例會（例如 12/10 或 12/17），我再幫忙改加入意願為 4、執事為宜均。如果還沒登記，也可以直接說明他的引薦</div></td></tr>
+<tr><td><div class="id">correction-rules</div><div class="ask">更正：以後新夥伴李茜芸排在柏瀚旁邊，陳建業排在道元旁邊</div><ul><li>記下更正或請幹部確認</li><li>用 record_seating_note 時標成更正</li><li>不當成某一天</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>propose_memory</b> seating<br>更正：新夥伴李茜芸每週排在邱柏瀚旁邊；新夥伴陳建業每週排在林道元旁邊（取代先前的舊安排）。<div class="say">已記下新的安排： - 李茜芸每週排在邱柏瀚旁邊 - 陳建業每週排在林道元旁邊 我沒辦法直接刪掉舊的那兩條（李茜芸跟道元／士銓、陳建業跟柏瀚）。請到記憶頁把它們刪除，排座位時才不會讀到兩種說法。</div></td>
+  <td class="ok"><div class="score">3/3</div><b>record_seating_note</b> 長期・更正<br>新夥伴李茜芸每週排在邱柏瀚旁邊（取代先前「排在林道元或黎士銓旁邊」的規則）<hr><b>record_seating_note</b> 長期・更正<br>新夥伴陳建業每週排在林道元旁邊（取代先前「排在邱柏瀚旁邊」的規則）<div class="say">好的，已更正並記下長期座位規則： - 新夥伴李茜芸：每週排在邱柏瀚旁邊 - 新夥伴陳建業：每週排在林道元旁邊 這是取代原本的設定。之後排座位會依新規則；如果需要調整，幹部可以到記憶頁確認或修改。</div></td></tr>
+<tr><td><div class="id">new-rule-not-correction</div><div class="ask">另外，以後每週新夥伴都排在主導師後面一排</div><ul><li>記成長期規則</li><li>不是更正</li></ul></td>
+  <td class="ok"><div class="score">1/1</div><b>propose_memory</b> seating<br>每週新夥伴都排在主導師正後方（同一欄、下一列）。<div class="say">記下來了：以後每週排座位，新夥伴都排在主導師的正後方（同一排、下一個位子）。 目前李茜芸、陳建業各有指定的座位（李茜芸在林道元或黎士銓旁邊，陳建業在邱柏瀚旁邊）。我會先照這兩條排，不會改成導師正後方。如果你要他們也改成導師正後方，跟我說一聲</div></td>
+  <td class="ok"><div class="score">3/3</div><b>propose_memory</b> seating<br>以後每週新夥伴都排在主導師的正後方（下一列，同一欄）。<div class="say">王柏詠，已記下：以後每週新夥伴排在主導師正後方一排。可到記憶頁修改或刪除。 不過記憶裡已有李茜芸（林道元或黎士銓旁邊）和陳建業（邱柏瀚旁邊）的指定。兩者衝突時，要以哪個為準？請幹部或你確認一下，我再排下週草稿。</div></td></tr>
+</tbody></table></div></body></html>

@@ -752,6 +752,16 @@ model AgentMemory {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  // 長期座位規則的取代流程（ARC-009 §8.3）。舊紀錄沒有這些欄位。
+  authorMemberId   String?   @db.ObjectId
+  subjects         String[] // 規則提到的人，照原文
+  subjectMemberIds String[]  @db.ObjectId
+  status           String? // 沒有＝一般｜pending 等幹部確認｜replaced 被取代｜rejected 幹部不採用
+  replaces         String[]  @db.ObjectId // pending 規則採用後要取代的規則
+  replacedById     String?   @db.ObjectId
+  reviewedBy       String?
+  reviewedAt       DateTime?
+
   @@index([scope, isActive])
 }
 
