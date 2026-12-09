@@ -68,9 +68,9 @@ export const A_QI_SKILLS: readonly AQiSkill[] = [
   {
     id: 'meeting_info',
     name: '例會資訊',
-    summary: '查現在時間、最近和接下來的例會，給已公開活動的座位表、投票、抽獎連結。',
-    trigger: '有人問今天幾號、下次例會是哪天、要座位表或投票連結',
-    tools: ['get_current_time', 'list_events', 'get_event_links'],
+    summary: '查現在時間、最近和接下來的例會、過去到未來每一場的代理人，給已公開活動的座位表、投票、抽獎連結。',
+    trigger: '有人問今天幾號、下次例會是哪天、誰請代理或誰代理誰、要座位表或投票連結',
+    tools: ['get_current_time', 'list_events', 'get_event_links', 'list_proxies'],
     places: ['group', 'direct', 'studio'],
     control: 'fixed',
   },
@@ -294,7 +294,7 @@ const REQUEST_KEYWORDS: Array<[SkillId, RegExp]> = [
   ['chain', /接龍|來賓|賓\s*\d|執事|邀約/],
   ['seating', /座位|排在|坐在|改坐|換位|換座|旁邊|排座/],
   ['memory', /記住|記得|以後都|以後每/],
-  ['meeting_info', /連結|投票|抽獎|幾號|哪天|下週|下周|這週|這周|明天|今天|例會/],
+  ['meeting_info', /連結|投票|抽獎|幾號|哪天|下週|下周|這週|這周|明天|今天|例會|代理/],
   ['weekly_deck', /簡報|交件|檔案|缺件/],
   ['group_log', /之前|剛剛|剛才|討論|整理|摘要|說了什麼|聊了/],
 ];

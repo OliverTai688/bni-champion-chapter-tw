@@ -24,6 +24,7 @@ import { DIRECT_SCORECARD_TOOLS, STUDIO_SCORECARD_TOOLS } from '@/server/a-qi/sc
 import { MEMBER_SELF_TOOLS, myMemberCardTool } from '@/server/a-qi/member-tools';
 import { siteLinksTool } from '@/server/a-qi/site-links';
 import { CHAIN_BUSINESS_TOOLS, CHAIN_RELATIONSHIP_TOOLS } from '@/server/a-qi/chain-knowledge-tools';
+import { listProxiesTool } from '@/server/a-qi/proxy-tools';
 import { chainForDate, seatingNotesFor } from '@/server/a-qi/talent-chain';
 import { meetingRolesFor } from '@/server/a-qi/meeting-roles';
 import { DIGEST_KINDS, DIGEST_KIND_LABEL, digestNotesFor, type DigestKind } from '@/server/a-qi/digest';
@@ -525,6 +526,7 @@ const SHARED_TOOLS: AgentTool[] = [
   checkSeatDraftTool,
   saveSeatDraftTool,
   eventLinksTool,
+  listProxiesTool,
   weeklyDeckGuideTool,
   groupLogTool,
   ...CHAIN_TOOLS,
@@ -555,11 +557,12 @@ export function lineGroupTools(options: { bound: boolean; reminders: boolean; to
 
 /**
  * A private chat with 阿麒: reminders (PRD-008), the member's own 燈號 and card, site links, the clock, and
- * seating instructions (record_seating_note; a group already lets anyone record them, owner 2026-12-10).
+ * seating instructions (record_seating_note; a group already lets anyone record them, owner 2026-12-10), and
+ * who proxies at which meeting (list_proxies).
  */
 export function lineDirectTools() {
   const seatingNote = CHAIN_TOOLS.filter((tool) => tool.name === 'record_seating_note');
-  return [currentTimeTool, siteLinksTool, myMemberCardTool, ...CHAIN_BUSINESS_TOOLS, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS, ...seatingNote];
+  return [currentTimeTool, listProxiesTool, siteLinksTool, myMemberCardTool, ...CHAIN_BUSINESS_TOOLS, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS, ...seatingNote];
 }
 
 /** Every tool 阿麒 has anywhere, for the skills page and the SKILL.md export. */
