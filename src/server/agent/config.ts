@@ -5,7 +5,7 @@ import 'server-only';
  * nothing here is a secret except ANTHROPIC_API_KEY, which is only checked for presence.
  */
 
-export type AgentJob = 'digest' | 'meeting_prep' | 'studio_reply' | 'line_reply' | 'member_reply' | 'check';
+export type AgentJob = 'digest' | 'meeting_prep' | 'studio_reply' | 'line_reply' | 'member_reply' | 'check' | 'deck_build';
 export type AgentTrigger = 'cron' | 'leader' | 'webhook';
 export type AgentProviderName = 'anthropic' | 'fake';
 

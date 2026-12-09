@@ -23,6 +23,7 @@ import { PARTNER_TOOLS } from '@/server/a-qi/partner-tools';
 import { DIRECT_SCORECARD_TOOLS, STUDIO_SCORECARD_TOOLS } from '@/server/a-qi/scorecard-tools';
 import { MEMBER_SELF_TOOLS, myMemberCardTool } from '@/server/a-qi/member-tools';
 import { siteLinksTool } from '@/server/a-qi/site-links';
+import { startWeeklyDeckTool } from '@/server/a-qi/deck-tools';
 import { CHAIN_BUSINESS_TOOLS, CHAIN_RELATIONSHIP_TOOLS } from '@/server/a-qi/chain-knowledge-tools';
 import { listProxiesTool } from '@/server/a-qi/proxy-tools';
 import { chainForDate, seatingNotesFor } from '@/server/a-qi/talent-chain';
@@ -545,10 +546,12 @@ export const MEETING_PREP_TOOLS: AgentTool[] = SHARED_TOOLS;
  * Tools for answering an @阿麒 in a LINE group that leaders opened for AI. Everyone in the group
  * reads the answer, so other groups' messages stay out; only bound members can add memories.
  */
-export function lineGroupTools(options: { bound: boolean; reminders: boolean; toolsOff?: ReadonlySet<string> }) {
+export function lineGroupTools(options: { bound: boolean; reminders: boolean; toolsOff?: ReadonlySet<string>; deckGroup?: boolean }) {
   // toolsOff: tools of the skills a leader turned off in this group (技能頁).
   const hidden = new Set(['list_groups', 'search_group_messages', ...(options.bound ? [] : ['propose_memory']), ...(options.toolsOff ?? [])]);
-  const tools = SHARED_TOOLS.filter((tool) => !hidden.has(tool.name));
+  // Only the 資訊組 group may start the weekly deck (PRD-007 R8); its skill switch still applies.
+  const deck = options.deckGroup && !hidden.has(startWeeklyDeckTool.name) ? [startWeeklyDeckTool] : [];
+  const tools = [...SHARED_TOOLS.filter((tool) => !hidden.has(tool.name)), ...deck];
   // Reminders need a bound member: who asked, and who may delete it, come from MemberIdentity (PRD-008 Q3).
   // Anyone may look at the group's reminders (the card shows them to the group anyway), so 阿麒 can check before answering.
   if (!options.reminders) return tools;
@@ -567,5 +570,7 @@ export function lineDirectTools() {
 
 /** Every tool 阿麒 has anywhere, for the skills page and the SKILL.md export. */
 export const ALL_A_QI_TOOLS: AgentTool[] = [
-  ...new Map([...STUDIO_TOOLS, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS, ...MEMBER_SELF_TOOLS].map((tool) => [tool.name, tool])).values(),
+  ...new Map(
+    [...STUDIO_TOOLS, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS, ...MEMBER_SELF_TOOLS, startWeeklyDeckTool].map((tool) => [tool.name, tool]),
+  ).values(),
 ];

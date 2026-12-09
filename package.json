@@ -15,7 +15,8 @@
     "release:preflight": "node scripts/release-preflight.mjs",
     "test:reminders": "node --test scripts/test-reminder-schedule.mjs",
     "test:talent-chain": "node --test scripts/test-talent-chain.mjs",
-    "test:r2-stream-upload": "node --test scripts/test-r2-stream-upload.mjs"
+    "test:r2-stream-upload": "node --test scripts/test-r2-stream-upload.mjs",
+    "test:deck-recipe": "node --test scripts/test-deck-recipe.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
