@@ -44,12 +44,12 @@ function seatKind(seat) {
   return 'member';
 }
 
-const { LAYOUT_1126: LAYOUT_0813, ROSTER_1126: ROSTER_0813 } = loadTsModule('src/lib/layout-1126.ts');
+const { LAYOUT_1210: LAYOUT_0813, ROSTER_1210: ROSTER_0813 } = loadTsModule('src/lib/layout-1210.ts');
 
 const meetingSession = {
-  weekId: '2026-11-26',
-  date: '2026-11-26T00:00:00.000Z',
-  title: '115/11/26 座位表',
+  weekId: '2026-12-10',
+  date: '2026-12-10T00:00:00.000Z',
+  title: '115/12/10 座位表',
   chapterName: 'BNI 長冠軍分會',
   meetingLabel: '每週例會排座',
   source: 'seed',
@@ -195,7 +195,7 @@ async function writeSeed() {
         create: {
           displayName,
           roles: [],
-          metadata: { importedFrom: 'layout-1126' },
+          metadata: { importedFrom: 'layout-1210' },
         },
         update: {
           isActive: true,

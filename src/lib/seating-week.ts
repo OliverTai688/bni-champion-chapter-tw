@@ -1,19 +1,19 @@
 import type { MeetingWeek, SeatingLayout, SeatingWorkspaceState } from '@/types/seating';
 import { DEFAULT_INDUSTRY_CHAINS } from '@/lib/industry-chains';
-import { LAYOUT_1126, ROSTER_1126 } from '@/lib/layout-1126';
+import { LAYOUT_1210, ROSTER_1210 } from '@/lib/layout-1210';
 
 export const CURRENT_MEETING_WEEK: MeetingWeek = {
-  id: '2026-11-26',
-  date: '2026-11-26',
-  title: '115/11/26 座位表',
+  id: '2026-12-10',
+  date: '2026-12-10',
+  title: '115/12/10 座位表',
   chapterName: 'BNI 長冠軍分會',
   meetingLabel: '每週例會排座',
   source: 'seed',
 };
 
-export const CURRENT_SEATING_LAYOUT: SeatingLayout = LAYOUT_1126;
-export const CURRENT_SEATING_HEROES = ROSTER_1126.heroes;
-export const CURRENT_SEATING_MEMBER_ROSTER = ROSTER_1126.members;
+export const CURRENT_SEATING_LAYOUT: SeatingLayout = LAYOUT_1210;
+export const CURRENT_SEATING_HEROES = ROSTER_1210.heroes;
+export const CURRENT_SEATING_MEMBER_ROSTER = ROSTER_1210.members;
 
 export function createWorkspaceState(
   week: MeetingWeek,
