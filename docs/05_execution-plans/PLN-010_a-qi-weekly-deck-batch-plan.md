@@ -72,31 +72,39 @@ Status: Implemented locally（2026-12-09，branch `feat/a-qi-deck-workflow`；Gi
 
 ## DK-006：組裝工作與進度頁
 
-Status: Not started
+Status: Implemented locally（2026-12-10，分支 `feat/a-qi-deck-build`）；正式環境第一次執行 MANUAL_REQUIRED
 
-- Prisma `DeckBuild`：例會、觸發者、狀態與步驟、開始／結束時間、R2 位置（文字、清單、成品、縮圖）、待確認清單、檢查人回覆。同一場例會同時只允許一個進行中。
-- `POST /api/deck-builds/[id]/callback`：驗證 GitHub OIDC（repo、workflow、ref）後更新步驟，接著觸發下一步。
-- 阿麒寫組裝清單：輸入是本週檔案清單、每頁文字、技能說明；輸出用 schema 驗證，檔案代號只能從清單選，頁碼不能超出頁數。驗證失敗時重寫一次，再失敗就停在「需要人工」。
-- 內容檢查：照技能步驟 6 寫待確認清單。
-- 進度頁 `/deck/[buildId]`：步驟、預計時間（過去幾次的平均，第一次用 5 分鐘）、完成後縮圖、下載、待確認、「確認 OK／要修改」。權限依 PRD-007 Q6。
-- 驗收：在測試資料上跑完整流程，進度頁從排隊到完成都正確。
+- [x] Prisma `DeckBuild`（例會、發起人、檢查人、狀態、失敗的步驟、檔案代號對照、組裝清單、待確認、結果、檢查人回覆）和 `DeckBase`（母版）。同一場例會同時只有一個進行中。
+- [x] 流程（`src/server/deck/builds.ts`）：建立工作 → R2 寫 `job.json` → GitHub 盤點 → 阿麒寫組裝清單 → GitHub 組裝 → 阿麒做內容檢查 → 完成。每一步用 `status` 條件更新，兩個請求不會做同一步。
+- [x] `POST /api/deck-builds/[id]/callback`：驗證 GitHub OIDC（issuer、audience `take-seat-weekly-deck`、repository、`refs/heads/main`、workflow 檔），用 node:crypto 驗 RS256，不加套件。阿麒在這個請求裡寫清單（Claude 的身份聯合登入要有進行中的請求），執行端的 callback 等候時間改成 290 秒。
+- [x] callback 沒到時，進度頁輪詢 `GET /api/deck-builds/[id]` 會去 R2 找 `result-<stage>.json` 接著做；一步超過 30 分鐘標為失敗；阿麒寫到一半停掉超過 6 分鐘標為「需要人看」。
+- [x] 阿麒寫組裝清單：輸入是檔案代號對照（檔名、誰傳、時間、頁數）、母版段落頁碼（母版是阿麒組的就用上次的清單算）、每份檔案的文字（總長上限 17 萬字）和技能。輸出用 JSON schema；網站用和執行端一樣的規則檢查（`src/lib/a-qi/deck-recipe.ts`），不對就附上錯誤重寫一次，再不對就停在「需要人看」。
+- [x] 內容檢查：讀成品的 `output.txt`，照技能步驟 6 寫待確認，和寫清單時發現的缺件合併。
+- [x] 進度頁 `/deck/[buildId]`：步驟、預計時間（最近 5 次的平均，第一次 8 分鐘）、失敗原因與「重試」、下載（檔名 `第24屆YYYYMMDD.pptx`）、每頁縮圖、待確認、頁碼對照、用到的檔案、「確認 OK／要修改」。權限：幹部、發起人、檢查人、在資訊組群組發過言的已綁定會員（PRD-007 Q6）。
+- [x] 阿麒工作室「例會簡報」頁：母版、從群組選成品當母版、最近的組裝。
+- [x] 本機驗證：`pnpm run test:deck-recipe`；本機測試資料庫上三種狀態的進度頁、確認 OK、callback 拒絕偽造 token。阿麒寫清單這一步本機沒有 Claude，沒有跑（盲測結果見 DK-003）。
+- [ ] 擁有者設定（MANUAL_REQUIRED）：GitHub fine-grained token（只給這個 repo 的 Actions: Read and write）存到 Vercel 的 `GITHUB_DECK_TOKEN`。
+- [ ] 正式環境第一次完整跑（ACC-009 6.2、6.4、6.5）。
 
 ## DK-007：LINE 觸發與 @ 檢查人
 
-Status: Not started（等 DK-006）
+Status: Implemented locally（2026-12-10）
 
-- 新工具 `start_weekly_deck`（放進 `weekly_deck` 技能），只有資訊組群組、已綁定的資訊組成員或幹部能用。
-- 回覆用 LINE 的 mention（`textV2`），@ 檢查人；檢查人的 LINE userId 從群組紀錄或 `MemberIdentity` 取得，找不到就只寫名字。
-- 回覆內容：進度連結、預計時間、缺件清單。
-- 完成時不推播；要通知就私訊檢查人（PRD-007 R13）。
+- [x] 工具 `start_weekly_deck`（`src/server/a-qi/deck-tools.ts`），屬於 `weekly_deck` 技能。只在名稱含「資訊」的群組加進工具清單，工具本身再檢查一次；要已綁定姓名。
+- [x] 檔案：群組裡從上週例會當天中午起傳的 pptx、pdf、圖片，已存檔的才用；名稱像「第24屆20261210」的是成品，不當投稿；太大沒存到的列在 notUsed 讓阿麒說明。最多 24 個，代號照傳送順序。
+- [x] 檢查人：訊息裡 @ 的人或說出的名字（用提醒的名字對照），沒說就沿用上次的檢查人。
+- [x] 回覆：阿麒說開始了、用了哪些角色的檔案、缺什麼、大約幾分鐘；伺服器在後面加一則 `textV2` 訊息 @ 檢查人並附進度連結（LIFF，在 LINE 裡自動登入）。都是回覆，不用推播額度。
+- [x] 完成時不推到群組，只私訊檢查人 1 則（PRD-007 R13）。
+- [ ] 正式環境在資訊組群組試一次（ACC-009 §7）。
 
 ## DK-008：定稿與母版
 
-Status: Not started
+Status: Partly implemented（2026-12-10）
 
-- 檢查人確認後，或群組裡上傳了改過的定稿，阿麒把它設成下一週的母版，並存頁碼對照。
-- 第一次手動上傳最近一份定稿當母版。
-- R2 生命週期：投稿保留 4 週，定稿保留 8 週（PRD-007 Q8，待確認）。
+- [x] 檢查人在進度頁按「確認 OK」，成品成為下一週的母版；下一次寫清單時用這次的清單算出母版各段落的頁碼。
+- [x] 幹部可以在阿麒工作室把群組裡傳過的成品設成母版。
+- [x] 第一次手動上傳：`node --env-file=.env scripts/deck-upload-base.mjs <成品.pptx> --event YYYY-MM-DD --write`（超過 200 MB 的成品 LINE 存檔收不下，例如 12/10 的 276 MB）。
+- [ ] R2 生命週期：投稿保留 4 週，定稿保留 8 週（PRD-007 Q8，待確認；要改 bucket 設定，先問擁有者）。
 
 ## 建議的停止點
 

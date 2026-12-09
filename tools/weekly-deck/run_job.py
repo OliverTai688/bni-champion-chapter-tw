@@ -305,7 +305,8 @@ def callback(build_id, stage, ok):
             method="POST",
             headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=30) as response:
+        # The website writes the 組裝清單 inside this request, which takes a minute or two.
+        with urllib.request.urlopen(req, timeout=290) as response:
             log(f"callback: {response.status}")
     except Exception as error:  # the website can still read result-<stage>.json
         status = getattr(error, "code", None)

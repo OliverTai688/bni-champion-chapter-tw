@@ -51,6 +51,8 @@ export interface AgentToolContext {
   proposedNoteIds?: string[];
   /** Set when an unbound person's instruction was recorded: the reply ends with the binding link (PRD-009 R4.3). */
   bindingHint?: boolean;
+  /** Set by start_weekly_deck: the server adds the progress link and the @ of the reviewer (PRD-007 R9). */
+  deckReply?: { link: string; reviewerName: string | null; reviewerLineId: string | null; eventKey: string } | null;
 }
 
 export interface AgentTool extends AgentToolSpec {

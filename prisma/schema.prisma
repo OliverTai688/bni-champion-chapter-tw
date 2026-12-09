@@ -686,6 +686,63 @@ model LineMessage {
   @@index([expiresAt])
 }
 
+// One weekly deck assembly (PRD-007 R8–R13, PLN-010 DK-006). Files live in R2 under deck-builds/<id>/; the
+// assembly runs on GitHub Actions. Leaders and members of the deck group only; never in a public DTO.
+model DeckBuild {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  eventKey         String // the meeting this deck is for, YYYY-MM-DD
+  chatId           String    @db.ObjectId // the LINE group it was started from
+  requestedById    String?   @db.ObjectId
+  requestedByName  String
+  reviewerMemberId String?   @db.ObjectId
+  reviewerName     String?
+  reviewerLineId   String?
+  // queued | inventory | recipe | assemble | review | done | failed | needs_human
+  status           String
+  // The step that failed or is waiting for a person, and what went wrong (codes and counts, no file names in logs).
+  failedStep       String?
+  errors           String[]
+  baseId           String    @db.ObjectId
+  // [{ code, messageId, assetId, key, ext, fileName, senderName, sentAt, bytes }]
+  files            Json
+  // { slides: [[source, pages, note]], pdf_layout } with file codes, as the runner reads it.
+  recipe           Json?
+  // 待確認：what the reviewer should look at (skill step 6).
+  checks           String[]
+  // result-assemble.json: slides, bytes, checkPassed, thumbnails, seconds.
+  result           Json?
+  reviewStatus     String? // ok | changes
+  reviewNote       String?
+  reviewedByName   String?
+  reviewedAt       DateTime?
+  stageStartedAt   DateTime  @default(now())
+  finishedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([eventKey, createdAt])
+  @@index([status])
+}
+
+// The deck the next assembly starts from (PRD-007 R12, DK-008): last week's final, with its page map.
+model DeckBase {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  eventKey    String // the meeting this deck was shown at
+  bucket      String
+  key         String
+  fileName    String
+  bytes       Int?
+  // build | line | upload
+  source      String
+  // The build that made it: its recipe says which page of this deck is which section.
+  buildId     String?  @db.ObjectId
+  isCurrent   Boolean  @default(true)
+  createdBy   String
+  createdAt   DateTime @default(now())
+
+  @@index([isCurrent, createdAt])
+}
+
 // Webhook events already handled, so a redelivered event is not processed twice.
 model LineWebhookReceipt {
   id             String   @id @default(auto()) @map("_id") @db.ObjectId

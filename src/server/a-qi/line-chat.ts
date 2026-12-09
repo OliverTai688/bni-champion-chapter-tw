@@ -15,7 +15,8 @@ import { AI_NOT_CONFIGURED_TEXT, getAgentConfig } from '@/server/agent/config';
 import { dynamicContext, studioSystemPrompt } from '@/server/agent/prompts';
 import { runAgent } from '@/server/agent/run-agent';
 import type { AgentTool, AgentToolContext } from '@/server/agent/tools';
-import { getChatMemberName, pushMessage, replyMessage, text, type ChatKind, type LineMessage } from '@/server/line/messaging';
+import { getChatMemberName, mentionText, pushMessage, replyMessage, text, type ChatKind, type LineMessage } from '@/server/line/messaging';
+import { isDeckGroup } from '@/server/deck/builds';
 import { addedCard, listCard, liffLink } from '@/server/reminders/flex';
 import { chainCard, chainPagePath, upcomingChainCard } from '@/server/a-qi/chain-flex';
 import { chainForDate, upcomingChains } from '@/server/a-qi/talent-chain';
@@ -209,6 +210,17 @@ async function runLineChat(input: {
     if (context.bindingHint) messages.push(text(body));
     withCard = true;
   }
+  // PRD-007 R9: the progress link and the @ of the reviewer come from the server, never from the model.
+  const deck = context.deckReply;
+  if (deck && result.status === 'ok' && !withCard) {
+    const day = deck.eventKey.slice(5).replace('-', '/').replace(/^0/, '').replace('/0', '/');
+    messages = [
+      ...messages.slice(0, 4),
+      deck.reviewerLineId
+        ? mentionText(`{who} ${day} 的簡報組好後請幫忙檢查。進度和預覽：${deck.link}`, deck.reviewerLineId)
+        : text(`${day} 的簡報進度和預覽：${deck.link}${deck.reviewerName ? `\n檢查人：${deck.reviewerName}` : '\n還沒有檢查人，請 @阿麒 說要請誰檢查。'}`),
+    ];
+  }
   try {
     await send(messages.slice(0, 5));
   } catch (error) {
@@ -264,6 +276,7 @@ export async function answerGroupMention(input: {
     '群組成員';
   const remindersOn = chat.remindersEnabled !== false;
   const chainOn = isSkillOn(chat, 'chain');
+  const deckOn = isDeckGroup(chat) && isSkillOn(chat, 'weekly_deck');
   // Reminders have their own line below; the rest of the skills a leader turned off here are named once.
   const off = skillsOffIn(chat).filter((skill) => skill.id !== 'reminders');
   // Background only (owner, 2026-12-05): who is asking and their industry, nothing about their relationships.
@@ -277,7 +290,7 @@ export async function answerGroupMention(input: {
     memberName: member?.displayName ?? null,
     lineUserId: input.lineUserId,
     mentions: input.mentions,
-    tools: lineGroupTools({ bound: Boolean(member), reminders: remindersOn, toolsOff: toolsOffIn(chat) }),
+    tools: lineGroupTools({ bound: Boolean(member), reminders: remindersOn, toolsOff: toolsOffIn(chat), deckGroup: deckOn }),
     context: [
       `這是 LINE 群組「${chat.name ?? '未命名群組'}」，有人 @阿麒。你的回覆會發到群組，群組裡所有人都看得到。`,
       '回覆要像 LINE 訊息：短、分段清楚、純文字。不要寫出請假原因、電話、email 或私人備註。',
@@ -285,6 +298,9 @@ export async function answerGroupMention(input: {
         ? `發問的是分會會員 ${member.displayName}（已綁定${asker?.industry ? `，行業：${asker.industry}` : ''}）。他直接要你記住的長期慣例或群組用途，可以用 propose_memory 記下。`
         : '發問的人沒有綁定會員身分，不能用 propose_memory，也不能建立提醒。他請你提醒時，請他先綁定姓名，或請已綁定的夥伴交代。但他交代的來賓和座位安排照樣用 record_guest、record_seating_note 記下（擁有者決定）。',
       chainOn ? CHAIN_GUIDE : null,
+      deckOn
+        ? '這是資訊組群組。有人說可以開始產生簡報了（或同樣意思），用 start_weekly_deck 開始組裝；有 @ 誰檢查就把 @ 文字填進 reviewer。只是問要交什麼、誰還沒交，就先讀簡報指南和群組紀錄回答，不要開始組裝。'
+        : null,
       member && remindersOn ? REMINDER_GUIDE : null,
       off.length > 0
         ? `幹部在這個群組關掉了這些功能：${off.map((skill) => skill.name).join('、')}。有人要你做這些事時，說這個群組沒有開這項功能，可以請幹部在阿麒工作室的技能頁開啟。`

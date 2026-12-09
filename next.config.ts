@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+const DECK_SKILL = ["./tools/weekly-deck/SKILL.md", "./tools/weekly-deck/references/sections.md"];
+
 const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
@@ -14,7 +16,10 @@ const nextConfig: NextConfig = {
     "/api/cron/a-qi/**": ["./docs/02_architecture-and-rules/seating-playbook.md"],
     "/api/line/webhook": ["./docs/02_architecture-and-rules/seating-playbook.md", "./docs/02_architecture-and-rules/weekly-deck-guide.md"],
     "/console/a-qi": ["./docs/02_architecture-and-rules/seating-playbook.md", "./docs/02_architecture-and-rules/weekly-deck-guide.md"],
-    "/console/a-qi/**": ["./docs/02_architecture-and-rules/seating-playbook.md", "./docs/02_architecture-and-rules/weekly-deck-guide.md"],
+    "/console/a-qi/**": ["./docs/02_architecture-and-rules/seating-playbook.md", "./docs/02_architecture-and-rules/weekly-deck-guide.md", ...DECK_SKILL],
+    // 阿麒 writes the weekly deck's 組裝清單 from the bni-weekly-deck skill (PLN-010 DK-006).
+    "/api/deck-builds/**": DECK_SKILL,
+    "/deck/**": DECK_SKILL,
   },
   // The older pages now live in the chamber toolbox. Every old address keeps
   // working: printed QR codes point at /w/<slug>, which /e/<key> also resolves.

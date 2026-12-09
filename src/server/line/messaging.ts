@@ -35,7 +35,23 @@ export interface LineFlexMessage {
   quickReply?: { items: LineQuickReplyItem[] };
 }
 
-export type LineMessage = LineTextMessage | LineFlexMessage;
+/** Text with an @ mention of one LINE user ({name} in the text is replaced by the mention). */
+export interface LineTextV2Message {
+  type: 'textV2';
+  text: string;
+  substitution: Record<string, { type: 'mention'; mentionee: { type: 'user'; userId: string } }>;
+}
+
+export type LineMessage = LineTextMessage | LineFlexMessage | LineTextV2Message;
+
+/** `template` holds `{who}` once; it becomes an @ of `userId`, which LINE shows with the user's name. */
+export function mentionText(template: string, userId: string): LineTextV2Message {
+  return {
+    type: 'textV2',
+    text: template.slice(0, MAX_TEXT_LENGTH),
+    substitution: { who: { type: 'mention', mentionee: { type: 'user', userId } } },
+  };
+}
 
 /** A LINE API error with its HTTP status (429 = monthly message limit reached). */
 export class LineApiError extends Error {

@@ -17,6 +17,7 @@ const JOB_LABEL: Record<string, string> = {
   studio_reply: '交流區回覆',
   line_reply: 'LINE 回覆',
   check: '連線測試',
+  deck_build: '例會簡報',
 };
 
 const STATUS_LABEL: Record<string, string> = {
