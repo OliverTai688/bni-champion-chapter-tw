@@ -222,16 +222,21 @@ export async function deckBaseCandidates() {
 // Meetings and files
 // ---------------------------------------------------------------------------
 
-/** The meeting this week's deck is for: the next weekly meeting from today (Taipei), else next Thursday. */
+/**
+ * The meeting this week's deck is for: the next weekly meeting (Taipei), else next Thursday. From noon on
+ * a meeting day, today's meeting is over and submissions are for next week's.
+ */
 export async function nextDeckEventKey() {
   const today = taipeiDateKey();
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  const from = hour >= 12 ? addDays(today, 1) : today;
   const session = await prisma.meetingSession.findFirst({
-    where: { weekId: { gte: today }, status: { not: 'archived' } },
+    where: { weekId: { gte: from }, status: { not: 'archived' } },
     orderBy: { weekId: 'asc' },
     select: { weekId: true },
   });
   if (session && /^\d{4}-\d{2}-\d{2}$/.test(session.weekId)) return session.weekId;
-  const date = new Date(`${today}T00:00:00Z`);
+  const date = new Date(`${from}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + ((4 - date.getUTCDay() + 7) % 7));
   return date.toISOString().slice(0, 10);
 }
