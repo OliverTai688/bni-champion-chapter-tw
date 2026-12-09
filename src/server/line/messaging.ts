@@ -177,23 +177,30 @@ export async function getChatMemberName(kind: ChatKind, chatId: string, userId: 
 }
 
 /**
- * Downloads an image, video, audio or file a user sent. Videos and audio may still be
+ * Opens the download of an image, video, audio or file a user sent. Videos and audio may still be
  * transcoding right after the event; the caller retries. Returns null when the content is not ready.
+ * The caller must read `body` to the end or cancel it. `timeoutMs` covers the whole download, so large
+ * files need more than the default.
  */
-export async function getMessageContent(messageId: string, maxBytes: number) {
+export async function openMessageContent(messageId: string, timeoutMs = 30_000) {
   const response = await fetch(`${DATA_API}/message/${encodeURIComponent(messageId)}/content`, {
     headers: authHeader(),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: 'no-store',
   });
-  if (response.status === 202 || response.status === 404) return null;
-  if (!response.ok) throw new Error(`LINE content download failed with ${response.status}`);
-  const declared = Number.parseInt(response.headers.get('content-length') ?? '', 10);
-  if (Number.isFinite(declared) && declared > maxBytes) {
+  if (response.status === 202 || response.status === 404) {
     await response.body?.cancel();
-    return { tooLarge: true as const, size: declared };
+    return null;
   }
-  const body = Buffer.from(await response.arrayBuffer());
-  if (body.byteLength > maxBytes) return { tooLarge: true as const, size: body.byteLength };
-  return { tooLarge: false as const, body, contentType: response.headers.get('content-type') ?? 'application/octet-stream' };
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    throw new Error(`LINE content download failed with ${response.status}`);
+  }
+  const declared = Number.parseInt(response.headers.get('content-length') ?? '', 10);
+  return {
+    body: response.body,
+    /** From Content-Length; null when LINE did not send one. */
+    size: Number.isFinite(declared) ? declared : null,
+    contentType: response.headers.get('content-type') ?? 'application/octet-stream',
+  };
 }
