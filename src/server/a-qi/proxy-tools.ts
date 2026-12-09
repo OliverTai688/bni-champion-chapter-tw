@@ -46,7 +46,7 @@ function involves(entry: ProxyRecordEntry, names: Set<string>, query: string) {
 export const listProxiesTool: AgentTool = {
   name: 'list_proxies',
   description:
-    '查例會的代理人：哪一場、哪位會員請代理、代理人是誰、代理人有沒有到。過去、今天、接下來的例會都查得到。問「明天／下週誰請代理」「某某上次是誰代理」「某某這幾個月請過幾次代理」「某某代理過誰」都用這個。since、until 是 YYYY-MM-DD，給空字串用預設（過去 8 週到接下來 60 天；有給 name 時往前查一年）。name 是會員或代理人的名字（可以只給名字或別名），不限就給空字串。',
+    '查例會的代理人：哪一場、哪位會員請代理、代理人是誰、代理人有沒有到。過去、今天、接下來的例會都查得到，還沒排座位表、甚至還沒建立的未來例會也查得到（會員可以先在網站登記未來幾週的請假和代理）。問「明天／下週誰請代理」「某某上次是誰代理」「某某這幾個月請過幾次代理」「某某代理過誰」都用這個。since、until 是 YYYY-MM-DD，給空字串用預設（過去 8 週到接下來 60 天；有給 name 時往前查一年）。name 是會員或代理人的名字（可以只給名字或別名），不限就給空字串。',
   inputSchema: objectSchema({
     since: { type: 'string', description: '從哪一場開始（含），YYYY-MM-DD；預設給空字串' },
     until: { type: 'string', description: '到哪一場為止（含），YYYY-MM-DD；預設給空字串' },
@@ -86,6 +86,7 @@ export const listProxiesTool: AgentTool = {
       note: [
         'member 是請代理的會員，proxy 是代理人。when：past 已經開過、today 今天、upcoming 還沒開。',
         'entries 是空的場次表示這場沒有代理紀錄；upcoming 的場次之後還可能有人登記。',
+        'created=false 是還沒有人登記請假或代理的未來週四：網站登記時才會建立這天的例會，所以就是「目前沒有人登記代理」，不要說成例會還沒建立所以查不到。canceled=true 是取消的例會。',
         'via=座位表 的是 2026 年 10 月前的舊紀錄，只有座位表標了代理：member 是 null 表示不知道代理誰，proxy 是 null 表示座位表沒寫代理人的名字，不要猜。',
         'arrived=true 是代理人有簽到；false 是登記了但沒有簽到紀錄；null 是沒有紀錄。',
         'pastCountsByMember 只算已經開過和今天的場次。',

@@ -176,6 +176,12 @@ export interface ProxyRecordEvent {
   date: string;
   title: string;
   when: 'past' | 'today' | 'upcoming';
+  /**
+   * False for an upcoming Thursday with no meeting record. Registering 請假／代理 on the site creates the
+   * record (ensureWeeklyEvent), so such a date simply has no registrations yet.
+   */
+  created: boolean;
+  canceled: boolean;
   entries: ProxyRecordEntry[];
 }
 
@@ -190,15 +196,30 @@ const SEAT_MAP_ONLY = '座位表';
  */
 export async function listProxyRecords(range: { since: string; until: string }): Promise<ProxyRecordEvent[]> {
   const today = taipeiDateKey();
-  const sessions = await prisma.meetingSession.findMany({
+  const found = await prisma.meetingSession.findMany({
     where: {
-      status: { notIn: ['archived', 'canceled'] },
+      status: { not: 'archived' },
       date: { gte: new Date(`${range.since}T00:00:00.000Z`), lte: new Date(`${range.until}T00:00:00.000Z`) },
     },
     orderBy: { date: 'asc' },
-    select: { id: true, weekId: true, title: true, date: true },
+    select: { id: true, weekId: true, title: true, date: true, status: true },
   });
-  if (sessions.length === 0) return [];
+  const sessions = found.filter((session) => session.status !== 'canceled');
+  const whenOf = (dateKey: string) => (dateKey < today ? 'past' : dateKey === today ? 'today' : 'upcoming') as ProxyRecordEvent['when'];
+
+  // Upcoming Thursdays nobody registered for yet have no meeting record; list them as having no 代理.
+  const known = new Set(found.map((session) => session.date.toISOString().slice(0, 10)));
+  const notCreated: ProxyRecordEvent[] = thursdaysBetween(range.since > today ? range.since : today, range.until)
+    .filter((dateKey) => !known.has(dateKey))
+    .map((dateKey) => ({ eventKey: dateKey, date: dateKey, title: weeklyTitle(dateKey), when: whenOf(dateKey), created: false, canceled: false, entries: [] }));
+  const canceled: ProxyRecordEvent[] = found
+    .filter((session) => session.status === 'canceled')
+    .map((session) => {
+      const dateKey = session.date.toISOString().slice(0, 10);
+      return { eventKey: session.weekId, date: dateKey, title: session.title, when: whenOf(dateKey), created: true, canceled: true, entries: [] };
+    });
+  const byDate = (a: ProxyRecordEvent, b: ProxyRecordEvent) => a.date.localeCompare(b.date);
+  if (sessions.length === 0) return [...notCreated, ...canceled].sort(byDate);
   const sessionIds = sessions.map((session) => session.id);
 
   const [registrations, seatMaps, roster] = await Promise.all([
@@ -229,7 +250,7 @@ export async function listProxyRecords(range: { since: string; until: string }):
     : [];
   const memberNames = new Set(roster.map((member) => member.displayName.trim()));
 
-  return sessions.map((session) => {
+  const recorded = sessions.map((session): ProxyRecordEvent => {
     const dateKey = session.date.toISOString().slice(0, 10);
     const entries: ProxyRecordEntry[] = [];
     const named = new Set<string>();
@@ -258,8 +279,28 @@ export async function listProxyRecords(range: { since: string; until: string }):
       eventKey: session.weekId,
       date: dateKey,
       title: session.title,
-      when: dateKey < today ? 'past' : dateKey === today ? 'today' : 'upcoming',
+      when: whenOf(dateKey),
+      created: true,
+      canceled: false,
       entries,
     };
   });
+  return [...recorded, ...notCreated, ...canceled].sort(byDate);
+}
+
+/** Thursdays (weekly meeting day) from `since` to `until`, both YYYY-MM-DD and included. */
+function thursdaysBetween(since: string, until: string) {
+  const result: string[] = [];
+  const day = new Date(`${since}T00:00:00.000Z`);
+  day.setUTCDate(day.getUTCDate() + ((4 - day.getUTCDay() + 7) % 7));
+  for (; result.length < 60 && day.toISOString().slice(0, 10) <= until; day.setUTCDate(day.getUTCDate() + 7)) {
+    result.push(day.toISOString().slice(0, 10));
+  }
+  return result;
+}
+
+/** Same title ensureWeeklyEvent gives a new weekly meeting, e.g. 115/12/17 例會. */
+function weeklyTitle(dateKey: string) {
+  const [year, month, day] = dateKey.split('-');
+  return `${Number(year) - 1911}/${month}/${day} 例會`;
 }
