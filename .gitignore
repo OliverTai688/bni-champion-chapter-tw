@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# weekly-seating automatic run: local state (which inputs were built)
+.claude/weekly-seating-state.json

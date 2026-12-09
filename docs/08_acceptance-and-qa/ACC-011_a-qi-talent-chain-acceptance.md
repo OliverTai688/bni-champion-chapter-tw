@@ -65,3 +65,12 @@ Related: PRD-009、ARC-012、PLN-012
 - [x] 6.2 來賓名單：已登記的來賓加上接龍還沒匯入的、同名只列一次、執事對到會員、沒有就「執事未定」、公開時有座位表按鈕（本機資料庫，假資料已刪）。
 - [ ] 6.3 LINE 上打「@阿麒 明天來賓」回卡片，不扣推播額度（用 reply）。MANUAL_REQUIRED。
 - [x] 5.4 `chain-guests.mjs` 在正式站唯讀跑 12/10（3 位）、12/17（1 位，引薦人和執事對到王柏詠），`--out` 的格式就是 `add-guests.mjs` 的格式。
+
+## §8 ❌ 取消列、值日表和英雄榜、週三自動排座位（TC-008）
+
+- [x] 「❌1. 某某/…」不新增來賓；已登記的同名來賓變成不採用。證據：`pnpm run test:talent-chain`。
+- [x] 值日表三種寫法、英雄榜要有日期標題、接龍裡的「婚禮攝影」不算。證據：同上。
+- [x] 正式站唯讀實測 12/10：值日表取資訊組 12/09 11:44 那則（更正後的版本）→ 林子晏、韓政諺、林道元；英雄榜 7 位都對到會員；`watch-inputs.mjs` 回 `build`、沒有待確認的事；12/17 還沒公布，回 null。
+- [x] `ask-confirm.mjs` 乾跑：訊息內容、收件人戴宇星（已綁定 LINE）。
+- [ ] MANUAL_REQUIRED：上線後第一則 `seating_question` 由 reminders cron 送到戴宇星的私訊（看 `ReminderDelivery` 的 `seating-question:` 列和 cron 回應的 `seatingQuestions`）。
+- [ ] MANUAL_REQUIRED：週三排程跑完一次 build，再在群組改一項（例如攝影），下一次排程回 `rebuild` 並更新座位表；先在網站改過座位表的話回 `ask`、不覆蓋。

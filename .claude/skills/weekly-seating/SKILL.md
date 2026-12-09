@@ -19,7 +19,12 @@ Run all scripts from the project root:
 
 ## 1. Collect the inputs
 
-First read 阿麒's talent chain book for the date (read only):
+Start with the watcher (read only), which gathers all four inputs from the groups and the site:
+`node .claude/skills/weekly-seating/scripts/watch-inputs.mjs --week=YYYY-MM-DD`. It prints the guests
+with 執事, website 代理 plus what 阿麒's digest found in the groups, the 值日生／音控／攝影 and 英雄榜
+posted in the groups (latest post wins, names matched to members), and questions it could not settle.
+
+Then read 阿麒's talent chain book for the date (read only):
 `node .claude/skills/weekly-seating/scripts/chain-guests.mjs --week=YYYY-MM-DD`.
 It lists the guests the LINE groups posted (人才接龍, recorded silently by 阿麒,
 PRD-009) with matched referrer and host, 待確認 flags and the date's seating
@@ -37,6 +42,29 @@ From the user's message (ask only for what is missing and cannot be defaulted):
 
 Nicknames: match a short name (子晏, 振綱, 志誠) to the full display name in the
 roster. If two members could match, ask.
+
+## Automatic Wednesday run
+
+A scheduled Claude Code task (owner's decision 2026-12-09) runs this skill on Wednesdays for the next
+day's meeting, without a user message. The owner's standing instruction approves the step 4 writes for
+that one date. Work in the project root of the checkout the task points at, on an up-to-date `main`.
+
+1. `watch-inputs.mjs` (no `--week`: next Thursday). Act on `action`:
+   - `wait`: stop. Say which inputs are `missing`. Do not ask anyone yet.
+   - `none`: stop. Nothing changed since the last build.
+   - `build` / `rebuild`: do steps 1–5 below with the watcher's inputs. A rebuild re-seeds the seat map
+     (step 4.2) and re-runs 4.3–4.5; publishing, gifts and the poll are done once.
+   - `ask`: the inputs changed but someone edited the seat map on the site after the last build. Do not
+     re-seed. Ask what to do (step 3) and list what changed.
+2. After a successful build or rebuild: `watch-inputs.mjs --week=… --mark-built`.
+3. Questions go to 戴宇星 by private LINE message, never to the groups:
+   `ask-confirm.mjs --week=… --file=<scratchpad>/questions.txt`, read the dry run, then `--write`.
+   Ask only what blocks a correct seat map: the watcher's `questions`, a 代理 or 請假 from the groups
+   (`groupNotes`) that the website does not show, a guest without 執事. Short numbered lines. The same
+   text is never sent twice; at most 3 messages per week. His answers come back through the groups
+   (阿麒 records them) or the site, and the next run sees them as changed inputs.
+4. Do not commit or push. Leave the layout file and the report for the owner.
+5. End with a short Chinese summary: action, what was written to production, links, questions sent.
 
 ## 2. Read the current state (read only)
 

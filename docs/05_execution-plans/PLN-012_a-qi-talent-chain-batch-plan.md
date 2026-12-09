@@ -109,6 +109,17 @@ Status: 跨日期 Shipped（5af0695、ffc389c）；網站編輯見下方 commit
 - [x] 網站編輯：接龍頁每位來賓有「編輯」，會員和幹部都能改；存的就是畫面上的值（清空就是空白），接龍文字跟著更新，history 記誰改的（`web`）。改引薦人會清掉引薦人衝突。
 - [x] 群組更新：在群組貼補好的接龍，阿麒照名字合併，空的欄位補上、改過的欄位更新（引薦人不同才要幹部確認）。
 
+## TC-008 ❌ 取消列、值日表和英雄榜、週三自動排座位（擁有者，2026-12-09）
+
+Status: Implemented（本 commit）；自動排座位的排程在擁有者的電腦上（Claude Code 排程工作）
+
+- [x] 接龍一行開頭（編號前後都算）有 ❌ ❎ ✖ ✗ ✘ 🚫：這位來賓不來了。已登記的標成 dismissed（history `cancelled`），沒登記的略過，不再新增成「❌1. 某某」。
+- [x] 正式站修正（擁有者同意）：12/10 的「❌1. 艾麗蓉Eliza」標成 dismissed，留 OperationLog；12/10 剩 3 位，都有執事。
+- [x] `src/lib/a-qi/meeting-roles.ts`（有測試）：從群組訊息讀一場例會的值日生／音控（聲控）／攝影（日期獨立一行、同一行、接龍後面的表格）和英雄榜（要有「12/10英雄榜」這種有日期的標題）。接龍行裡的「婚禮攝影」不算。
+- [x] `meetingRolesFor` 和 `get_seating_context` 的 `postedDuties`、`postedHeroes`：記錄中群組 28 天內，每個職務、英雄榜各取最新一則；名字對會員（別名、暱稱、綁定的 LINE 名稱、發過言的 LINE 名稱），對不到的寫進 openQuestions。
+- [x] 擁有者確認資訊組值日表的 LINE 名稱：Johnson🌾 = 林子晏、Max = 韓政諺、風來のKIRIN… = 林道元。正式站建了這三位的 `MemberIdentity`（LINE userId 取自他們在群組發過的訊息）並補上舊訊息的 memberId，留 OperationLog `line_identity_linked`；`CHAPTER_NICKNAMES` 加 johnson、max。
+- [x] 週三自動排座位：`watch-inputs.mjs`（四項資料齊不齊、上次排完後有沒有變、網站上有沒有人改過座位表）、`ask-confirm.mjs`（要確認的事私訊戴宇星：寫一筆 `seating_question`，由 reminders cron 送出，算進提醒的每月推播上限，同一段話不重送，每週最多 3 則）。流程寫在 weekly-seating 的 SKILL.md「Automatic Wednesday run」。
+
 ## 上線後
 
 - [x] 小樹（蘇冠霖）12/3 交代的兩條新夥伴座位規則，擁有者同意後寫進正式站 `AgentMemory`（scope `seating`，`createdBy` 蘇冠霖（小樹），來源是他 09:45 的更正訊息），2026-12-03。

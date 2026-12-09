@@ -75,6 +75,7 @@ export interface ChainRecordResult {
   updated: number;
   unchanged: number;
   conflicts: number;
+  cancelled: number;
 }
 
 function json(value: unknown) {
@@ -195,6 +196,20 @@ async function recordChain(chain: ParsedChain, source: ChainSource, roster: Rost
   }
   for (const entry of merged.unchanged) touch(guestKey(entry));
 
+  // "❌1. 艾小蓉/…": the poster says this guest is not coming (2026-12-09). Same as update_guest cancel.
+  for (const entry of merged.cancelled) {
+    const current = byKey.get(guestKey(entry));
+    if (!current) continue;
+    await prisma.agentNote.update({
+      where: { id: current.note.id },
+      data: {
+        status: 'dismissed',
+        sourceMessageIds: !source.messageId || current.note.sourceMessageIds.includes(source.messageId) ? undefined : { push: source.messageId },
+        history: json([...history(current.note), { at, by, action: 'updated', changes: ['cancelled'] } satisfies HistoryItem]),
+      },
+    });
+  }
+
   for (const [key, item] of touched) {
     const current = byKey.get(key);
     if (!current) continue;
@@ -223,12 +238,20 @@ async function recordChain(chain: ParsedChain, source: ChainSource, roster: Rost
 
   return {
     eventKey,
-    noteIds: [...new Set(chain.entries.map((entry) => idByKey.get(guestKey(entry))).filter((id): id is string => Boolean(id)))],
+    noteIds: [
+      ...new Set(
+        chain.entries
+          .filter((entry) => !entry.cancelled)
+          .map((entry) => idByKey.get(guestKey(entry)))
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ],
     dateSource: chain.dateSource,
     added: merged.added.length,
     updated: merged.updated.length,
     unchanged: merged.unchanged.length,
     conflicts: merged.conflicts.length,
+    cancelled: merged.cancelled.length,
   };
 }
 

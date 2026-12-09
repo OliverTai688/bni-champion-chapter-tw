@@ -25,6 +25,9 @@ export const CHAPTER_NICKNAMES: Record<string, string> = {
   esmé: '林家均',
   esme: '林家均',
   yin: '蘇子茵',
+  // LINE names in 資訊組's duty posts; the owner confirmed them 2026-12-09.
+  johnson: '林子晏',
+  max: '韓政諺',
 };
 
 /** Words people add after a name: 志誠哥, 孟婷姐, 道元老師. */

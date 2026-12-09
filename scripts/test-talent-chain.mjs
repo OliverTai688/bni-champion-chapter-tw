@@ -13,6 +13,7 @@ import {
   nextMeetingDate,
   parseTalentChains,
 } from '../src/lib/a-qi/talent-chain.ts';
+import { parseDutyPost, parseHeroPost } from '../src/lib/a-qi/meeting-roles.ts';
 
 const TODAY = '2026-12-03'; // a Thursday
 
@@ -495,4 +496,55 @@ test('執事 column: a purpose alone is not a host, a name alone is', () => {
       [null, 'Mecco'],
     ],
   );
+});
+
+// 2026-12-09: "❌1. 艾小蓉Eliza/…（生病改約下一次）" was recorded as a new guest named "❌1. 艾小蓉Eliza".
+test('❌ in front of a line cancels that guest instead of adding one', () => {
+  const before = parseTalentChains(
+    '2026.12.10 人才接龍🔥\n姓名/專業別/引薦人/關係指數/加入意願/尋求合作\n1. 艾小蓉Eliza/身心靈平台/Mecco/1/3/認識BNI\n2.陳小中／木工／志誠／4／2／聽簡報',
+    { today: '2026-12-04' },
+  )[0];
+  const after = parseTalentChains(
+    '2026.12.10 人才接龍🔥\n姓名/專業別/引薦人/關係指數/加入意願/尋求合作\n❌1. 艾小蓉Eliza/身心靈平台/Mecco/1/3/認識BNI （生病改約下一次）\n2.陳小中／木工／志誠／4／2／聽簡報\n3.✖️林小芸/花藝/子宜/2/2/認識BNI',
+    { today: '2026-12-09' },
+  )[0];
+
+  const [eliza, chen, lin] = after.entries;
+  assert.equal(eliza.guestName, '艾小蓉');
+  assert.equal(eliza.englishName, 'Eliza');
+  assert.equal(eliza.number, 1);
+  assert.equal(eliza.cancelled, true);
+  assert.equal(chen.cancelled, undefined);
+  assert.equal(lin.guestName, '林小芸');
+  assert.equal(lin.cancelled, true);
+
+  const merged = mergeChainEntries(before.entries, after.entries);
+  assert.deepEqual(merged.cancelled.map((entry) => entry.guestName), ['艾小蓉']);
+  assert.deepEqual(merged.added, []); // 林小芸 was never recorded: nothing to cancel, nothing to add
+  assert.deepEqual(merged.unchanged.map((entry) => entry.guestName), ['陳小中']);
+});
+
+// Duty roster and 英雄榜 posts (資訊組, 公開討論區), shapes from 2026-12-04 and 12-09 with made-up names.
+test('duty post: date on its own line, one role per line, mentions', () => {
+  const text = '12/10\n值日生 @Johnson🌾 \n音控 @! chris 吳小綱 \n攝影 @風來のＫＩＲＩＮー小尚 \n再麻煩各位唷';
+  assert.deepEqual(parseDutyPost(text, '2026-12-10'), { duty: ['Johnson🌾'], sound: ['! chris 吳小綱'], photo: ['風來のＫＩＲＩＮー小尚'] });
+  assert.equal(parseDutyPost(text, '2026-12-17'), null);
+});
+
+test('duty post: one line, and the table after a chain', () => {
+  assert.deepEqual(parseDutyPost('12/10 值日生 @Amy 聲控 @Max 攝影 @Ken 再麻煩各位唷', '2026-12-10'), { duty: ['Amy'], sound: ['Max'], photo: ['Ken'] });
+  const table = '日期   值日生   音控   攝影\n12/3   子小  振小   政小\n12/10   甲一  乙二   丙三';
+  assert.deepEqual(parseDutyPost(table, '2026-12-10'), { duty: ['甲一'], sound: ['乙二'], photo: ['丙三'] });
+});
+
+test('duty post: a guest working in 婚禮攝影 is not the photographer', () => {
+  assert.equal(parseDutyPost('2026.12.10 人才接龍🔥\n姓名/專業別/引薦人\n1.王小明/婚禮攝影/又帆/3/3/認識BNI', '2026-12-10'), null);
+});
+
+test('英雄榜: dated title, several arrow lines, in order; an undated copy is skipped', () => {
+  const text = '12/10英雄榜\n家小👉宇小👉孟小\n睿小👉建小\n提醒於30秒簡報前\n依順序列隊';
+  assert.deepEqual(parseHeroPost(text, '2026-12-10'), ['家小', '宇小', '孟小', '睿小', '建小']);
+  assert.deepEqual(parseHeroPost('1210英雄榜\n甲一👉乙二', '2026-12-10'), ['甲一', '乙二']);
+  assert.equal(parseHeroPost('家小👉宇小\n享受英雄榜的高光時刻', '2026-12-10'), null);
+  assert.equal(parseHeroPost('12/3英雄榜\n家小👉柏小', '2026-12-10'), null);
 });

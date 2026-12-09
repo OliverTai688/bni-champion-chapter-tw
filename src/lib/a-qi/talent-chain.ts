@@ -32,6 +32,8 @@ export interface ChainEntry {
   host: string | null;
   /** Text in brackets, and values that did not fit their column. */
   notes: string[];
+  /** The line starts with ❌ (or ✖, 🚫…): the guest no longer comes. Never recorded as a guest. */
+  cancelled?: boolean;
 }
 
 export interface ParsedChain {
@@ -81,6 +83,8 @@ const SHORT_DATE = /(?<!\d)(\d{1,2})\s*[./月]\s*(\d{1,2})(?!\d)/;
 const DATE_ONLY =
   /^(?:\d{4}\s*[./\-年]\s*)?\d{1,2}\s*[./\-月]\s*\d{1,2}\s*日?\s*(?:[（(][^（）()]{0,4}[)）])?\s*(?:例會|來賓|人才接龍|來賓接龍|接龍)?\s*[:：]?$/;
 const LEADING_NUMBER = /^\s*(\d{1,2})\s*(?:[.。、，,．)）]|\s)\s*/;
+/** A cross before or after the number marks a guest who is not coming: "❌1. 艾小蓉/…" (2026-12-09). */
+const CANCEL_MARK = /^\s*(?:❌|❎|✖|✗|✘|🚫)\uFE0F?\s*/u;
 const URL = /https?:\/\/\S+/g;
 const PHONE = /(?:\+?886[\s-]?|0)9\d{2}[\s-]?\d{3}[\s-]?\d{3}|\(?0\d{1,2}\)?[\s-]?\d{3,4}[\s-]?\d{4}/g;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
@@ -201,8 +205,16 @@ function assignCells(parts: string[], columns: ChainField[]): Partial<Record<Cha
 function parseEntry(rawLine: string, lineNumber: number, columns: ChainField[]): ChainEntry | null {
   if (/https?:\/\//.test(rawLine)) return null;
   const raw = clean(rawLine);
-  const numbered = raw.match(LEADING_NUMBER);
-  const body = numbered ? raw.slice(numbered[0].length) : raw;
+  let cancelled = false;
+  const uncross = (text: string) => {
+    const mark = text.match(CANCEL_MARK);
+    if (!mark) return text;
+    cancelled = true;
+    return text.slice(mark[0].length);
+  };
+  const start = uncross(raw);
+  const numbered = start.match(LEADING_NUMBER);
+  const body = uncross(numbered ? start.slice(numbered[0].length) : start);
   const parts = body.split(SEPARATOR).map((part) => part.trim());
   if (parts.length < 3) return null;
 
@@ -238,6 +250,7 @@ function parseEntry(rawLine: string, lineNumber: number, columns: ChainField[]):
     purpose,
     host,
     notes,
+    ...(cancelled ? { cancelled: true } : {}),
   };
 }
 
@@ -420,6 +433,8 @@ export interface ChainMerge {
   updated: ChainUpdate[];
   unchanged: ChainEntry[];
   conflicts: ChainConflict[];
+  /** Recorded guests the post marks ❌. A ❌ line for an unknown guest is ignored. */
+  cancelled: ChainEntry[];
 }
 
 function same(a: string | number | null, b: string | number | null) {
@@ -435,7 +450,7 @@ function same(a: string | number | null, b: string | number | null) {
 export function mergeChainEntries(existing: ChainEntry[], incoming: ChainEntry[]): ChainMerge {
   const known = new Map(existing.map((entry) => [guestKey(entry), entry]));
   const seen = new Set<string>();
-  const result: ChainMerge = { added: [], updated: [], unchanged: [], conflicts: [] };
+  const result: ChainMerge = { added: [], updated: [], unchanged: [], conflicts: [], cancelled: [] };
 
   for (const entry of incoming) {
     const key = guestKey(entry);
@@ -445,6 +460,10 @@ export function mergeChainEntries(existing: ChainEntry[], incoming: ChainEntry[]
     }
     seen.add(key);
     const before = known.get(key);
+    if (entry.cancelled) {
+      if (before) result.cancelled.push(before);
+      continue;
+    }
     if (!before) {
       result.added.push(entry);
       continue;

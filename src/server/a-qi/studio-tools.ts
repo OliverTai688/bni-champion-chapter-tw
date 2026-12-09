@@ -25,6 +25,7 @@ import { MEMBER_SELF_TOOLS, myMemberCardTool } from '@/server/a-qi/member-tools'
 import { siteLinksTool } from '@/server/a-qi/site-links';
 import { CHAIN_BUSINESS_TOOLS, CHAIN_RELATIONSHIP_TOOLS } from '@/server/a-qi/chain-knowledge-tools';
 import { chainForDate, seatingNotesFor } from '@/server/a-qi/talent-chain';
+import { meetingRolesFor } from '@/server/a-qi/meeting-roles';
 import { DIGEST_KINDS, DIGEST_KIND_LABEL, digestNotesFor, type DigestKind } from '@/server/a-qi/digest';
 import { A_QI_ADD_FRIEND_URL } from '@/lib/line-client';
 import { formatEventDate, taipeiDateKey } from '@/lib/tbx/labels';
@@ -68,7 +69,7 @@ function addDays(dateKey: string, days: number) {
 const seatingContextTool: AgentTool = {
   name: 'get_seating_context',
   description:
-    '取得一場例會排座位需要的資料：出席、請假、代理、來賓（行業、引薦人、執事）、會員的產業和目標客戶、這場目前的正式座位表，以及上一場例會的座位表（主持團、會員順序、英雄榜的起點）。eventKey 從 list_events 取得。',
+    '取得一場例會排座位需要的資料：出席、請假、代理、來賓（行業、引薦人、執事）、群組公布的值日生／音控／攝影和英雄榜、會員的產業和目標客戶、這場目前的正式座位表，以及上一場例會的座位表（主持團、會員順序、英雄榜的起點）。eventKey 從 list_events 取得。',
   inputSchema: objectSchema({ eventKey: { type: 'string', description: '活動的 eventKey，例如 2026-12-03' } }),
   async run(input) {
     const eventKey = stringField(input, 'eventKey', 40);
@@ -76,7 +77,12 @@ const seatingContextTool: AgentTool = {
     const context = await getSeatingContext(eventKey);
     const previousWeek = context.grid ? null : await previousGridSnapshot(eventKey);
     // PRD-009 R4.5: guests from the groups' 人才接龍 and seating instructions for this date.
-    const [chain, seatingNotes, groupNotes] = await Promise.all([chainForDate(eventKey), seatingNotesFor(eventKey), digestNotesFor(eventKey)]);
+    const [chain, seatingNotes, groupNotes, posted] = await Promise.all([
+      chainForDate(eventKey),
+      seatingNotesFor(eventKey),
+      digestNotesFor(eventKey),
+      meetingRolesFor(eventKey),
+    ]);
     // The playbook is already in the system prompt; leave the rule text and spatial plan out.
     return JSON.stringify({
       event: context.event,
@@ -96,6 +102,12 @@ const seatingContextTool: AgentTool = {
         pending: guest.pending,
       })),
       seatingNotes: seatingNotes.map((note) => ({ text: note.text, by: note.by })),
+      postedDuties: posted.duties,
+      postedHeroes: posted.heroes,
+      postedNote:
+        posted.duties || posted.heroes
+          ? 'postedDuties 是群組公布的這場值日生（duty）、音控（sound）、攝影（photo），每項取最新的一則；座位用 type=duty/sound/photo、name 用 member（會員全名）。postedHeroes 是這場的英雄榜，依序把 member 填進 heroes，有它就不要沿用 previousWeek 的英雄榜。member 是 null 的（多半是 LINE 暱稱）不要猜，照 written 寫進 openQuestions 請幹部確認是誰；seatingNotes 跟它們不同時，以 seatingNotes 為準。'
+          : null,
       // ARC-009 §5.2: what the digest found in the groups about this meeting. Unconfirmed ones go into openQuestions.
       groupNotes,
       groupNotesNote:
