@@ -56,15 +56,19 @@ Status: Implemented locally（2026-12-09，尚未部署）
 
 ## DK-005：技能進 repo 與 workflow
 
-Status: Not started
+Status: Implemented locally（2026-12-09，branch `feat/a-qi-deck-workflow`；GitHub 上還沒跑過）
 
-- 把 `bni-weekly-deck` 的 `scripts/`、`references/`、`SKILL.md` 搬到 repo（例如 `tools/weekly-deck/`），先檢查 `references/` 沒有會員或來賓資料。之後只改 repo 這一份。
-- `.github/workflows/weekly-deck.yml`，`workflow_dispatch`，輸入是組裝工作 id 和階段（`inventory`／`assemble`）：
-  - 安裝 `python3-lxml python3-pil poppler-utils libreoffice-impress fonts-noto-cjk`（或用預先做好的映像）。
-  - 加 fontconfig 對照：微軟正黑體／Microsoft JhengHei／PingFang／華康中黑體 → Noto Sans CJK TC；Calibri → Carlito；Arial／Helvetica → Liberation Sans。
-  - 從 R2 下載、跑腳本、上傳結果、帶 GitHub OIDC token 回報網站。
-  - 紀錄只印步驟、頁數、大小、秒數；不用 Actions artifacts。
-- Secrets：R2 讀寫金鑰。Vercel env：只有 Actions 寫入權限的 fine-grained token（擁有者建立）。
+- [x] 技能搬到 `tools/weekly-deck/`（`SKILL.md`、`scripts/`、`references/`）。檢查過 `references/` 沒有會員或來賓資料；`assemble.py` 說明裡的講者名字換成「講者」。之後只改 repo 這一份。
+- [x] `tools/weekly-deck/run_job.py`：`inventory`（抽每頁文字、頁數、隱藏頁）和 `assemble`（檢查 recipe、組裝、壓縮、結構檢查、成品文字、LibreOffice 預覽、縮圖）。檔案在執行環境裡只用代號（`f1.pptx`），腳本輸出都進 R2 的 `logs/`；Actions 紀錄只印步驟、數量、大小、秒數。
+- [x] recipe 檢查：來源只能是 `base`、本週 pptx 代號或 `pdf:` 加 PDF 代號，頁碼不能超出，用到 PDF 時 `pdf_layout` 要存在；不通過停在 `validate`，錯誤只寫代號和頁數。
+- [x] `.github/workflows/weekly-deck.yml`：`workflow_dispatch`（`build_id`、`stage`），`permissions: contents: read, id-token: write`，同一個 build 不並行，20 分鐘上限，輸入只經環境變數傳給腳本。
+- [x] `tools/weekly-deck/fonts.conf`：微軟正黑體、PingFang、華康中黑體 → Noto Sans CJK TC；Noto Serif HK → Noto Serif CJK TC；Calibri → Carlito；Arial／Helvetica → Liberation Sans。
+- [x] 結束後帶 GitHub OIDC token（audience `take-seat-weekly-deck`）POST 網站的 callback；`DECK_CALLBACK_URL` 沒設定就跳過。網站端驗證在 DK-006。
+- [x] R2 契約寫在 `tools/weekly-deck/README.md`。
+- [x] 本機驗證（Ubuntu 24.04 容器 + SeaweedFS 當 R2）：11/12 的 9 個檔案，inventory 1.3 秒；用盲測的組裝清單（換成代號）assemble 約 2 分鐘，103 頁、115.1 MB、結構檢查通過，成品每頁文字與手寫版相同；錯的代號、超出頁數、`../` 路徑、錯的 build id 都被擋下。Actions 紀錄只有數字。
+- [x] 預覽字型：加了對照後，原本數字疊在單位上的頁面和折行的標題大多正常；仍有少數兩字詞折行。
+- [ ] 擁有者設定（MANUAL_REQUIRED）：repo secrets `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET_NAME`（建議另開只限這個 bucket 的 R2 token）；repo variable `DECK_CALLBACK_URL`；給網站觸發用的 fine-grained token（只開 Actions 寫入）存在 Vercel。
+- [ ] workflow 合併到 main 後，手動觸發一次（ACC-009 5.1、5.2）。GitHub 只讓預設分支上的 workflow 用 workflow_dispatch。
 
 ## DK-006：組裝工作與進度頁
 

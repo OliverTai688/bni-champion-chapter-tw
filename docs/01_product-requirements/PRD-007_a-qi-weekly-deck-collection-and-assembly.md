@@ -91,7 +91,7 @@ AI 留在 Vercel：阿麒已經用 Workload Identity Federation 呼叫 Claude，
 
 ### 7.3 公開 repo 的安全規則
 
-- 執行紀錄只能印步驟和數字（頁數、大小、秒數），不能印投影片文字、人名、檔名。
+- 執行紀錄只能印步驟和數字（頁數、大小、秒數），不能印投影片文字、人名、檔名。檔案在 GitHub 上只用代號（f1、f2…），檔名和傳送者只留在網站資料庫（`tools/weekly-deck/README.md`）。
 - 不用 Actions artifacts 放成品；檔案只在 R2 和執行環境之間傳。
 - R2 金鑰放 GitHub Secrets（只給 `workflow_dispatch` 觸發的 workflow 用，不給 fork 的 PR）。
 - 網站觸發 workflow 用只有 Actions 寫入權限的 fine-grained token（擁有者建立，存在 Vercel）。

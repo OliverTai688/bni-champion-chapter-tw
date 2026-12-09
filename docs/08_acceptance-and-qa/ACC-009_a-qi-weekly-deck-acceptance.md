@@ -30,6 +30,8 @@ Requirements: PRD-007　Plan: PLN-010
 
 ## §5 GitHub Actions（DK-005，部分 MANUAL_REQUIRED）
 
+本機已用 Ubuntu 24.04 容器和 S3 相容伺服器跑過兩個階段（PLN-010 DK-005）；以下要在 GitHub 上做。
+
 - [ ] 5.1 手動觸發 workflow，用一週真實檔案組出成品，結構檢查通過。
 - [ ] 5.2 這次執行的公開紀錄裡沒有投影片文字、人名、檔名；沒有 Actions artifacts。
 - [ ] 5.3 沒帶有效 GitHub OIDC token 的回報被網站拒絕。

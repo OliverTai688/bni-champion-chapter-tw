@@ -1,0 +1,62 @@
+# Weekly deck assembly (PRD-007 §7, PLN-010 DK-005). The website starts this with workflow_dispatch
+# after writing deck-builds/<build_id>/job.json to R2; tools/weekly-deck/README.md has the contract.
+#
+# This repository is public, so this log is public. Files are handled under neutral codes and every
+# tool's output goes to R2; nothing here may print slide text, file names or people's names.
+name: weekly-deck
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: DeckBuild id (24 hex characters)
+        required: true
+        type: string
+      stage:
+        description: inventory reads the files; assemble builds the deck from recipe.json
+        required: true
+        type: choice
+        options: [inventory, assemble]
+
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC token for the callback to the website
+
+concurrency:
+  group: weekly-deck-${{ inputs.build_id }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/weekly-deck
+          persist-credentials: false
+
+      - name: Install tools
+        env:
+          STAGE: ${{ inputs.stage }}
+        run: |
+          packages="python3-lxml python3-pil python3-boto3 poppler-utils"
+          if [ "$STAGE" = "assemble" ]; then
+            packages="$packages libreoffice-impress fonts-noto-cjk fonts-crosextra-carlito fonts-liberation"
+          fi
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $packages > /dev/null
+          mkdir -p ~/.config/fontconfig
+          cp tools/weekly-deck/fonts.conf ~/.config/fontconfig/fonts.conf
+          fc-cache -f > /dev/null
+
+      - name: Run ${{ inputs.stage }}
+        env:
+          BUILD_ID: ${{ inputs.build_id }}
+          STAGE: ${{ inputs.stage }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          DECK_CALLBACK_URL: ${{ vars.DECK_CALLBACK_URL }}
+        run: /usr/bin/python3 tools/weekly-deck/run_job.py "$STAGE"
