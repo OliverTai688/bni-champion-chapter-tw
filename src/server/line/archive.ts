@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { LineChat } from '@prisma/client';
 import { after } from 'next/server';
@@ -10,7 +10,8 @@ import { isSkillOn } from '@/server/a-qi/skills';
 import { findMemberByLine } from '@/server/auth/access';
 import { prisma } from '@/server/db/prisma';
 import { createR2Client, getR2Config } from '@/server/storage/r2-client';
-import { getChatMemberName, getChatSummary, getMessageContent, pushMessage, text, type ChatKind } from '@/server/line/messaging';
+import { uploadStreamToR2 } from '@/server/storage/r2-stream-upload';
+import { getChatMemberName, getChatSummary, openMessageContent, pushMessage, text, type ChatKind } from '@/server/line/messaging';
 
 /**
  * Recording of LINE group messages (PRD-005 R2, ARC-009 §4).
@@ -19,8 +20,14 @@ import { getChatMemberName, getChatSummary, getMessageContent, pushMessage, text
  */
 
 export const ATTACHMENT_TYPES = ['image', 'video', 'audio', 'file'] as const;
-const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+/**
+ * Files up to this size are kept (PLN-010 DK-004: weekly-deck submissions reach 135 MB). They stream
+ * into R2, so the size is not limited by function memory, only by how long the download takes.
+ */
+export const MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024;
 const CONTENT_RETRIES = 3;
+/** One download, start to end. The webhook function runs up to 300 seconds, attachments after the reply. */
+const CONTENT_TIMEOUT_MS = 240_000;
 
 export const RECORDING_NOTICE =
   '📝 我會記錄這個群組的文字、照片和檔案，用來整理例會資訊（例如來賓、請假、代理）。只有分會領導團隊看得到。想刪除自己在群組的訊息，請私訊我「刪除我的群組訊息」。';
@@ -157,16 +164,17 @@ async function storeAttachment(chat: LineChat, rowId: string) {
   const row = await prisma.lineMessage.findUnique({ where: { id: rowId } });
   if (!row || row.deletedAt) return;
 
-  let content: Awaited<ReturnType<typeof getMessageContent>> = null;
+  let content: Awaited<ReturnType<typeof openMessageContent>> = null;
   for (let attempt = 0; attempt < CONTENT_RETRIES && !content; attempt += 1) {
     if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 3000 * attempt));
-    content = await getMessageContent(row.lineMessageId, MAX_ATTACHMENT_BYTES);
+    content = await openMessageContent(row.lineMessageId, CONTENT_TIMEOUT_MS);
   }
   if (!content) {
     await prisma.lineMessage.update({ where: { id: rowId }, data: { attachmentStatus: 'failed' } });
     return;
   }
-  if (content.tooLarge) {
+  if (content.size !== null && content.size > MAX_ATTACHMENT_BYTES) {
+    await content.body.cancel().catch(() => undefined);
     await prisma.lineMessage.update({ where: { id: rowId }, data: { attachmentStatus: 'too_large', fileSize: content.size } });
     return;
   }
@@ -174,9 +182,18 @@ async function storeAttachment(chat: LineChat, rowId: string) {
   const config = getR2Config();
   const month = row.sentAt.toISOString().slice(0, 7);
   const key = `line/${chat.id}/${month}/${row.lineMessageId}.${extensionFor(content.contentType, row.fileName)}`;
-  await createR2Client(config).send(
-    new PutObjectCommand({ Bucket: config.bucketName, Key: key, Body: content.body, ContentType: content.contentType }),
-  );
+  const uploaded = await uploadStreamToR2({
+    client: createR2Client(config),
+    bucket: config.bucketName,
+    key,
+    contentType: content.contentType,
+    body: content.body,
+    maxBytes: MAX_ATTACHMENT_BYTES,
+  });
+  if (!uploaded.stored) {
+    await prisma.lineMessage.update({ where: { id: rowId }, data: { attachmentStatus: 'too_large', fileSize: uploaded.size } });
+    return;
+  }
   const asset = await prisma.asset.upsert({
     where: { bucket_key: { bucket: config.bucketName, key } },
     create: {
@@ -184,11 +201,11 @@ async function storeAttachment(chat: LineChat, rowId: string) {
       bucket: config.bucketName,
       key,
       contentType: content.contentType,
-      byteSize: content.body.byteLength,
+      byteSize: uploaded.size,
       visibility: 'private',
       purpose: 'line_message',
     },
-    update: { contentType: content.contentType, byteSize: content.body.byteLength },
+    update: { contentType: content.contentType, byteSize: uploaded.size },
   });
 
   // The sender may have asked for deletion while the file was downloading.
@@ -199,7 +216,7 @@ async function storeAttachment(chat: LineChat, rowId: string) {
   }
   await prisma.lineMessage.update({
     where: { id: rowId },
-    data: { assetId: asset.id, attachmentStatus: 'stored', fileSize: content.body.byteLength },
+    data: { assetId: asset.id, attachmentStatus: 'stored', fileSize: uploaded.size },
   });
 }
 

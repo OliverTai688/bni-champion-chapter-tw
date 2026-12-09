@@ -6,6 +6,7 @@ import { Card, Empty, PageHeader } from '@/components/tbx/ui';
 import { formatDateTime } from '@/lib/tbx/labels';
 import { GROUP_CATEGORIES, GROUP_CATEGORY_LABEL, getGroup, listGroupMessages } from '@/server/a-qi/groups';
 import { DIGEST_KIND_LABEL, listDigestNotes, type DigestKind } from '@/server/a-qi/digest';
+import { MAX_ATTACHMENT_BYTES } from '@/server/line/archive';
 import { isObjectId } from '@/server/tbx/action';
 import { isLeader } from '@/server/tbx/viewer';
 import {
@@ -39,7 +40,7 @@ const ATTACHMENT_NOTE: Record<string, string> = {
   pending: '下載中',
   failed: '下載失敗',
   not_stored: '沒有保存',
-  too_large: '檔案太大（超過 50MB），沒有保存',
+  too_large: `檔案太大（超過 ${MAX_ATTACHMENT_BYTES / 1024 / 1024}MB），沒有保存`,
 };
 
 function first(value: string | string[] | undefined) {
