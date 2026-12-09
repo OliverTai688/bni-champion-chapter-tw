@@ -6,9 +6,10 @@
 //   賓2 陳福生（油漆，引薦 陳志誠，關係 4 / 意願 2，聽簡報、認識工程組）／ 執事 邱柏瀚（jerry）
 //   賓3 譚百合 Jasmin（阿根廷探戈老師，引薦 梁文齡，關係 3 / 意願 1，想認識圓頭音樂、塔羅柏詠、UV佳琪）／ 執事 黎士銓
 //   艾麗蓉 Eliza 生病改約下一次（接龍打 ❌），不排
-// 引薦人 陳志誠 坐一排2：賓1 正後方、賓2 正前方（同一排長椅）；梁文齡 坐三排1，賓3 正前方
-// 賓3 想認識的 王柏詠 坐二排2（走道對面）；黃佳琪 這週由代理人出席
-// 新夥伴（小樹 12/03 交代）：李茜芸 坐在副導師 黎士銓 旁邊（三排4）；陳建業 坐在 邱柏瀚 旁邊（一排5）
+// 引薦人 陳志誠 坐二排2：賓1 正後方、賓2 正前方（同一排長椅）；梁文齡 坐三排1，賓3 正前方
+// 林家均 固定一排靠前（靠門口那排，戴宇星 12/09 交代，擁有者 12/10 確認），坐賓1 對面
+// 黃佳琪 這週由代理人出席
+// 新夥伴（小樹 12/03 交代）：李茜芸 坐在副導師 黎士銓 旁邊（三排4）；陳建業 坐在導師 邱柏瀚 旁邊（二排5）
 // 新會員 陳軾 坐在導師 王柏詠 正後方；陳平 坐在導師 蘇冠霖 正後方
 // Mina 陳宜均固定 音控正後方（g-2-3）
 // 代理人（網站登記）：黃佳琪（鴨鴨）、黃杰（李瑋豪）
@@ -38,10 +39,10 @@ export const ROSTER_1210: Roster = {
   ],
 
   members: [
-    '戴宇星', '王柏詠', '陳軾', '梁文齡',
-    '李茜芸', '陳宜均', '陳建業', '郭子郁',
+    '林家均', '王柏詠', '陳軾', '梁文齡',
+    '李茜芸', '陳宜均', '郭子郁', '陳建業',
     '王致崴', '馬廷軒', '吳振綱', '張媁淇',
-    '蘇子茵', '邱孟婷', '蘇冠霖', '林家均',
+    '蘇子茵', '邱孟婷', '蘇冠霖', '戴宇星',
     '洪麗卿', '林道元', '陳平', '叢晧日',
     '林育群', '王建豐', '譚旭良', '戴嘉慧',
     '陳俊鳴', '黃嘉琪', '林塏秢', '黃柔涵',
@@ -64,47 +65,47 @@ export const LAYOUT_1210: SeatingLayout = {
   ],
 
   mainGrid: [
-    // 列 0：賓1 / 戴宇星 / 梁文齡(引薦·賓3，賓3 正前方) / 林子晏(值日生)
+    // 列 0：林家均(固定一排靠前，靠門口) / 賓1 / 梁文齡(引薦·賓3，賓3 正前方) / 林子晏(值日生)
     [
-      { id: 'g-0-0', name: '陳躍中', isGuest: true, guestNumber: '賓1' },
-      { id: 'g-0-1', name: '戴宇星', isGuest: false },
+      { id: 'g-0-0', name: '林家均', isGuest: false },
+      { id: 'g-0-1', name: '陳躍中', isGuest: true, guestNumber: '賓1' },
       { id: 'g-0-2', name: '梁文齡', isGuest: false },
       { id: 'g-0-3', name: '林子晏', isGuest: false, isDuty: true },
     ],
-    // 列 1：陳志誠(執·賓1，引薦·賓1、賓2) / 王柏詠(賓3 走道對面) / 賓3 / 韓政諺(音控)
+    // 列 1：王柏詠 / 陳志誠(執·賓1，引薦·賓1、賓2) / 賓3 / 韓政諺(音控)
     [
-      { id: 'g-1-0', name: '陳志誠', isGuest: false, isHost: true, hostFor: '賓1' },
-      { id: 'g-1-1', name: '王柏詠', isGuest: false },
+      { id: 'g-1-0', name: '王柏詠', isGuest: false },
+      { id: 'g-1-1', name: '陳志誠', isGuest: false, isHost: true, hostFor: '賓1' },
       { id: 'g-1-2', name: '譚百合', isGuest: true, guestNumber: '賓3' },
       { id: 'g-1-3', name: '韓政諺', isGuest: false, isSound: true },
     ],
-    // 列 2：賓2(緊鄰引薦人陳志誠) / 陳軾(王柏詠正後方) / 黎士銓(執·賓3) / 陳宜均(Mina 固定，音控正後方)
+    // 列 2：陳軾(王柏詠正後方) / 賓2(緊鄰引薦人陳志誠) / 黎士銓(執·賓3) / 陳宜均(Mina 固定，音控正後方)
     [
-      { id: 'g-2-0', name: '陳福生', isGuest: true, guestNumber: '賓2' },
-      { id: 'g-2-1', name: '陳軾', isGuest: false },
+      { id: 'g-2-0', name: '陳軾', isGuest: false },
+      { id: 'g-2-1', name: '陳福生', isGuest: true, guestNumber: '賓2' },
       { id: 'g-2-2', name: '黎士銓', isGuest: false, isHost: true, hostFor: '賓3' },
       { id: 'g-2-3', name: '陳宜均', isGuest: false },
     ],
-    // 列 3：邱柏瀚(執·賓2) / 郭子郁 / 李茜芸(新夥伴，黎士銓旁邊) / 王致崴
+    // 列 3：郭子郁 / 邱柏瀚(執·賓2) / 李茜芸(新夥伴，黎士銓旁邊) / 王致崴
     [
-      { id: 'g-3-0', name: '邱柏瀚', isGuest: false, isHost: true, hostFor: '賓2' },
-      { id: 'g-3-1', name: '郭子郁', isGuest: false },
+      { id: 'g-3-0', name: '郭子郁', isGuest: false },
+      { id: 'g-3-1', name: '邱柏瀚', isGuest: false, isHost: true, hostFor: '賓2' },
       { id: 'g-3-2', name: '李茜芸', isGuest: false },
       { id: 'g-3-3', name: '王致崴', isGuest: false },
     ],
-    // 列 4：陳建業(新夥伴，邱柏瀚旁邊) / 馬廷軒 / 吳振綱 / 張媁淇
+    // 列 4：馬廷軒 / 陳建業(新會員，導師邱柏瀚旁邊) / 吳振綱 / 張媁淇
     [
-      { id: 'g-4-0', name: '陳建業', isGuest: false },
-      { id: 'g-4-1', name: '馬廷軒', isGuest: false },
+      { id: 'g-4-0', name: '馬廷軒', isGuest: false },
+      { id: 'g-4-1', name: '陳建業', isGuest: false },
       { id: 'g-4-2', name: '吳振綱', isGuest: false },
       { id: 'g-4-3', name: '張媁淇', isGuest: false },
     ],
-    // 列 5：蘇子茵 / 邱孟婷 / 蘇冠霖 / 林家均
+    // 列 5：蘇子茵 / 邱孟婷 / 蘇冠霖 / 戴宇星
     [
       { id: 'g-5-0', name: '蘇子茵', isGuest: false },
       { id: 'g-5-1', name: '邱孟婷', isGuest: false },
       { id: 'g-5-2', name: '蘇冠霖', isGuest: false },
-      { id: 'g-5-3', name: '林家均', isGuest: false },
+      { id: 'g-5-3', name: '戴宇星', isGuest: false },
     ],
     // 列 6：洪麗卿 / 林道元(攝影，中間走道靠後) / 陳平(蘇冠霖正後方) / 叢晧日
     [

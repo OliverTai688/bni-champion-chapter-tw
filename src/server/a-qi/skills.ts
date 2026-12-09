@@ -87,10 +87,11 @@ export const A_QI_SKILLS: readonly AQiSkill[] = [
   {
     id: 'seating',
     name: '座位安排',
-    summary: '讀例會資料、做座位表草稿並檢查規則，記下座位交代和長期座位規則。草稿要幹部採用。',
+    summary: '讀例會資料、做座位表草稿並檢查規則，記下座位交代和長期座位規則（私訊阿麒也能交代）。草稿要幹部採用。',
     trigger: '幹部要排座位、改座位表草稿，或有人交代座位安排、長期座位規則',
     tools: ['get_seating_context', 'get_seat_draft', 'check_seat_draft', 'save_seat_draft', 'record_seating_note'],
-    places: ['group', 'studio'],
+    // LINE 私訊只記座位交代和長期規則（record_seating_note），不做草稿。
+    places: ['group', 'direct', 'studio'],
     control: 'skill',
   },
   {

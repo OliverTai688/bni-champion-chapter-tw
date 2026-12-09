@@ -54,6 +54,30 @@ await withPrisma(async (prisma) => {
     if (!grid.flat().some((s) => s?.isGuest && s.name === p.displayName)) warnings.push(`guest participation ${p.displayName} has no seat`);
   }
 
+  // New members (joined within 31 days of the meeting) sit next to their mentor: same column, adjacent row
+  // (seating-playbook §6, owner 2026-12-10). A mentor at the head table cannot be beside anyone: warn.
+  const spot = new Map();
+  grid.forEach((row, r) => row.forEach((seat, c) => seat && !seat.isGuest && spot.set(seat.name, { r, c })));
+  const nameById = new Map(members.map((m) => [m.id, m.displayName]));
+  const meeting = new Date(`${weekId}T12:00:00+08:00`).getTime();
+  // A standing rule that names the new member may name other partners too (李茜芸: 林道元 主導師 or 黎士銓 副導師).
+  const rules = await prisma.agentMemory.findMany({ where: { scope: 'seating', isActive: true }, select: { text: true } });
+  const partnersFromRules = (name) =>
+    rules.filter((rule) => rule.text.includes(name)).flatMap((rule) => members.map((m) => m.displayName).filter((other) => other !== name && rule.text.includes(other)));
+  for (const m of members) {
+    if (!m.joinedAt || meeting - m.joinedAt.getTime() > 31 * 86_400_000 || meeting < m.joinedAt.getTime()) continue;
+    const mentor = m.mentorId ? nameById.get(m.mentorId) : null;
+    if (!mentor) { warnings.push(`new member ${m.displayName} (joined ${m.joinedAt.toISOString().slice(0, 10)}) has no mentor set`); continue; }
+    const a = spot.get(m.displayName);
+    if (!a) continue;
+    const partners = [...new Set([mentor, ...partnersFromRules(m.displayName)])];
+    const beside = partners.some((name) => {
+      const b = spot.get(name);
+      return b && b.c === a.c && Math.abs(a.r - b.r) === 1;
+    });
+    if (!beside) errors.push(`new member ${m.displayName} at g-${a.r}-${a.c} must sit next to mentor ${partners.join(' or ')}: same column, adjacent row`);
+  }
+
   // Proxies: seats marked 代理 should equal participations with status substitute.
   const proxySeats = new Set(grid.flat().filter((s) => s?.role === '代理').map((s) => s.name));
   const substitutes = new Set(parts.filter((p) => p.status === 'substitute').map((p) => p.displayName));

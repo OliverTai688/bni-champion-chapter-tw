@@ -5,6 +5,7 @@
 //   2. 代理: website registrations + what 阿麒's digest found in the groups (kind=proxy/leave/…)
 //   3. 值日生／音控／攝影 as posted in the groups (資訊組)
 //   4. 英雄榜 as posted in the groups
+// plus the standing seating rules leaders gave 阿麒 and the members in their first month (seat them by their mentor).
 //
 //   node .claude/skills/weekly-seating/scripts/watch-inputs.mjs                 # next Thursday
 //   node .claude/skills/weekly-seating/scripts/watch-inputs.mjs --week=2026-12-10
@@ -146,6 +147,13 @@ await withPrisma(async (prisma) => {
     }
   }
 
+  // Standing seating rules leaders gave 阿麒 (every week), and members in their first month with their mentor.
+  const standingRules = await prisma.agentMemory.findMany({ where: { scope: 'seating', isActive: true }, orderBy: { createdAt: 'asc' }, select: { text: true, createdBy: true } });
+  const meeting = new Date(`${week}T12:00:00+08:00`).getTime();
+  const newMembers = roster
+    .filter((m) => m.joinedAt && meeting >= m.joinedAt.getTime() && meeting - m.joinedAt.getTime() <= 31 * 86_400_000)
+    .map((m) => ({ name: m.displayName, joinedAt: m.joinedAt.toISOString(), mentor: m.mentorId ? nameById.get(m.mentorId) ?? null : null }));
+
   // The current seat map, to tell our build from an edit on the site.
   const seatMap = session
     ? await prisma.seatMap.findFirst({ where: { sessionId: session.id }, orderBy: { version: 'desc' }, select: { version: true, source: true, updatedAt: true } })
@@ -167,6 +175,7 @@ await withPrisma(async (prisma) => {
     for (const name of names) if (!name.member) questions.push(`${roleLabel[role]}「${name.written}」是哪位夥伴？`);
   }
   for (const name of heroes?.names ?? []) if (!name.member) questions.push(`英雄榜的「${name.written}」是哪位夥伴？`);
+  for (const m of newMembers) if (!m.mentor) questions.push(`新會員 ${m.name} 的導師是誰？（入會一個月內要跟導師坐在一起）`);
 
   const inputs = {
     guests: guests.map((g) => [g.name, g.industry, g.referrer, g.host, g.status, g.conflicts]),
@@ -174,6 +183,8 @@ await withPrisma(async (prisma) => {
     absent,
     groupNotes: groupNotes.map((note) => [note.kind, note.summary, note.status]),
     seatingNotes: seatingNotes.map((note) => note.summary),
+    standingRules: standingRules.map((rule) => rule.text),
+    newMembers: newMembers.map((m) => [m.name, m.mentor]),
     duties: Object.fromEntries(Object.entries(duties).map(([role, names]) => [role, names.map((n) => [n.written, n.member])])),
     heroes: heroes?.names.map((n) => [n.written, n.member]) ?? null,
   };
@@ -211,6 +222,8 @@ await withPrisma(async (prisma) => {
         absent,
         groupNotes: groupNotes.map((note) => ({ kind: note.kind, text: note.summary, confirmed: note.status === 'confirmed' })),
         seatingNotes: inputs.seatingNotes,
+        standingRules: standingRules.map((rule) => ({ text: rule.text, by: rule.createdBy })),
+        newMembers,
         duties: { roles: duties, sources: dutySources },
         heroes,
         questions,

@@ -177,6 +177,12 @@ if (!process.env.PART || process.env.PART === '1') {
       assert.ok(names(set).includes('get_site_links'), label);
     }
   });
+  await check('seating notes in groups and private chats, drafts studio only', () => {
+    for (const [label, set] of [['group', lineGroupTools({ bound: false, reminders: false })], ['direct', lineDirectTools()], ['studio', STUDIO_TOOLS]]) {
+      assert.ok(names(set).includes('record_seating_note'), label);
+    }
+    assert.ok(!names(lineDirectTools()).includes('save_seat_draft'), 'draft tool in a private chat');
+  });
   // 認識你: own card in a private chat and 我的 AI only; no phone or e-mail.
   await check('member card: own only, never in a group', async () => {
     for (const [label, set] of [['group', lineGroupTools({ bound: true, reminders: true })], ['studio', STUDIO_TOOLS]]) {

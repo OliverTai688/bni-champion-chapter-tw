@@ -22,7 +22,9 @@ Run all scripts from the project root:
 Start with the watcher (read only), which gathers all four inputs from the groups and the site:
 `node .claude/skills/weekly-seating/scripts/watch-inputs.mjs --week=YYYY-MM-DD`. It prints the guests
 with 執事, website 代理 plus what 阿麒's digest found in the groups, the 值日生／音控／攝影 and 英雄榜
-posted in the groups (latest post wins, names matched to members), and questions it could not settle.
+posted in the groups (latest post wins, names matched to members), the standing seating rules leaders gave
+阿麒 (`standingRules`: follow them every week), members in their first month with their mentor
+(`newMembers`: seat each next to the mentor), and questions it could not settle.
 
 Then read 阿麒's talent chain book for the date (read only):
 `node .claude/skills/weekly-seating/scripts/chain-guests.mjs --week=YYYY-MM-DD`.

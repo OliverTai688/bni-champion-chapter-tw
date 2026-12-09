@@ -553,9 +553,13 @@ export function lineGroupTools(options: { bound: boolean; reminders: boolean; to
   return options.bound ? [...tools, ...REMINDER_TOOLS] : [...tools, listRemindersTool];
 }
 
-/** A private chat with 阿麒: reminders (PRD-008), the member's own 燈號 and card, site links, plus the clock. */
+/**
+ * A private chat with 阿麒: reminders (PRD-008), the member's own 燈號 and card, site links, the clock, and
+ * seating instructions (record_seating_note; a group already lets anyone record them, owner 2026-12-10).
+ */
 export function lineDirectTools() {
-  return [currentTimeTool, siteLinksTool, myMemberCardTool, ...CHAIN_BUSINESS_TOOLS, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS];
+  const seatingNote = CHAIN_TOOLS.filter((tool) => tool.name === 'record_seating_note');
+  return [currentTimeTool, siteLinksTool, myMemberCardTool, ...CHAIN_BUSINESS_TOOLS, ...REMINDER_TOOLS, ...DIRECT_SCORECARD_TOOLS, ...seatingNote];
 }
 
 /** Every tool 阿麒 has anywhere, for the skills page and the SKILL.md export. */
