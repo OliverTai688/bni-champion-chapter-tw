@@ -67,7 +67,7 @@ Status: Implemented locally（2026-12-09，branch `feat/a-qi-deck-workflow`；Gi
 - [x] R2 契約寫在 `tools/weekly-deck/README.md`。
 - [x] 本機驗證（Ubuntu 24.04 容器 + SeaweedFS 當 R2）：11/12 的 9 個檔案，inventory 1.3 秒；用盲測的組裝清單（換成代號）assemble 約 2 分鐘，103 頁、115.1 MB、結構檢查通過，成品每頁文字與手寫版相同；錯的代號、超出頁數、`../` 路徑、錯的 build id 都被擋下。Actions 紀錄只有數字。
 - [x] 預覽字型：加了對照後，原本數字疊在單位上的頁面和折行的標題大多正常；仍有少數兩字詞折行。
-- [ ] 擁有者設定（MANUAL_REQUIRED）：repo secrets `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET_NAME`（建議另開只限這個 bucket 的 R2 token）；repo variable `DECK_CALLBACK_URL`；給網站觸發用的 fine-grained token（只開 Actions 寫入）存在 Vercel。
+- [x] 擁有者設定（2026-12-10）：repo secrets `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET_NAME`（另開的 R2 token「take-seat-weekly-deck (GitHub Actions)」，只能讀寫 bni-yuhsin）；repo variable `DECK_CALLBACK_URL`；網站觸發用的 token 見 DK-006。
 - [ ] workflow 合併到 main 後，手動觸發一次（ACC-009 5.1、5.2）。GitHub 只讓預設分支上的 workflow 用 workflow_dispatch。
 
 ## DK-006：組裝工作與進度頁
@@ -83,7 +83,7 @@ Status: Implemented locally（2026-12-10，分支 `feat/a-qi-deck-build`）；�
 - [x] 進度頁 `/deck/[buildId]`：步驟、預計時間（最近 5 次的平均，第一次 8 分鐘）、失敗原因與「重試」、下載（檔名 `第24屆YYYYMMDD.pptx`）、每頁縮圖、待確認、頁碼對照、用到的檔案、「確認 OK／要修改」。權限：幹部、發起人、檢查人、在資訊組群組發過言的已綁定會員（PRD-007 Q6）。
 - [x] 阿麒工作室「例會簡報」頁：母版、從群組選成品當母版、最近的組裝。
 - [x] 本機驗證：`pnpm run test:deck-recipe`；本機測試資料庫上三種狀態的進度頁、確認 OK、callback 拒絕偽造 token。阿麒寫清單這一步本機沒有 Claude，沒有跑（盲測結果見 DK-003）。
-- [ ] 擁有者設定（MANUAL_REQUIRED）：GitHub fine-grained token（只給這個 repo 的 Actions: Read and write）存到 Vercel 的 `GITHUB_DECK_TOKEN`。
+- [x] 擁有者設定（2026-12-10）：GitHub fine-grained token `take-seat-weekly-deck`（只給這個 repo，Actions: Read and write，2027-12-09 到期，到期前要換）存在 Vercel Production 的 `GITHUB_DECK_TOKEN`（Secret）。
 - [ ] 正式環境第一次完整跑（ACC-009 6.2、6.4、6.5）。
 
 ## DK-007：LINE 觸發與 @ 檢查人
