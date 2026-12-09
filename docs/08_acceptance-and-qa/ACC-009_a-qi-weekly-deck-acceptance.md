@@ -55,5 +55,5 @@ Requirements: PRD-007　Plan: PLN-010
 ## §8 定稿與母版（DK-008）
 
 - [x] 8.1 檢查人在進度頁按「確認 OK」，那份成品成為母版（本機）。
-- [ ] 8.2 MANUAL_REQUIRED：第一次用 `scripts/deck-upload-base.mjs` 上傳 12/10 的成品當母版，12/17 的組裝用它。
+- [ ] 8.2 MANUAL_REQUIRED：第一次用 `scripts/deck-upload-base.mjs` 上傳 12/10 的成品當母版，12/17 的組裝用它。上傳已完成（2026-12-10，119 頁、248,675,509 bytes，R2 物件大小和本機檔案相同，`DeckBase` 是目前的母版）；等 12/17 組裝時確認。
 - [ ] 8.3 幹部在阿麒工作室「例會簡報」頁，可以把群組裡傳過的成品設成母版。
