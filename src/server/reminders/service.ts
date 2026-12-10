@@ -514,3 +514,53 @@ export const REMINDER_MONTHLY_PUSH_CAP = (() => {
 export async function sentThisMonth(now = new Date()) {
   return prisma.reminderDelivery.count({ where: { status: 'sent', createdAt: { gte: monthStart(now) } } });
 }
+
+/**
+ * After a leader teaches 阿麒 a member's LINE name (an alias such as 「春富光電-YI」), open reminders
+ * that were assigned to that name before it matched anyone are pointed at the member, so the next
+ * reminder reaches them privately. Returns how many reminders changed.
+ */
+export async function relinkReminderAssignees(memberId: string): Promise<number> {
+  const member = await prisma.member.findUnique({ where: { id: memberId }, select: { id: true, displayName: true, aliases: true, isActive: true } });
+  if (!member?.isActive) return 0;
+  const names = new Set([member.displayName, ...member.aliases].map(normalizeName).filter(Boolean));
+
+  const open = await prisma.reminder.findMany({ where: { status: { in: [...OPEN_STATUSES] } } });
+  const identity = await prisma.memberIdentity.findFirst({ where: { provider: 'line', memberId }, select: { subject: true } });
+  const lineUserId = identity?.subject ?? null;
+  const reachable = lineUserId ? await isFriend(lineUserId).catch(() => null) : null;
+
+  let changed = 0;
+  for (const reminder of open) {
+    const assignees = readAssignees(reminder.assignees);
+    let touched = false;
+    const next = assignees.map((person) => {
+      if (person.matched || !names.has(normalizeName(person.name))) return person;
+      touched = true;
+      return { name: member.displayName, memberId: member.id, lineUserId, matched: true, reachable };
+    });
+    if (!touched) continue;
+    const stillUnmatched = next.some((person) => !person.matched);
+    await prisma.reminder.update({
+      where: { id: reminder.id },
+      data: {
+        assignees: next as unknown as Prisma.InputJsonValue,
+        assigneeMemberIds: [...new Set([...reminder.assigneeMemberIds, member.id])],
+        needsReview: stillUnmatched ? reminder.needsReview : reminder.needsReview.filter((item) => item !== '有負責人沒對到夥伴'),
+      },
+    });
+    changed += 1;
+  }
+
+  if (changed > 0) {
+    await logOperation({
+      actorRole: 'system',
+      actorName: '阿麒',
+      action: 'reminder_assignees_relinked',
+      targetType: 'Member',
+      targetId: member.id,
+      metadata: { displayName: member.displayName, reminders: changed },
+    });
+  }
+  return changed;
+}

@@ -14,6 +14,7 @@ import {
 import { setMemberMentor } from '@/server/tbx/meeting-roles';
 import { unbindLineAccount } from '@/server/tbx/member-identity';
 import { LOGIN_LINK_TTL_DAYS, issueMemberLoginLink } from '@/server/tbx/member-login';
+import { relinkReminderAssignees } from '@/server/reminders/service';
 import { syncMemberDirectory } from '@/server/tbx/members';
 import { requireLeader } from '@/server/tbx/viewer';
 
@@ -64,7 +65,12 @@ export async function updateMemberAction(_prev: ActionState, formData: FormData)
       });
     }
     revalidateMembers(member.id);
-    return ok(changed.length > 0 ? `已儲存「${member.displayName}」的資料` : '資料沒有變動');
+    // A new alias or name (e.g. a LINE nickname) lets 阿麒 match reminders that were waiting on it.
+    const relinked =
+      changed.includes('aliases') || changed.includes('displayName') ? await relinkReminderAssignees(member.id).catch(() => 0) : 0;
+    if (relinked > 0) revalidatePath('/console/reminders');
+    if (changed.length === 0) return ok('資料沒有變動');
+    return ok(`已儲存「${member.displayName}」的資料${relinked > 0 ? `，並把 ${relinked} 則提醒改由 ${member.displayName} 負責` : ''}`);
   } catch (error) {
     return fail(error);
   }
