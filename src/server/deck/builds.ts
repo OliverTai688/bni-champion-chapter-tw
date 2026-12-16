@@ -401,6 +401,7 @@ interface StageResult {
   slides?: number;
   bytes?: number;
   checkPassed?: boolean;
+  smallBytes?: number;
   thumbnails?: number;
   seconds?: number;
 }
@@ -434,7 +435,14 @@ export async function handleStageResult(buildId: string, stage: DeckStage) {
     data: {
       status: 'review',
       stageStartedAt: new Date(),
-      result: { slides: result.slides ?? 0, bytes: result.bytes ?? 0, checkPassed: Boolean(result.checkPassed), thumbnails: result.thumbnails ?? 0, seconds: result.seconds ?? 0 },
+      result: {
+        slides: result.slides ?? 0,
+        bytes: result.bytes ?? 0,
+        smallBytes: result.smallBytes ?? 0,
+        checkPassed: Boolean(result.checkPassed),
+        thumbnails: result.thumbnails ?? 0,
+        seconds: result.seconds ?? 0,
+      },
     },
   });
   if (claimed.count === 0) return true;
@@ -804,16 +812,49 @@ export async function canSeeDeckBuild(build: Pick<DeckBuild, 'chatId' | 'request
   return Boolean(spoke);
 }
 
+/**
+ * Another version of the finished deck someone added to this build by hand, e.g. with the 1080p original of a
+ * video LINE shrank (scripts/deck-add-version.mjs). Stored as deck-builds/<id>/<file>.
+ */
+export interface DeckExtraVersion {
+  file: string;
+  label: string;
+  detail: string;
+  suffix: string;
+  bytes: number;
+}
+
+export const DECK_EXTRA_FILE = /^output-[a-z0-9-]{1,40}\.pptx$/;
+
+export interface DeckDownload {
+  kind: 'deck' | 'small' | 'extra';
+  label: string;
+  detail: string;
+  bytes: number;
+  url: string;
+}
+
 export async function deckDownloads(build: DeckBuild) {
-  const result = build.result as { thumbnails?: number } | null;
+  const result = build.result as { thumbnails?: number; bytes?: number; smallBytes?: number; extras?: DeckExtraVersion[] } | null;
   const count = Math.min(result?.thumbnails ?? 0, 300);
   // pdftoppm pads page numbers to the width of the page count: p-1 … p-9, p-01 … p-99, p-001 ….
   const digits = String(result?.thumbnails ?? 0).length;
-  const [deck, thumbnails] = await Promise.all([
-    presign(`${prefix(build.id)}output.pptx`, finishedDeckName(build.eventKey)),
+  const name = finishedDeckName(build.eventKey).replace(/\.pptx$/, '');
+  const extras = (result?.extras ?? []).filter((extra) => DECK_EXTRA_FILE.test(extra.file));
+  const [deck, small, extraUrls, thumbnails] = await Promise.all([
+    presign(`${prefix(build.id)}output.pptx`, `${name}.pptx`),
+    result?.smallBytes ? presign(`${prefix(build.id)}output-small.pptx`, `${name}_壓縮.pptx`) : Promise.resolve(null),
+    Promise.all(extras.map((extra) => presign(`${prefix(build.id)}${extra.file}`, `${name}_${extra.suffix}.pptx`))),
     Promise.all(Array.from({ length: count }, (_, index) => presign(`${prefix(build.id)}preview/p-${String(index + 1).padStart(digits, '0')}.jpg`))),
   ]);
-  return { deck, thumbnails };
+  const versions: DeckDownload[] = [
+    { kind: 'deck', label: '組裝完成', detail: '原畫質，上台播放用這份', bytes: result?.bytes ?? 0, url: deck },
+  ];
+  if (small && result?.smallBytes) {
+    versions.push({ kind: 'small', label: '檔案大小優化', detail: '圖片縮到 1920 px、影片轉 720p，內容和頁數不變，適合手機下載、傳 LINE', bytes: result.smallBytes, url: small });
+  }
+  extras.forEach((extra, index) => versions.push({ kind: 'extra', label: extra.label, detail: extra.detail, bytes: extra.bytes, url: extraUrls[index] }));
+  return { deck, versions, thumbnails };
 }
 
 /** The reviewer's answer. OK makes this deck next week's base (DK-008). */

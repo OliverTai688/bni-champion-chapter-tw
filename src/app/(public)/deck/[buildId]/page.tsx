@@ -197,16 +197,26 @@ export default async function DeckBuildPage({ params }: { params: Params }) {
 
       {done && downloads ? (
         <section className="tb-card flex flex-col gap-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm">
-              {result?.slides ?? 0} 頁，{megabytes(result?.bytes)}
-              {result?.checkPassed ? '，結構檢查通過' : ''}
-            </p>
-            <a href={downloads.deck} className="tb-btn no-underline">
-              <Download className="size-4" aria-hidden />
-              下載簡報
-            </a>
-          </div>
+          <p className="text-sm">
+            {result?.slides ?? 0} 頁{result?.checkPassed ? '，結構檢查通過' : ''}
+          </p>
+          <ul className="flex flex-col gap-2">
+            {downloads.versions.map((version) => (
+              <li key={version.url} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-tb-line p-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="font-bold">
+                    {version.label}
+                    <span className="ml-2 text-sm font-normal text-tb-muted">{megabytes(version.bytes)}</span>
+                  </span>
+                  <span className="text-xs text-tb-muted">{version.detail}</span>
+                </div>
+                <a href={version.url} className={version.kind === 'deck' ? 'tb-btn no-underline' : 'tb-btn tb-btn-outline no-underline'}>
+                  <Download className="size-4" aria-hidden />
+                  下載
+                </a>
+              </li>
+            ))}
+          </ul>
           <p className="text-xs text-tb-muted">預覽用 LibreOffice 轉圖，字型和換行可能和 PowerPoint 不同，以 PowerPoint 為準。早鳥照要當天換。</p>
         </section>
       ) : null}
