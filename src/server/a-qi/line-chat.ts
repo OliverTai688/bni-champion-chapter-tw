@@ -30,6 +30,12 @@ import type { MentionRef } from '@/server/reminders/service';
  */
 
 const HISTORY_POSTS = 20;
+/**
+ * Only the last few days of a LINE chat are read back (2026-12-16). A group may not call 阿麒 for a week, and
+ * its last exchange then read like the previous message: 阿麒 apologised for last week's link and repeated
+ * last week's status. Older facts are looked up with the tools instead.
+ */
+const HISTORY_DAYS = 3;
 /** LINE reply tokens only work shortly after the event; after this, the answer is pushed instead. */
 const REPLY_WINDOW_MS = 50_000;
 const LINE_TEXT_LIMIT = 4900;
@@ -116,7 +122,11 @@ async function runLineChat(input: {
     },
   });
   const history = (
-    await prisma.agentPost.findMany({ where: { threadKey }, orderBy: { createdAt: 'desc' }, take: HISTORY_POSTS })
+    await prisma.agentPost.findMany({
+      where: { threadKey, createdAt: { gte: new Date(Date.now() - HISTORY_DAYS * 86_400_000) } },
+      orderBy: { createdAt: 'desc' },
+      take: HISTORY_POSTS,
+    })
   ).reverse();
 
   const context: AgentToolContext = {

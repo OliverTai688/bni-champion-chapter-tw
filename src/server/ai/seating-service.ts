@@ -89,23 +89,48 @@ async function loadEvent(eventKey: string) {
 export async function listAiEvents() {
   const events = await listEvents();
   const ids = events.map((event) => event.id);
-  const [grids, plans] = await Promise.all([
-    prisma.seatMap.findMany({ where: { sessionId: { in: ids } }, select: { sessionId: true, version: true } }),
+  const [grids, plans, drafts] = await Promise.all([
+    prisma.seatMap.findMany({ where: { sessionId: { in: ids } }, select: { sessionId: true, version: true, updatedAt: true } }),
     prisma.eventSeatPlan.findMany({ where: { sessionId: { in: ids } }, select: { sessionId: true } }),
+    prisma.agentDraft.findMany({
+      where: { sessionId: { in: ids }, kind: 'seat_map' },
+      orderBy: { version: 'desc' },
+      select: { sessionId: true, version: true, status: true, adoptedBy: true, adoptedAt: true, createdAt: true },
+    }),
   ]);
-  const gridVersion = new Map<string, number>();
-  for (const grid of grids) gridVersion.set(grid.sessionId, Math.max(gridVersion.get(grid.sessionId) ?? 0, grid.version));
+  const latestGrid = new Map<string, { version: number; updatedAt: Date }>();
+  for (const grid of grids) {
+    const known = latestGrid.get(grid.sessionId);
+    if (!known || grid.version > known.version) latestGrid.set(grid.sessionId, { version: grid.version, updatedAt: grid.updatedAt });
+  }
   const planIds = new Set(plans.map((plan) => plan.sessionId));
-  return events.map((event) => ({
-    eventKey: event.weekId,
-    date: event.date.toISOString().slice(0, 10),
-    title: event.title,
-    eventType: event.eventType ?? 'weekly_meeting',
-    status: event.status,
-    publicStatus: event.publicStatus,
-    gridSeatMap: gridVersion.has(event.id) ? { version: gridVersion.get(event.id) } : null,
-    seatPlan: planIds.has(event.id),
-  }));
+  // Newest first, so the first draft seen for a session is its latest.
+  const latestDraft = new Map<string, (typeof drafts)[number]>();
+  for (const draft of drafts) if (draft.sessionId && !latestDraft.has(draft.sessionId)) latestDraft.set(draft.sessionId, draft);
+  return events.map((event) => {
+    const grid = latestGrid.get(event.id);
+    const draft = latestDraft.get(event.id);
+    return {
+      eventKey: event.weekId,
+      date: event.date.toISOString().slice(0, 10),
+      title: event.title,
+      eventType: event.eventType ?? 'weekly_meeting',
+      status: event.status,
+      publicStatus: event.publicStatus,
+      gridSeatMap: grid ? { version: grid.version, updatedAt: grid.updatedAt.toISOString() } : null,
+      seatPlan: planIds.has(event.id),
+      // 阿麒's latest seat map draft; status is draft | adopted | discarded | superseded.
+      seatDraft: draft
+        ? {
+            version: draft.version,
+            status: draft.status,
+            createdAt: draft.createdAt.toISOString(),
+            adoptedBy: draft.adoptedBy ?? null,
+            adoptedAt: draft.adoptedAt?.toISOString() ?? null,
+          }
+        : null,
+    };
+  });
 }
 
 /** Everything an assistant needs to arrange seats for one event. No phone numbers or e-mail. */

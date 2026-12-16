@@ -30,7 +30,7 @@ import { chainForDate, seatingNotesFor } from '@/server/a-qi/talent-chain';
 import { meetingRolesFor } from '@/server/a-qi/meeting-roles';
 import { DIGEST_KINDS, DIGEST_KIND_LABEL, digestNotesFor, type DigestKind } from '@/server/a-qi/digest';
 import { A_QI_ADD_FRIEND_URL } from '@/lib/line-client';
-import { formatEventDate, taipeiDateKey } from '@/lib/tbx/labels';
+import { formatDateTime, formatEventDate, taipeiDateKey } from '@/lib/tbx/labels';
 
 /**
  * The `studio` tool set (ARC-009 §7.1): read-only tools, `propose_memory` and the seat draft tools.
@@ -49,7 +49,8 @@ function stringField(input: unknown, key: string, max = 200) {
 
 const listEventsTool: AgentTool = {
   name: 'list_events',
-  description: '列出最近和接下來的活動（例會），包含 eventKey、日期、標題、是否已有座位表。',
+  description:
+    '列出最近和接下來的活動（例會），包含 eventKey、日期、標題，以及座位表現在的狀態（seating：有沒有正式座位表、阿麒的草稿排到第幾版、採用了沒）。有人問座位表排好沒，以這裡查到的為準，不要照以前的對話回答。',
   inputSchema: objectSchema(),
   async run() {
     const today = taipeiDateKey();
@@ -57,10 +58,28 @@ const listEventsTool: AgentTool = {
     const recent = events
       .filter((event) => event.date >= addDays(today, -14))
       .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(0, 12);
+      .slice(0, 12)
+      // adoptedBy stays out: this tool also answers in groups where non-leaders ask.
+      .map(({ seatDraft, ...event }) => ({ ...event, seating: seatingStatus(event.gridSeatMap, seatDraft) }));
     return JSON.stringify({ today, events: recent });
   },
 };
+
+const DRAFT_STATUS: Record<string, string> = { draft: '待幹部採用', adopted: '已採用', discarded: '已捨棄', superseded: '已被新版取代' };
+
+/** One plain line, so a seat map that exists is never read as "not arranged yet" (2026-12-16). */
+function seatingStatus(
+  grid: { version: number; updatedAt: string } | null,
+  draft: { version: number; status: string; createdAt: string; adoptedAt: string | null } | null,
+) {
+  const parts: string[] = [];
+  parts.push(grid ? `已有正式座位表（第 ${grid.version} 版，${formatDateTime(grid.updatedAt)} 更新）` : '還沒有正式座位表');
+  if (draft) {
+    const when = draft.status === 'adopted' && draft.adoptedAt ? `${formatDateTime(draft.adoptedAt)} 採用` : `${formatDateTime(draft.createdAt)} 做的`;
+    parts.push(`阿麒的座位草稿最新是第 ${draft.version} 版，${DRAFT_STATUS[draft.status] ?? draft.status}（${when}）`);
+  } else parts.push('阿麒還沒做座位草稿');
+  return parts.join('；');
+}
 
 function addDays(dateKey: string, days: number) {
   const date = new Date(`${dateKey}T00:00:00Z`);
