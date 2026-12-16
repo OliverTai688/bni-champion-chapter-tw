@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
+import { ChainGroupChip, ChainGroupLegend } from '@/components/tbx/chain-group';
 import { PlanView } from '@/components/tbx/plan/plan-view';
 import { ROLE_STYLE, buildRoleLegend, type MeetingRole } from '@/lib/tbx/roles';
 import type { SeatPlanViewData } from '@/server/tbx/seat-plan';
@@ -54,6 +55,7 @@ export function PlanWithRoles({
           顯示會議角色
         </label>
       ) : null}
+      <ChainGroupLegend groups={data.chainGroups} />
       <PlanView data={data} highlightParticipationId={highlightParticipationId} showNames={showNames} showRoles={showRoles} />
       {showRoles && showLegend ? <RoleLegend seats={data.seats} /> : null}
     </div>
@@ -113,7 +115,10 @@ export function SeatFinder({ data, initialQuery = '' }: { data: SeatPlanViewData
       <div aria-live="polite">
         {found ? (
           <div className="tb-banner tb-banner-ok">
-            <span className="min-w-0 flex-1 text-sm font-semibold">{found.substituteName ?? found.name} 的座位</span>
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-semibold">
+              {found.substituteName ?? found.name} 的座位
+              {found.chainGroup && !found.substituteName ? <ChainGroupChip code={found.chainGroup} /> : null}
+            </span>
             <span className="tb-num text-[28px] font-bold leading-none text-tb-gold">{found.label}</span>
           </div>
         ) : matches.length > 1 ? (
@@ -140,6 +145,7 @@ export function SeatFinder({ data, initialQuery = '' }: { data: SeatPlanViewData
           顯示會議角色
         </label>
       ) : null}
+      <ChainGroupLegend groups={data.chainGroups} />
       <PlanView data={data} highlightParticipationId={found?.participationId ?? null} showNames showRoles={showRoles} />
     </div>
   );

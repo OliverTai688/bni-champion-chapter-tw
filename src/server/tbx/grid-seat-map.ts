@@ -3,7 +3,7 @@ import 'server-only';
 import type { Participation } from '@prisma/client';
 import { prisma } from '@/server/db/prisma';
 import type { ParticipationStatusKey } from '@/lib/tbx/labels';
-import { getCurrentChains } from '@/server/chains/store';
+import { getMemberChainGroups, type ChainGroupLabel } from '@/server/chains/store';
 import { findLatestSeatsBySessionId } from '@/server/repositories/seating-workspace-repository';
 
 export type GridSeatTag = 'host_team' | 'sound' | 'duty' | 'guest' | 'host' | 'member' | 'proxy' | 'empty';
@@ -27,10 +27,7 @@ export interface GridSeat {
   chainGroups: string[];
 }
 
-export interface GridChainGroup {
-  code: string;
-  name: string;
-}
+export type GridChainGroup = ChainGroupLabel;
 
 export interface GridSeatView {
   weekId: string;
@@ -62,19 +59,11 @@ export async function getGridSeatView(weekId: string, sessionId: string): Promis
   const [seatMap, rows, chains] = await Promise.all([
     findLatestSeatsBySessionId(sessionId).catch(() => null),
     prisma.participation.findMany({ where: { sessionId } }) as Promise<Participation[]>,
-    getCurrentChains().catch(() => null),
+    getMemberChainGroups(),
   ]);
   if (!seatMap) return null;
 
-  // Each member's own 大組 from their business card on the 產業鏈 page (2026-12-16). Deriving it from the
-  // sub-chains was wrong: chain leaders are not in a sub-chain's member list, and people in sub-chains of two
-  // groups still belong to one. Only the letter and the group names leave here: the snapshot also holds
-  // relationships that are leaders-only.
-  const groupByName = new Map<string, string>();
-  for (const card of chains?.data.cards ?? []) {
-    const group = card.group.trim().slice(0, 1).toUpperCase();
-    if (/^[A-Z]$/.test(group) && card.name.trim()) groupByName.set(card.name.trim(), group);
-  }
+  const { groupByName } = chains;
 
   const byMemberId = new Map<string, Participation>();
   const memberByName = new Map<string, Participation>();
@@ -136,9 +125,7 @@ export async function getGridSeatView(weekId: string, sessionId: string): Promis
   const columns = Math.max(4, ...main.map((seat) => (seat.col ?? 0) + 1));
 
   const shown = new Set([...top, ...main].flatMap((seat) => seat.chainGroups));
-  const chainGroups = (chains?.data.groups ?? [])
-    .filter((group) => shown.has(group.code))
-    .map((group) => ({ code: group.code, name: group.name }));
+  const chainGroups = chains.groups.filter((group) => shown.has(group.code));
 
   return { weekId, version: seatMap.version, updatedAt: seatMap.updatedAt, columns, top, main, chainGroups };
 }

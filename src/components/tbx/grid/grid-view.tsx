@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { STATUS_LABEL } from '@/lib/tbx/labels';
 import type { GridSeat, GridSeatView } from '@/server/tbx/grid-seat-map';
 import { cn } from '@/lib/utils';
+import { ChainGroupChip, ChainGroupLegend } from '@/components/tbx/chain-group';
 
 type Tone = 'ok' | 'late' | 'sub' | 'subPending' | 'away' | 'none';
 
@@ -29,17 +30,6 @@ const BADGE_CLASS: Partial<Record<GridSeat['tag'], string>> = {
   proxy: 'tb-chip-substitute',
   host_team: 'tb-chip-gold',
 };
-
-/** Same colours as the printed seat map's chain tags (seating-print.tsx). */
-const CHAIN_COLOR: Record<string, string> = { A: '#ef4444', B: '#f59e0b', C: '#10b981', D: '#0ea5e9' };
-
-function ChainChip({ code }: { code: string }) {
-  return (
-    <span className="rounded px-1 text-[10px] font-bold leading-4 text-white" style={{ background: CHAIN_COLOR[code] ?? '#6b7280' }}>
-      {code}組
-    </span>
-  );
-}
 
 function statusText(seat: GridSeat) {
   if (!seat.status) return null;
@@ -79,7 +69,7 @@ function Tile({ seat, highlight, showStatus }: { seat: GridSeat; highlight: bool
       {seat.chainGroups.length > 0 ? (
         <span className="flex flex-wrap gap-1">
           {seat.chainGroups.map((code) => (
-            <ChainChip key={code} code={code} />
+            <ChainGroupChip key={code} code={code} />
           ))}
         </span>
       ) : null}
@@ -104,17 +94,7 @@ export function GridView({
   return (
     <div className="flex flex-col gap-2">
       {/* Outside the sideways scroll, so the legend wraps on phones. */}
-      {data.chainGroups.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-tb-muted">
-          <span>產業鏈</span>
-          {data.chainGroups.map((group) => (
-            <span key={group.code} className="flex items-center gap-1">
-              <ChainChip code={group.code} />
-              {group.name}
-            </span>
-          ))}
-        </div>
-      ) : null}
+      <ChainGroupLegend groups={data.chainGroups} />
       <div className="-mx-1 overflow-x-auto px-1 pb-1">
         <div className="flex min-w-fit flex-col gap-3">
           {data.top.length > 0 ? (

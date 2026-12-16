@@ -146,3 +146,25 @@ export async function chainMembership(): Promise<Map<string, string[]> | null> {
   }
   return byName;
 }
+
+export interface ChainGroupLabel {
+  code: string;
+  name: string;
+}
+
+/**
+ * Each member's own 大組 (A–D) from their business card on the current 產業鏈 page, for seat maps
+ * (2026-12-16). Not derived from the sub-chains: their member lists leave out the chain leader, and a
+ * member in sub-chains of two groups still belongs to one. Only letters and group names: safe for
+ * public pages, unlike the rest of the snapshot.
+ */
+export const getMemberChainGroups = cache(async () => {
+  const current = await getCurrentChains().catch(() => null);
+  const groupByName = new Map<string, string>();
+  for (const card of current?.data.cards ?? []) {
+    const group = (card.group ?? '').trim().slice(0, 1).toUpperCase();
+    if (/^[A-Z]$/.test(group) && card.name.trim()) groupByName.set(card.name.trim(), group);
+  }
+  const groups: ChainGroupLabel[] = (current?.data.groups ?? []).map((group) => ({ code: group.code, name: group.name }));
+  return { groupByName, groups };
+});
