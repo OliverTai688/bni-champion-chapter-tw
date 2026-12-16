@@ -25,7 +25,7 @@ export function isActiveStatus(status: string) {
 
 export interface DeckInventory {
   base: { kind: 'pptx'; slides: number; hidden: number[] };
-  files: Record<string, { kind: 'pptx'; slides: number; hidden: number[] } | { kind: 'pdf'; pages: number } | { kind: 'image' } | { kind: 'other' }>;
+  files: Record<string, { kind: 'pptx'; slides: number; hidden: number[] } | { kind: 'pdf'; pages: number } | { kind: 'image' } | { kind: 'video' } | { kind: 'other' }>;
 }
 
 export type RecipeRow = [string, string, string];
@@ -61,6 +61,8 @@ export function pagesOf(spec: string, total: number) {
 
 function sourcePages(source: string, inventory: DeckInventory) {
   if (source === 'base') return { kind: 'pptx' as const, total: inventory.base.slides };
+  // A video is one slide of its own; its page spec is "1".
+  if (source.startsWith('video:')) return inventory.files[source.slice(6)]?.kind === 'video' ? { kind: 'video' as const, total: 1 } : null;
   if (source.startsWith('pdf:')) {
     const entry = inventory.files[source.slice(4)];
     return entry?.kind === 'pdf' ? { kind: 'pdf' as const, total: entry.pages } : null;
@@ -78,7 +80,7 @@ export function validateRecipe(recipe: DeckRecipe, inventory: DeckInventory) {
     const [source, spec] = row;
     const found = sourcePages(source, inventory);
     if (!found) {
-      errors.push(`第 ${index + 1} 列：${JSON.stringify(source)} 不是母版、本週的 pptx 或 pdf:代號`);
+      errors.push(`第 ${index + 1} 列：${JSON.stringify(source)} 不是母版、本週的 pptx、pdf:代號或 video:代號`);
     } else if (!checkRange(spec, found.total)) {
       errors.push(`第 ${index + 1} 列：${source} 只有 ${found.total} 頁，${JSON.stringify(spec)} 不對`);
     } else if (found.kind === 'pdf') {

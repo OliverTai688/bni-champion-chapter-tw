@@ -299,7 +299,7 @@ export async function answerGroupMention(input: {
         : '發問的人沒有綁定會員身分，不能用 propose_memory，也不能建立提醒。他請你提醒時，請他先綁定姓名，或請已綁定的夥伴交代。但他交代的來賓和座位安排照樣用 record_guest、record_seating_note 記下（擁有者決定）。',
       chainOn ? CHAIN_GUIDE : null,
       deckOn
-        ? '這是資訊組群組。有人說可以開始產生簡報了（或同樣意思），用 start_weekly_deck 開始組裝；有 @ 誰檢查就把 @ 文字填進 reviewer。這週流程和平常不同（例如換封面、插入簡報、改放影片）時，把群組交代的整理進 instructions；組裝能換頁、插頁、調順序，不能改字、放影片或做新頁。問誰交了什麼、缺什麼、能不能開始組時，每次都先用 list_weekly_deck_files 查（和組裝用同一套規則，從上一場例會日中午起算），不要只讀今天的訊息，也不要沿用前面的回答；這種問題不要開始組裝。'
+        ? '這是資訊組群組。有人說可以開始產生簡報了（或同樣意思），用 start_weekly_deck 開始組裝；有 @ 誰檢查就把 @ 文字填進 reviewer。這週流程和平常不同（例如換封面、插入簡報、改放影片）時，把群組交代的整理進 instructions；組裝能換頁、插頁、調順序，也能把群組裡的影片放成一頁，不能改字或做新頁。已經組過、有人要補影片或改流程時，再用 start_weekly_deck 產生新的一版，instructions 要包含上一版的流程。問誰交了什麼、缺什麼、能不能開始組時，每次都先用 list_weekly_deck_files 查（和組裝用同一套規則，從上一場例會日中午起算），不要只讀今天的訊息，也不要沿用前面的回答；這種問題不要開始組裝。'
         : null,
       member && remindersOn ? REMINDER_GUIDE : null,
       off.length > 0

@@ -38,7 +38,8 @@ SCRIPTS = os.path.join(HERE, "scripts")
 BUILD_ID_RE = re.compile(r"^[a-f0-9]{24}$")
 CODE_RE = re.compile(r"^f[0-9]{1,3}$")
 RANGE_RE = re.compile(r"^(all|[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*)$")
-KIND_BY_EXT = {"pptx": "pptx", "pdf": "pdf", "jpg": "image", "jpeg": "image", "png": "image", "webp": "image"}
+KIND_BY_EXT = {"pptx": "pptx", "pdf": "pdf", "jpg": "image", "jpeg": "image", "png": "image", "webp": "image",
+               "mp4": "video", "m4v": "video", "mov": "video"}
 PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 CALLBACK_AUDIENCE = "take-seat-weekly-deck"
 STAGES = ("inventory", "assemble")
@@ -163,7 +164,7 @@ def stage_inventory(store, work, timings):
         if os.path.exists(out):
             store.put(f"inventory/{code}.txt", out, "text/plain; charset=utf-8")
     store.put_json("inventory.json", inventory)
-    counts = {kind: sum(1 for e in inventory["files"].values() if e["kind"] == kind) for kind in ("pptx", "pdf", "image", "other")}
+    counts = {kind: sum(1 for e in inventory["files"].values() if e["kind"] == kind) for kind in ("pptx", "pdf", "image", "video", "other")}
     log(f"inventory: base {inventory['base']['slides']} slides; files " + ", ".join(f"{k} {v}" for k, v in counts.items()))
     return {"files": len(files), "baseSlides": inventory["base"]["slides"]}
 
@@ -187,16 +188,25 @@ def validate_recipe(recipe, inventory):
     pptx = {"base": inventory["base"]["slides"]}
     pptx.update({c: e["slides"] for c, e in inventory["files"].items() if e["kind"] == "pptx"})
     pdfs = {c: e["pages"] for c, e in inventory["files"].items() if e["kind"] == "pdf"}
+    videos = {c for c, e in inventory["files"].items() if e["kind"] == "video"}
     slides = recipe.get("slides")
     if not isinstance(slides, list) or not slides:
-        return ["recipe.json：slides 是空的"], set(), set()
-    used_decks, used_pdfs = set(), set()
+        return ["recipe.json：slides 是空的"], set(), set(), set()
+    used_decks, used_pdfs, used_videos = set(), set(), set()
     for index, row in enumerate(slides, 1):
         if not isinstance(row, list) or len(row) < 2:
             errors.append(f"第 {index} 列：格式要是 [來源, 頁碼, 備註]")
             continue
         source, spec = row[0], row[1]
-        if isinstance(source, str) and source.startswith("pdf:"):
+        if isinstance(source, str) and source.startswith("video:"):
+            code = source[6:]
+            if code not in videos:
+                errors.append(f"第 {index} 列：{source} 不是本週的影片")
+            elif spec not in ("1", "all"):
+                errors.append(f"第 {index} 列：影片自成一頁，頁碼要寫 \"1\"")
+            else:
+                used_videos.add(code)
+        elif isinstance(source, str) and source.startswith("pdf:"):
             code = source[4:]
             if code not in pdfs:
                 errors.append(f"第 {index} 列：{source} 不是本週的 PDF")
@@ -216,20 +226,20 @@ def validate_recipe(recipe, inventory):
         if not (isinstance(layout, list) and len(layout) == 2 and layout[0] in pptx and isinstance(layout[1], int)
                 and 1 <= layout[1] <= pptx[layout[0]]):
             errors.append("pdf_layout 要是 [來源, 頁碼]，指向存在的一頁")
-    return errors, used_decks, used_pdfs
+    return errors, used_decks, used_pdfs, used_videos
 
 
 def stage_assemble(store, work, timings):
     base, files = read_job(store)
     inventory = store.get_json("inventory.json")
     recipe = store.get_json("recipe.json")
-    errors, used_decks, used_pdfs = validate_recipe(recipe, inventory)
+    errors, used_decks, used_pdfs, used_videos = validate_recipe(recipe, inventory)
     if errors:
         raise StepFailed("validate", errors)
 
     started = time.time()
     store.get(base["key"], local_path(work, "base", "pptx"))
-    for code in used_decks | used_pdfs:
+    for code in used_decks | used_pdfs | used_videos:
         store.get(files[code]["key"], local_path(work, code, files[code]["ext"]))
     timings["download"] = round(time.time() - started, 1)
 
@@ -243,7 +253,8 @@ def stage_assemble(store, work, timings):
         "output": output,
         "decks": {code: local_path(work, code, files[code]["ext"]) for code in sorted(used_decks)},
         "pdfs": {code: local_path(work, code, files[code]["ext"]) for code in sorted(used_pdfs)},
-        "pdf_layout": recipe.get("pdf_layout", ["base", 1]),
+        "videos": {code: local_path(work, code, files[code]["ext"]) for code in sorted(used_videos)},
+        "pdf_layout": recipe.get("pdf_layout") or ["base", 1],
         "slides": [[row[0], row[1]] for row in recipe["slides"]],
     }
     recipe_path = os.path.join(work, "recipe.local.json")
