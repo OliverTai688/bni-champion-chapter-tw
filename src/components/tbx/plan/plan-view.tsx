@@ -5,6 +5,7 @@ import { STATUS_LABEL } from '@/lib/tbx/labels';
 import { SEAT_RADIUS, bodyHalfSize, deriveSeats, type PlanObject } from '@/lib/tbx/plan';
 import { ROLE_STYLE, roleSummary, type MeetingRole } from '@/lib/tbx/roles';
 import { cn } from '@/lib/utils';
+import { chainGroupColor } from '@/components/tbx/chain-group';
 import type { SeatPlanViewData, SeatPlanViewSeat } from '@/server/tbx/seat-plan';
 
 /** Space around the room inside the viewBox, in metres. */
@@ -41,6 +42,8 @@ export interface CanvasSeat {
   ring?: boolean;
   /** Meeting roles of the person on the seat; drawn as small tags when the canvas has `showRoles`. */
   roles?: MeetingRole[];
+  /** 產業鏈大組 (A–D) of the person on the seat; drawn as a coloured tag on the top-right corner. */
+  chainGroup?: string | null;
 }
 
 /** Most role tags drawn on one seat; a person with more gets a "+" tag. */
@@ -398,6 +401,20 @@ export function PlanCanvas({
     );
   }
 
+  // The 產業鏈 group sits on the top-right corner, opposite the role tags.
+  function chainTag(seat: CanvasSeat, right: number, top: number, tagH: number) {
+    if (compact || !seat.chainGroup) return null;
+    const tagW = tagH * 1.05;
+    return (
+      <g aria-hidden="true">
+        <rect x={right - tagW} y={top} width={tagW} height={tagH} rx={tagH * 0.28} fill={chainGroupColor(seat.chainGroup)} />
+        <text x={right - tagW / 2} y={top + tagH / 2} fontSize={tagH * 0.74} textAnchor="middle" dominantBaseline="central" fill="#fff" fontWeight={800}>
+          {seat.chainGroup}
+        </text>
+      </g>
+    );
+  }
+
   const seatNodes = seats.map((seat) => {
     const tone = TONE_STYLE[seat.tone];
     const showName = inline && seat.name;
@@ -446,6 +463,7 @@ export function PlanCanvas({
             />
           ) : null}
           {roleTags(seat, -pillW / 2, -pillH / 2 - pillH * 0.46, pillH * 0.62)}
+          {chainTag(seat, pillW / 2, -pillH / 2 - pillH * 0.46, pillH * 0.62)}
         </>
       );
     } else {
@@ -464,6 +482,7 @@ export function PlanCanvas({
             <circle r={dotR + 0.1} fill="none" stroke="var(--tb-gold)" strokeWidth={3} vectorEffect="non-scaling-stroke" />
           ) : null}
           {roleTags(seat, -dotR, -dotR - dotR * 0.7, dotR * 0.9)}
+          {chainTag(seat, dotR + dotR * 0.9, -dotR - dotR * 0.7, dotR * 0.9)}
         </>
       );
     }
@@ -537,7 +556,7 @@ function seatTitle(seat: SeatPlanViewSeat, showNames: boolean) {
   } else {
     state = STATUS_LABEL[seat.status];
   }
-  const roles = seat.roles.length ? `，${roleSummary(seat.roles)}` : '';
+  const roles = `${seat.roles.length ? `，${roleSummary(seat.roles)}` : ''}${seat.chainGroup ? `，產業鏈${seat.chainGroup}組` : ''}`;
   return showNames && seat.name ? `${seat.label} ${seat.name}（${state}${roles}）` : `${seat.label}（${state}${roles}）`;
 }
 
@@ -574,6 +593,7 @@ export function PlanView({
     title: seatTitle(seat, showNames),
     ring: Boolean(highlightParticipationId) && seat.participationId === highlightParticipationId,
     roles: seat.roles,
+    chainGroup: seat.chainGroup,
   }));
 
   return (

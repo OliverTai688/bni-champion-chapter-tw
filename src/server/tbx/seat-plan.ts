@@ -5,6 +5,7 @@ import { prisma } from '@/server/db/prisma';
 import type { ParticipationStatusKey } from '@/lib/tbx/labels';
 import { deriveSeats, readPlanObjects, type PlanObject } from '@/lib/tbx/plan';
 import type { MeetingRole } from '@/lib/tbx/roles';
+import { getMemberChainGroups, type ChainGroupLabel } from '@/server/chains/store';
 import { getMeetingRoles } from '@/server/tbx/meeting-roles';
 
 export interface SeatPlanViewSeat {
@@ -19,7 +20,8 @@ export interface SeatPlanViewSeat {
   substituteName: string | null;
   substituteArrived: boolean;
   /** Meeting roles of whoever sits here (主席, 值日, 導師…). Empty for an empty seat. */
-  roles: MeetingRole[];
+  roles: MeetingRole[];  /** The member's 產業鏈大組 (A–D) from the 產業鏈 page. Null for guests, substitutes and members without a card. */
+  chainGroup: string | null;
 }
 
 export interface SeatPlanViewData {
@@ -28,6 +30,8 @@ export interface SeatPlanViewData {
   heightM: number;
   objects: PlanObject[];
   seats: SeatPlanViewSeat[];
+  /** The 產業鏈 groups that appear on this plan, for the legend. */
+  chainGroups: ChainGroupLabel[];
 }
 
 /** `{ [seatId]: participationId }` */
@@ -100,6 +104,7 @@ export async function getSeatPlanView(sessionId: string): Promise<SeatPlanViewDa
     : [];
   const byId = new Map(rows.map((row) => [row.id, row]));
   const rolesById = seated.length ? await getMeetingRoles(sessionId) : new Map<string, MeetingRole[]>();
+  const chains = await getMemberChainGroups();
 
   const seats: SeatPlanViewSeat[] = deriveSeats(plan.objects).map((seat) => {
     const participationId = plan.assignments[seat.seatId];
@@ -116,8 +121,11 @@ export async function getSeatPlanView(sessionId: string): Promise<SeatPlanViewDa
       substituteName: row?.status === 'substitute' ? row.substituteName : null,
       substituteArrived: row?.status === 'substitute' && Boolean(row.substituteArrivedAt),
       roles: row ? rolesById.get(row.id) ?? [] : [],
+      // Whoever sits in for a substitute is someone else, so the member's group would be wrong there.
+      chainGroup: row && row.kind === 'member' && row.status !== 'substitute' ? chains.groupByName.get(row.displayName.trim()) ?? null : null,
     };
   });
+  const shown = new Set(seats.map((seat) => seat.chainGroup).filter(Boolean));
 
   return {
     venueName: plan.venueName,
@@ -125,6 +133,7 @@ export async function getSeatPlanView(sessionId: string): Promise<SeatPlanViewDa
     heightM: plan.heightM,
     objects: plan.objects,
     seats,
+    chainGroups: chains.groups.filter((group) => shown.has(group.code)),
   };
 }
 
