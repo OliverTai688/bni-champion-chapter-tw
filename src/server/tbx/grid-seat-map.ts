@@ -23,7 +23,7 @@ export interface GridSeat {
   status: ParticipationStatusKey | null;
   substituteName: string | null;
   substituteArrived: boolean;
-  /** 產業鏈大組 (A–D) from the current 產業鏈 page; a member in chains of two groups gets both. */
+  /** The member's 產業鏈大組 (A–D) from their business card on the current 產業鏈 page; empty if they have none. */
   chainGroups: string[];
 }
 
@@ -66,15 +66,14 @@ export async function getGridSeatView(weekId: string, sessionId: string): Promis
   ]);
   if (!seatMap) return null;
 
-  // Only group letters and group names leave here: the snapshot also holds relationships that are leaders-only.
-  const groupsByName = new Map<string, Set<string>>();
-  for (const sub of chains?.data.subs ?? []) {
-    const group = (sub.group || sub.code).slice(0, 1).toUpperCase();
-    if (!/^[A-Z]$/.test(group)) continue;
-    for (const member of sub.members) {
-      const key = member.trim();
-      if (key) groupsByName.set(key, (groupsByName.get(key) ?? new Set()).add(group));
-    }
+  // Each member's own 大組 from their business card on the 產業鏈 page (2026-12-16). Deriving it from the
+  // sub-chains was wrong: chain leaders are not in a sub-chain's member list, and people in sub-chains of two
+  // groups still belong to one. Only the letter and the group names leave here: the snapshot also holds
+  // relationships that are leaders-only.
+  const groupByName = new Map<string, string>();
+  for (const card of chains?.data.cards ?? []) {
+    const group = card.group.trim().slice(0, 1).toUpperCase();
+    if (/^[A-Z]$/.test(group) && card.name.trim()) groupByName.set(card.name.trim(), group);
   }
 
   const byMemberId = new Map<string, Participation>();
@@ -128,7 +127,7 @@ export async function getGridSeatView(weekId: string, sessionId: string): Promis
       status,
       substituteName: status === 'substitute' ? participation?.substituteName ?? null : null,
       substituteArrived: status === 'substitute' && Boolean(participation?.substituteArrivedAt),
-      chainGroups: name && tag !== 'guest' && tag !== 'proxy' ? [...(groupsByName.get(name) ?? [])].sort() : [],
+      chainGroups: name && tag !== 'guest' && tag !== 'proxy' && groupByName.has(name) ? [groupByName.get(name)!] : [],
     };
   };
 
