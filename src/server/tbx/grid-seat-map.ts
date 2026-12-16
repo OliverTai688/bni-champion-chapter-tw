@@ -3,6 +3,7 @@ import 'server-only';
 import type { Participation } from '@prisma/client';
 import { prisma } from '@/server/db/prisma';
 import type { ParticipationStatusKey } from '@/lib/tbx/labels';
+import { getCurrentChains } from '@/server/chains/store';
 import { findLatestSeatsBySessionId } from '@/server/repositories/seating-workspace-repository';
 
 export type GridSeatTag = 'host_team' | 'sound' | 'duty' | 'guest' | 'host' | 'member' | 'proxy' | 'empty';
@@ -22,6 +23,13 @@ export interface GridSeat {
   status: ParticipationStatusKey | null;
   substituteName: string | null;
   substituteArrived: boolean;
+  /** 產業鏈大組 (A–D) from the current 產業鏈 page; a member in chains of two groups gets both. */
+  chainGroups: string[];
+}
+
+export interface GridChainGroup {
+  code: string;
+  name: string;
 }
 
 export interface GridSeatView {
@@ -31,6 +39,8 @@ export interface GridSeatView {
   columns: number;
   top: GridSeat[];
   main: GridSeat[];
+  /** The 產業鏈 groups that appear on this seat map, for the legend. */
+  chainGroups: GridChainGroup[];
 }
 
 const TAGS = new Set<GridSeatTag>(['host_team', 'sound', 'duty', 'guest', 'host', 'member', 'proxy', 'empty']);
@@ -49,11 +59,23 @@ function readMeta(value: unknown): Record<string, unknown> {
  * returned, so the result is safe for public pages.
  */
 export async function getGridSeatView(weekId: string, sessionId: string): Promise<GridSeatView | null> {
-  const [seatMap, rows] = await Promise.all([
+  const [seatMap, rows, chains] = await Promise.all([
     findLatestSeatsBySessionId(sessionId).catch(() => null),
     prisma.participation.findMany({ where: { sessionId } }) as Promise<Participation[]>,
+    getCurrentChains().catch(() => null),
   ]);
   if (!seatMap) return null;
+
+  // Only group letters and group names leave here: the snapshot also holds relationships that are leaders-only.
+  const groupsByName = new Map<string, Set<string>>();
+  for (const sub of chains?.data.subs ?? []) {
+    const group = (sub.group || sub.code).slice(0, 1).toUpperCase();
+    if (!/^[A-Z]$/.test(group)) continue;
+    for (const member of sub.members) {
+      const key = member.trim();
+      if (key) groupsByName.set(key, (groupsByName.get(key) ?? new Set()).add(group));
+    }
+  }
 
   const byMemberId = new Map<string, Participation>();
   const memberByName = new Map<string, Participation>();
@@ -106,6 +128,7 @@ export async function getGridSeatView(weekId: string, sessionId: string): Promis
       status,
       substituteName: status === 'substitute' ? participation?.substituteName ?? null : null,
       substituteArrived: status === 'substitute' && Boolean(participation?.substituteArrivedAt),
+      chainGroups: name && tag !== 'guest' && tag !== 'proxy' ? [...(groupsByName.get(name) ?? [])].sort() : [],
     };
   };
 
@@ -113,5 +136,10 @@ export async function getGridSeatView(weekId: string, sessionId: string): Promis
   const main = seatMap.seats.filter((seat) => seat.zone !== 'top').sort((a, b) => a.position - b.position).map(toSeat);
   const columns = Math.max(4, ...main.map((seat) => (seat.col ?? 0) + 1));
 
-  return { weekId, version: seatMap.version, updatedAt: seatMap.updatedAt, columns, top, main };
+  const shown = new Set([...top, ...main].flatMap((seat) => seat.chainGroups));
+  const chainGroups = (chains?.data.groups ?? [])
+    .filter((group) => shown.has(group.code))
+    .map((group) => ({ code: group.code, name: group.name }));
+
+  return { weekId, version: seatMap.version, updatedAt: seatMap.updatedAt, columns, top, main, chainGroups };
 }

@@ -97,7 +97,11 @@ export default async function PublicEventPage({
               {query ? (
                 <p className={gridFound ? 'tb-form-ok' : 'tb-form-error'}>
                   {gridFound
-                    ? `${gridFound.substituteName ?? gridFound.name} 的座位：${gridFound.zone === 'top' ? gridFound.badge ?? '主持團' : gridFound.label}`
+                    ? `${gridFound.substituteName ?? gridFound.name} 的座位：${gridFound.zone === 'top' ? gridFound.badge ?? '主持團' : gridFound.label}${
+                        !gridFound.substituteName && gridFound.chainGroups.length > 0
+                          ? `・產業鏈 ${gridFound.chainGroups.map((code) => `${code}組`).join('、')}`
+                          : ''
+                      }`
                     : `座位表上找不到「${query}」。請確認姓名，或詢問報到台。`}
                 </p>
               ) : null}
