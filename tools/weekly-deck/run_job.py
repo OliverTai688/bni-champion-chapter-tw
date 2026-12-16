@@ -12,6 +12,7 @@ R2 layout, under deck-builds/<buildId>/ (README.md has the full contract):
   inventory.json    stage inventory: kind, slide or page count and hidden slides per file
   recipe.json       written by 阿麒 between the stages: slides by code, as in the skill's 組裝清單
   output.pptx, output.txt, preview/p-NNN.jpg, logs/*.txt
+  output-small.pptx  smaller copy for downloading (shrink.py), only when it is at least 10% smaller
   result-<stage>.json  ok, step that failed, counts and timings
 
 The repository is public and so are its Actions logs. Files are saved under their codes
@@ -285,12 +286,24 @@ def stage_assemble(store, work, timings):
         run("preview_pdf", ["soffice", "--headless", "--convert-to", "pdf", "--outdir", preview, output], os.path.join(logs, "soffice.txt"), timings)
         run("thumbnails", ["pdftoppm", "-jpeg", "-r", "40", os.path.join(preview, "output.pdf"), os.path.join(preview, "p")],
             os.path.join(logs, "pdftoppm.txt"), timings)
+        # 檔案大小優化版（shrink.py）：失敗或沒有變小就不提供，不影響成品
+        small = os.path.join(out_dir, "output-small.pptx")
+        try:
+            run("shrink", ["python3", os.path.join(SCRIPTS, "shrink.py"), output, small], os.path.join(logs, "shrink.txt"), timings)
+        except StepFailed:
+            pass
+        if os.path.exists(small) and os.path.getsize(small) >= os.path.getsize(output) * 0.9:
+            os.remove(small)
     finally:
         for path in glob.glob(os.path.join(logs, "*.txt")):
             store.put(f"logs/{os.path.basename(path)}", path, "text/plain; charset=utf-8")
 
     started = time.time()
     store.put("output.pptx", output, PPTX_TYPE)
+    small_bytes = 0
+    if os.path.exists(small):
+        store.put("output-small.pptx", small, PPTX_TYPE)
+        small_bytes = os.path.getsize(small)
     store.put("output.txt", os.path.join(out_dir, "output.txt"), "text/plain; charset=utf-8")
     thumbs = sorted(glob.glob(os.path.join(preview, "p-*.jpg")))
     for path in thumbs:
@@ -298,10 +311,11 @@ def stage_assemble(store, work, timings):
     timings["upload"] = round(time.time() - started, 1)
 
     size = os.path.getsize(output)
-    log(f"assemble: {summary['slides']} slides, {size / 1e6:.1f} MB, structure check {'passed' if check_passed else 'FAILED'}, {len(thumbs)} thumbnails")
+    log(f"assemble: {summary['slides']} slides, {size / 1e6:.1f} MB (smaller copy {small_bytes / 1e6:.1f} MB), "
+        f"structure check {'passed' if check_passed else 'FAILED'}, {len(thumbs)} thumbnails")
     if not check_passed:
         raise StepFailed("check")
-    return {"slides": summary["slides"], "bytes": size, "checkPassed": check_passed, "thumbnails": len(thumbs)}
+    return {"slides": summary["slides"], "bytes": size, "smallBytes": small_bytes, "checkPassed": check_passed, "thumbnails": len(thumbs)}
 
 
 def callback(build_id, stage, ok):
