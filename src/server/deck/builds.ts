@@ -312,6 +312,8 @@ export async function startDeckBuild(input: {
   requestedById: string | null;
   requestedByName: string;
   reviewer: { memberId: string | null; name: string; lineUserId: string | null } | null;
+  /** This week's running order or changes the group asked for; the recipe follows it before the usual order. */
+  instructions?: string | null;
 }): Promise<StartDeckResult> {
   const base = await currentDeckBase();
   if (!base) return { kind: 'no_base' };
@@ -334,6 +336,7 @@ export async function startDeckBuild(input: {
       failedStep: null,
       errors: [],
       baseId: base.id,
+      instructions: input.instructions?.trim().slice(0, 3000) || null,
       files: files as unknown as Prisma.InputJsonValue,
       recipe: undefined,
       checks: [],
@@ -545,6 +548,8 @@ const RECIPE_SYSTEM = `你是阿麒，在幫 BNI 長冠軍分會的資訊組組�
 - 來源只能用 "base"（母版＝上週成品）、本週 pptx 的代號（f1、f2…）或 "pdf:代號"。不能寫檔名或路徑。
 - 頁碼只能在那份檔案的頁數內；隱藏頁（HIDDEN）和重複頁不要放。
 - 依 18 個會議段落的順序排；每一列的 note 寫段落編號和名稱。
+- 有「本週特別流程」時，照它排：它說換掉、插入、刪掉或調順序的地方優先於 18 段的順序，沒提到的段落照平常。插入別份檔案的某幾頁就用那份的代號和頁碼。
+- 組裝只能搬整頁，不能改頁面上的文字，也不能放影片或圖片檔。特別流程要改字（例如秒數、標題）、放影片或做新頁時，留一頁最接近的原頁當位置，並在 checks 寫清楚「第幾段要手動改成什麼／放哪支影片」。
 - 同一個角色交了好幾版時，用最後交的那一版（看傳送時間和檔名的「更新」）。
 - 某個角色這週沒交：沿用母版那一段，並在 checks 寫「某某段沿用母版，請確認」。
 - 主講者只有 PDF：用 "pdf:代號"，pdfLayout 指向母版一張普通內容頁；沒有用到 PDF 時 pdfLayout 給 {"source": "", "page": 0}。
@@ -619,8 +624,11 @@ async function writeRecipeAndAssemble(buildId: string) {
     `這週例會：${build.eventKey}。母版是 ${base.eventKey} 的成品（${inventory.base.slides} 頁${inventory.base.hidden.length ? `，隱藏 ${inventory.base.hidden.join('、')}` : ''}）。`,
     sectionMap ? `母版的段落頁碼（上次組裝時記下的）：\n${sectionMap}` : '母版沒有段落頁碼紀錄，請從文字判斷每一段在哪幾頁。',
     files.length > 0 ? `本週投稿：\n${fileListText(files, inventory)}` : '本週沒有收到任何投稿，全部沿用母版並在 checks 說明。',
+    build.instructions ? `本週特別流程（資訊組在群組交代的，照這個排）：\n${build.instructions}` : null,
     `各檔案的文字（extract_text 的輸出）：\n\n${texts.join('\n\n')}`,
-  ].join('\n\n');
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
   let errors: string[] = [];
   let recipe: DeckRecipe | null = null;
@@ -674,7 +682,7 @@ async function reviewAndFinish(buildId: string) {
       pool: 'admin',
       stableSystem: `${REVIEW_SYSTEM}${deckSkill()}`,
       dynamicSystem: dynamicContext([`今天是 ${taipeiDateKey()}（台灣時間）。這份簡報是 ${build.eventKey} 例會用的。`]),
-      prompt: `成品每一頁的文字：\n\n${output.length > TEXT_LIMIT_OUTPUT ? `${output.slice(0, TEXT_LIMIT_OUTPUT)}\n…（後面省略）` : output}`,
+      prompt: `${build.instructions ? `資訊組交代的本週特別流程，請核對成品有沒有照做（做不到的改字、影片要列出來）：\n${build.instructions}\n\n` : ''}成品每一頁的文字：\n\n${output.length > TEXT_LIMIT_OUTPUT ? `${output.slice(0, TEXT_LIMIT_OUTPUT)}\n…（後面省略）` : output}`,
       context: { chatId: build.chatId },
       outputSchema: CHECK_SCHEMA,
       maxRounds: 1,

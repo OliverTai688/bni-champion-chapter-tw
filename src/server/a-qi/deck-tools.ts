@@ -20,10 +20,15 @@ import { liffLink } from '@/server/reminders/flex';
 export const startWeeklyDeckTool: AgentTool = {
   name: 'start_weekly_deck',
   description:
-    '開始組裝這週的例會簡報（只在資訊組群組，已綁定姓名的人可以用）。有人說「可以開始產生簡報了」「開始組簡報」或同樣意思時用。會用這個群組這週收到的檔案和上週成品（母版）在 GitHub 上組裝，回傳進度頁連結、找到的檔案和預計時間。同一場例會正在組裝時回傳同一個連結。系統會在你的回覆後面附上進度連結並 @ 檢查人，你不用寫網址。',
+    '開始組裝這週的例會簡報（只在資訊組群組，已綁定姓名的人可以用）。有人說「可以開始產生簡報了」「開始組簡報」或同樣意思時用。會用這個群組這週收到的檔案和上週成品（母版）在 GitHub 上組裝，回傳進度頁連結、找到的檔案和預計時間。同一場例會正在組裝時回傳同一個連結。系統會在你的回覆後面附上進度連結並 @ 檢查人，你不用寫網址。組裝能做的：從母版和本週任何一份 pptx 取任何幾頁、照任何順序排（換封面、插入整份或某幾頁、刪段落、調順序都可以）。不能做的：改頁面上的文字、放影片、做新頁，這些會列在待確認讓人組完手動補。',
   inputSchema: objectSchema({
     reviewer: { type: 'string', description: '檢查人的名字（訊息裡 @ 了誰就照抄 @ 文字）；沒說就給空字串，會沿用上次的檢查人' },
     eventKey: { type: 'string', description: '哪一場例會，YYYY-MM-DD；沒說就給空字串，用下一場例會' },
+    instructions: {
+      type: 'string',
+      description:
+        '這週和平常不同的流程或要求，從這則訊息和群組最近的對話整理（例如擴大來賓日：封面換成某份檔案第 1 頁、某段後面插入某份簡報、某段改放影片）。照原意逐點寫，寫出檔名和傳的人；沒有特別要求就給空字串',
+    },
   }),
   async run(input, context) {
     const value = (input ?? {}) as Record<string, unknown>;
@@ -65,6 +70,7 @@ export const startWeeklyDeckTool: AgentTool = {
       requestedById: context.memberId,
       requestedByName: context.memberName,
       reviewer,
+      instructions: typeof value.instructions === 'string' ? value.instructions : null,
     });
     if (started.kind === 'no_base') {
       return JSON.stringify({
@@ -91,6 +97,7 @@ export const startWeeklyDeckTool: AgentTool = {
       reviewer: build.reviewerName ?? '（沒有指定，請問要請誰檢查）',
       files: started.files.map((file) => ({ name: file.fileName, from: file.senderName })),
       notUsed: started.skipped,
+      instructions: build.instructions,
       problem: build.status === 'failed' ? build.errors.join('；') : null,
       note:
         build.status === 'failed'

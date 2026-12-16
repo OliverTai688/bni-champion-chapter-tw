@@ -211,6 +211,13 @@ export default async function DeckBuildPage({ params }: { params: Params }) {
         </section>
       ) : null}
 
+      {build.instructions ? (
+        <section className="tb-card flex flex-col gap-2 p-4">
+          <h2 className="font-bold">這週的特別流程</h2>
+          <p className="whitespace-pre-line text-sm">{build.instructions}</p>
+        </section>
+      ) : null}
+
       {build.checks.length > 0 ? (
         <section className="tb-card flex flex-col gap-2 p-4">
           <h2 className="flex items-center gap-2 font-bold">
