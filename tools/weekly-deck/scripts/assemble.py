@@ -13,7 +13,9 @@
     ["base", "1-3"],             # 來源代號, 頁碼範圍（"1-3,5,7-9"）
     ["來賓", "2"],
     ["pdf:主題", "all"],          # 以 pdf: 開頭 → 每頁轉成整頁圖片
-    ["video:引薦", "1"]           # 以 video: 開頭 → 一頁黑底、整頁播放這支影片（點一下播放）
+    ["video:引薦", "1"],          # 以 video: 開頭 → 一頁黑底、整頁播放這支影片（點一下播放）
+    ["來賓", "4-10", {"replace": [["20 SECONDS", "15 SECONDS"], ["20秒", "15秒"]]}]
+                                  # 第三欄可選：這幾頁（含講者備註）的文字取代，以段落為單位比對
   ],
   "pdfs": { "主題": "2026-11-12/01_投稿原檔/12_主題簡報_講者.pdf" },
   "videos": { "引薦": "2026-12-17/01_投稿原檔/BOD影片.mp4" }
@@ -269,12 +271,19 @@ class Builder:
             if t in ("viewProps", "presProps", "tableStyles", "theme", "handoutMaster"):
                 self.pres_rels_other.append((t, r["type"], self.imp(b, r["target"], 1)))
 
-    def add_slide(self, src, part):
+    def add_slide(self, src, part, replace=None):
         f = self.base.cx / src.cx
         if abs(self.base.cy / src.cy - f) > 0.01:
             print(f"  ! 長寬比不同：{src.path}，以寬度縮放")
         new = self.imp(src, part, f)
         self.slides.append(new)
+        count = 0
+        if replace:
+            targets = [new] + [r[2] for r in self.out.rels.get(new, []) if r[1].endswith("/notesSlide")]
+            for target in targets:
+                self.out.parts[target], n = replace_in_xml(self.out.parts[target], replace)
+                count += n
+        return count
 
     def add_image_slide(self, img_path, layout_src, layout_part):
         """整頁圖片投影片（PDF 轉圖用）"""
@@ -389,6 +398,35 @@ class Builder:
         o.write(output)
 
 
+def replace_in_xml(data, pairs):
+    """在每個段落（a:p）裡取代文字；跨好幾個文字段（run）也找得到，取代後的字放在第一個字所在的 run。回傳 (xml, 次數)"""
+    root = etree.fromstring(data)
+    count = 0
+    for para in root.iter(A + "p"):
+        ts = [t for t in para.iter(A + "t")]
+        if not ts:
+            continue
+        for old, new in pairs:
+            texts = [t.text or "" for t in ts]
+            full = "".join(texts)
+            if not old or old not in full:
+                continue
+            owner = [i for i, s in enumerate(texts) for _ in s]
+            out = [""] * len(ts)
+            pos = 0
+            while pos < len(full):
+                if full.startswith(old, pos):
+                    out[owner[pos]] += new
+                    pos += len(old)
+                    count += 1
+                else:
+                    out[owner[pos]] += full[pos]
+                    pos += 1
+            for t, s in zip(ts, out):
+                t.text = s
+    return etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True), count
+
+
 def video_poster(video, stem):
     """影片第 3 秒的畫面當封面；沒有 ffmpeg 就用黑底"""
     out = stem + ".jpg"
@@ -428,7 +466,8 @@ def main(recipe_path):
         decks[k] = Pkg(p)
     pdf_layout = rc.get("pdf_layout", None)  # ["base", 111] → 借用該頁的版面配置
     tmpdir = tempfile.mkdtemp()
-    for src_key, spec, *_ in rc["slides"]:
+    for src_key, spec, *rest in rc["slides"]:
+        options = rest[0] if rest and isinstance(rest[0], dict) else {}
         if src_key.startswith("video:"):
             code = src_key[6:]
             video = rc["videos"][code]
@@ -451,10 +490,11 @@ def main(recipe_path):
             continue
         src = decks[src_key]
         nums = parse_range(spec, len(src.slides))
-        for n in nums:
-            bld.add_slide(src, src.slides[n - 1])
+        replace = options.get("replace") or None
+        replaced = sum(bld.add_slide(src, src.slides[n - 1], replace) for n in nums)
         f = bld.base.cx / src.cx
-        print(f"  {src_key:12s} {spec:10s} → {len(nums)} 頁" + (f"（縮放 ×{f:.2f}）" if abs(f - 1) > 1e-6 else ""))
+        print(f"  {src_key:12s} {spec:10s} → {len(nums)} 頁" + (f"（縮放 ×{f:.2f}）" if abs(f - 1) > 1e-6 else "")
+              + (f"（取代文字 {replaced} 處）" if replace else ""))
     os.makedirs(os.path.dirname(rc["output"]), exist_ok=True)
     bld.finish(rc["output"])
     print(f"\n完成：{rc['output']}  共 {len(bld.slides)} 頁，母片 {len(bld.masters)} 個，"

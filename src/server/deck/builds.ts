@@ -518,8 +518,18 @@ const RECIPE_SCHEMA = {
           source: { type: 'string', description: '"base"、本週 pptx 的代號（f1…）、"pdf:代號"或 "video:代號"' },
           pages: { type: 'string', description: '"3"、"1-3,5" 或 "all"' },
           note: { type: 'string', description: '段落編號與名稱，例如「02 來賓名單」' },
+          replace: {
+            type: 'array',
+            description: '這幾頁要改的字（含講者備註），from 照文字輸出原樣抄；不用改就給 []',
+            items: {
+              type: 'object',
+              properties: { from: { type: 'string' }, to: { type: 'string' } },
+              required: ['from', 'to'],
+              additionalProperties: false,
+            },
+          },
         },
-        required: ['source', 'pages', 'note'],
+        required: ['source', 'pages', 'note', 'replace'],
         additionalProperties: false,
       },
     },
@@ -551,7 +561,8 @@ const RECIPE_SYSTEM = `你是阿麒，在幫 BNI 長冠軍分會的資訊組組�
 - 頁碼只能在那份檔案的頁數內；隱藏頁（HIDDEN）和重複頁不要放。
 - 依 18 個會議段落的順序排；每一列的 note 寫段落編號和名稱。
 - 有「本週特別流程」時，照它排：它說換掉、插入、刪掉或調順序的地方優先於 18 段的順序，沒提到的段落照平常。插入別份檔案的某幾頁就用那份的代號和頁碼。
-- 組裝只能搬整頁和放影片，不能改頁面上的文字，也不能放圖片檔。特別流程要改字（例如秒數、標題）或做新頁時，留一頁最接近的原頁當位置，並在 checks 寫清楚「第幾段要手動改成什麼」。要放的影片沒有出現在本週檔案裡時，在 checks 寫「某段的影片沒收到，請傳到群組後重新產生」。
+- 要改投影片上的字（例如秒數）時，在那一列的 replace 寫 {from, to}：from 照文字輸出原樣抄（含空格，例如 "20 SECONDS"、"20秒"、"20 秒" 各寫一組），只會改那一列的頁面和它們的講者備註。from 要夠長，不要只寫 "20"，免得改到日期或金額。要改的頁和不改的頁在同一份檔案時，拆成兩列。
+- 圖片裡的字改不了，也不能做新頁或放圖片檔：留一頁最接近的原頁當位置，並在 checks 寫清楚「第幾段要手動改成什麼」。要放的影片沒有出現在本週檔案裡時，在 checks 寫「某段的影片沒收到，請傳到群組後重新產生」。
 - 同一個角色交了好幾版時，用最後交的那一版（看傳送時間和檔名的「更新」）。
 - 某個角色這週沒交：沿用母版那一段，並在 checks 寫「某某段沿用母版，請確認」。
 - 主講者只有 PDF：用 "pdf:代號"，pdfLayout 指向母版一張普通內容頁；沒有用到 PDF 時 pdfLayout 給 {"source": "", "page": 0}。
@@ -605,6 +616,37 @@ async function baseSectionMap(base: DeckBase) {
     .join('\n');
 }
 
+/**
+ * The last finished version for the same meeting, page by page, so "第一版第 59-67 頁刪除" from the
+ * reviewer can be followed. Sources are named by file, since codes are per build.
+ */
+async function previousVersionText(build: DeckBuild) {
+  const previous = await prisma.deckBuild.findFirst({
+    where: { eventKey: build.eventKey, status: 'done', id: { not: build.id }, createdAt: { lt: build.createdAt } },
+    orderBy: { createdAt: 'desc' },
+  });
+  if (!previous?.recipe) return null;
+  const inventory = await getJson<DeckInventory>(`${prefix(previous.id)}inventory.json`);
+  if (!inventory) return null;
+  const recipe = previous.recipe as unknown as DeckRecipe;
+  const names = new Map(readDeckFiles(previous.files).map((file) => [file.code, `${file.fileName}（${file.senderName}）`]));
+  const nameOf = (source: string) => {
+    if (source === 'base') return '母版';
+    const [kind, code] = source.includes(':') ? source.split(':') : ['', source];
+    return `${kind === 'video' ? '影片 ' : kind === 'pdf' ? 'PDF ' : ''}${names.get(code) ?? code}`;
+  };
+  const versions = await prisma.deckBuild.count({ where: { eventKey: build.eventKey, status: 'done', createdAt: { lt: build.createdAt } } });
+  const rows = outputPageMap(recipe, inventory).map((row, index) => {
+    const [source, spec, , replace] = recipe.slides[index];
+    const changed = replace?.length ? `；改字 ${replace.map(([from, to]) => `「${from}」→「${to}」`).join('、')}` : '';
+    return `- 第 ${row.pages || '（0 頁）'} 頁：${nameOf(source)} 第 ${spec} 頁，${row.note}${changed}`;
+  });
+  return [
+    `上一版（第 ${versions} 版，${previous.reviewStatus === 'changes' ? '檢查人要修改' : '已組好'}${previous.reviewNote ? `：「${previous.reviewNote}」` : ''}）的成品頁碼。檢查人說的頁碼是這一版的頁碼；沒說要改的地方照上一版做：`,
+    ...rows,
+  ].join('\n');
+}
+
 async function writeRecipeAndAssemble(buildId: string) {
   const build = await prisma.deckBuild.findUnique({ where: { id: buildId } });
   const base = build ? await prisma.deckBase.findUnique({ where: { id: build.baseId } }) : null;
@@ -628,12 +670,14 @@ async function writeRecipeAndAssemble(buildId: string) {
     texts.push(`=== ${code === 'base' ? '母版 base' : code} ===\n${cut}`);
   }
   const sectionMap = await baseSectionMap(base);
+  const previousText = await previousVersionText(build);
 
   const prompt = [
     `這週例會：${build.eventKey}。母版是 ${base.eventKey} 的成品（${inventory.base.slides} 頁${inventory.base.hidden.length ? `，隱藏 ${inventory.base.hidden.join('、')}` : ''}）。`,
     sectionMap ? `母版的段落頁碼（上次組裝時記下的）：\n${sectionMap}` : '母版沒有段落頁碼紀錄，請從文字判斷每一段在哪幾頁。',
     files.length > 0 ? `本週投稿：\n${fileListText(files, inventory)}` : '本週沒有收到任何投稿，全部沿用母版並在 checks 說明。',
     build.instructions ? `本週特別流程（資訊組在群組交代的，照這個排）：\n${build.instructions}` : null,
+    previousText,
     `各檔案的文字（extract_text 的輸出）：\n\n${texts.join('\n\n')}`,
   ]
     .filter(Boolean)
@@ -691,7 +735,7 @@ async function reviewAndFinish(buildId: string) {
       pool: 'admin',
       stableSystem: `${REVIEW_SYSTEM}${deckSkill()}`,
       dynamicSystem: dynamicContext([`今天是 ${taipeiDateKey()}（台灣時間）。這份簡報是 ${build.eventKey} 例會用的。`]),
-      prompt: `${build.instructions ? `資訊組交代的本週特別流程，請核對成品有沒有照做（做不到的改字要列出來；影片頁沒有文字，只會看到 vids=1 之類的標記，是正常的）：\n${build.instructions}\n\n` : ''}成品每一頁的文字：\n\n${output.length > TEXT_LIMIT_OUTPUT ? `${output.slice(0, TEXT_LIMIT_OUTPUT)}\n…（後面省略）` : output}`,
+      prompt: `${build.instructions ? `資訊組交代的本週特別流程，請核對成品有沒有照做（改字後還留著舊字的地方要列出來；影片頁沒有文字，只會看到 vids=1 之類的標記，是正常的）：\n${build.instructions}\n\n` : ''}成品每一頁的文字：\n\n${output.length > TEXT_LIMIT_OUTPUT ? `${output.slice(0, TEXT_LIMIT_OUTPUT)}\n…（後面省略）` : output}`,
       context: { chatId: build.chatId },
       outputSchema: CHECK_SCHEMA,
       maxRounds: 1,
