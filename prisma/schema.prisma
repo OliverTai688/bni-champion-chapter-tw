@@ -703,6 +703,8 @@ model DeckBuild {
   failedStep       String?
   errors           String[]
   baseId           String    @db.ObjectId
+  // This week's running order or changes the group asked for (擴大來賓日, a new cover…), read by the recipe step.
+  instructions     String?
   // [{ code, messageId, assetId, key, ext, fileName, senderName, sentAt, bytes }]
   files            Json
   // { slides: [[source, pages, note]], pdf_layout } with file codes, as the runner reads it.
