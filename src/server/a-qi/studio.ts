@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { AgentPost } from '@prisma/client';
 import { stripMarkdown } from '@/lib/plain-text';
-import { taipeiDateKey } from '@/lib/tbx/labels';
+import { formatDateTime, taipeiDateKey } from '@/lib/tbx/labels';
 import { prisma } from '@/server/db/prisma';
 import { memoryPromptText } from '@/server/a-qi/memory';
 import { VERIFY_PAST_WORK, withActionRecords, withoutActionRecords } from '@/server/a-qi/past-actions';
@@ -63,15 +63,28 @@ export async function listThreadPosts(threadKey: string, options: { profileAcces
   return posts.map((post) => (hidden.has(post.id) ? { ...post, body: PROFILE_HIDDEN_TEXT } : post));
 }
 
-/** Leader posts become user turns, 阿麒's replies assistant turns. The history must start with a leader post. */
+const RECORD_START = '〔系統紀錄：';
+
+/**
+ * Leader posts become user turns, 阿麒's replies assistant turns. The history must start with a leader post.
+ * Every turn carries when it was written (Taiwan time, 2026-12-16): without it a reply from a week ago read
+ * like the last message, and 阿麒 apologised for it and repeated its week-old status as today's.
+ */
 export function toTurns(posts: AgentPost[]): AgentTurn[] {
   const turns: AgentTurn[] = [];
   for (const post of posts) {
     const body = post.body.slice(0, MAX_POST_LENGTH);
+    const when = formatDateTime(post.createdAt);
     if (post.authorRole === 'leader' || post.authorRole === 'member') {
-      turns.push({ role: 'user', text: `【${post.authorRole === 'leader' ? '幹部' : '群組成員'} ${post.author}】${body}` });
+      turns.push({ role: 'user', text: `【${post.authorRole === 'leader' ? '幹部' : '群組成員'} ${post.author}・${when}】${body}` });
     }
-    else if (post.kind !== 'error' && turns.length > 0) turns.push({ role: 'assistant', text: body, toolCalls: [], raw: [{ type: 'text', text: body }] });
+    else if (post.kind !== 'error' && turns.length > 0) {
+      // In the 〔系統紀錄〕 marker, which withoutActionRecords strips if the model copies it into an answer.
+      const text = body.startsWith(RECORD_START)
+        ? `${RECORD_START}${when} 的回覆，${body.slice(RECORD_START.length)}`
+        : `${RECORD_START}${when} 的回覆〕\n${body}`;
+      turns.push({ role: 'assistant', text, toolCalls: [], raw: [{ type: 'text', text }] });
+    }
   }
   return turns;
 }
