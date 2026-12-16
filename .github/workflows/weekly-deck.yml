@@ -42,7 +42,8 @@ jobs:
         run: |
           packages="python3-lxml python3-pil python3-boto3 poppler-utils"
           if [ "$STAGE" = "assemble" ]; then
-            packages="$packages libreoffice-impress fonts-noto-cjk fonts-crosextra-carlito fonts-liberation"
+            # ffmpeg: the poster frame of a video slide
+            packages="$packages libreoffice-impress fonts-noto-cjk fonts-crosextra-carlito fonts-liberation ffmpeg"
           fi
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $packages > /dev/null

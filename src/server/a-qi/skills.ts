@@ -128,7 +128,7 @@ export const A_QI_SKILLS: readonly AQiSkill[] = [
     name: '例會簡報',
     summary: '回答例會簡報要收哪些檔案、誰交、檔名慣例；在資訊組群組裡，有人說可以開始時組裝這週的簡報，回傳進度頁並 @ 檢查人。',
     trigger: '有人問例會簡報要交什麼、誰還沒交、檔名怎麼取；資訊組說可以開始產生簡報了',
-    tools: ['get_weekly_deck_guide', 'start_weekly_deck'],
+    tools: ['get_weekly_deck_guide', 'list_weekly_deck_files', 'start_weekly_deck'],
     places: ['group', 'studio'],
     control: 'skill',
   },

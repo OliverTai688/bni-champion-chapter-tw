@@ -12,6 +12,7 @@ const inventory = {
     f2: { kind: 'pptx', slides: 28, hidden: [19, 20] },
     f3: { kind: 'pdf', pages: 14 },
     f4: { kind: 'image' },
+    f5: { kind: 'video' },
   },
 };
 
@@ -107,4 +108,20 @@ test('the page map numbers the finished deck', () => {
 
 test('finished deck name', () => {
   assert.equal(finishedDeckName('2026-12-17'), '第24屆20261217.pptx');
+});
+
+test('a video is one slide of its own', () => {
+  const recipe = {
+    slides: [
+      ['base', '1-3', '01 開場'],
+      ['video:f5', '1', '引薦分享影片'],
+      ['base', '4', '會員分享收穫'],
+    ],
+    pdf_layout: null,
+  };
+  assert.deepEqual(validateRecipe(recipe, inventory), []);
+  assert.deepEqual(outputPageMap(recipe, inventory).map((row) => row.pages), ['1-3', '4', '5']);
+  assert.equal(validateRecipe({ slides: [['video:f5', '1-2', 'x']], pdf_layout: null }, inventory).length, 1);
+  assert.equal(validateRecipe({ slides: [['video:f4', '1', 'x']], pdf_layout: null }, inventory).length, 1);
+  assert.equal(validateRecipe({ slides: [['f5', '1', 'x']], pdf_layout: null }, inventory).length, 1);
 });

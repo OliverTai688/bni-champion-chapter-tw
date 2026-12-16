@@ -12,9 +12,11 @@
   "slides": [
     ["base", "1-3"],             # 來源代號, 頁碼範圍（"1-3,5,7-9"）
     ["來賓", "2"],
-    ["pdf:主題", "all"]           # 以 pdf: 開頭 → 每頁轉成整頁圖片
+    ["pdf:主題", "all"],          # 以 pdf: 開頭 → 每頁轉成整頁圖片
+    ["video:引薦", "1"]           # 以 video: 開頭 → 一頁黑底、整頁播放這支影片（點一下播放）
   ],
-  "pdfs": { "主題": "2026-11-12/01_投稿原檔/12_主題簡報_講者.pdf" }
+  "pdfs": { "主題": "2026-11-12/01_投稿原檔/12_主題簡報_講者.pdf" },
+  "videos": { "引薦": "2026-12-17/01_投稿原檔/BOD影片.mp4" }
 }
 
 做法：
@@ -33,6 +35,7 @@ NS = {
     "ct": "http://schemas.openxmlformats.org/package/2006/content-types",
 }
 RT = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+VIDEO_TYPES = {"mp4": "video/mp4", "m4v": "video/mp4", "mov": "video/quicktime"}
 A = "{%s}" % NS["a"]
 R_ID = "{%s}id" % NS["r"]
 
@@ -290,6 +293,35 @@ class Builder:
         self.out.rels[slide] = [("rId1", RT + "slideLayout", layout, False), ("rId2", RT + "image", media, False)]
         self.slides.append(slide)
 
+    def add_video_slide(self, video_path, poster_path, layout_src, layout_part):
+        """一頁黑底、整頁的影片（點一下播放），和 PowerPoint「插入 → 視訊」一樣嵌在檔案裡"""
+        ext = video_path.rsplit(".", 1)[-1].lower()
+        ctype = VIDEO_TYPES.get(ext, "video/mp4")
+        data = open(video_path, "rb").read()
+        h = hashlib.sha1(data).hexdigest()
+        media = self.out.media_by_hash.get(h)
+        if not media:
+            media = self.out.new_name("ppt/media", "video", ext)
+            self.out.media_by_hash[h] = media
+            self.out.add(media, data, ctype, is_default_ext=True)
+        poster = self.out.new_name("ppt/media", "poster", "jpeg")
+        self.out.add(poster, open(poster_path, "rb").read(), "image/jpeg", is_default_ext=True)
+        layout = self.imp(layout_src, layout_part, 1)
+        slide = self.out.new_name("ppt/slides", "slide", "xml")
+        cx, cy = self.base.cx, self.base.cy
+        vw, vh = (cx, cx * 9 // 16) if cx * 9 // 16 <= cy else (cy * 16 // 9, cy)
+        x, y = (cx - vw) // 2, (cy - vh) // 2
+        xml = f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="{NS['a']}" xmlns:r="{NS['r']}" xmlns:p="{NS['p']}"><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:pic><p:nvPicPr><p:cNvPr id="2" name="video"><a:hlinkClick r:id="" action="ppaction://media"/></p:cNvPr><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr><a:videoFile r:link="rId3"/><p:extLst><p:ext uri="{{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}}"><p14:media xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" r:embed="rId2"/></p:ext></p:extLst></p:nvPr></p:nvPicPr><p:blipFill><a:blip r:embed="rId4"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{vw}" cy="{vh}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr><p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:video><p:cMediaNode vol="80000"><p:cTn id="2" fill="hold" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="2"/></p:tgtEl></p:cMediaNode></p:video></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing></p:sld>'''
+        self.out.add(slide, xml.encode("utf-8"), "application/vnd.openxmlformats-officedocument.presentationml.slide+xml")
+        self.out.rels[slide] = [
+            ("rId1", RT + "slideLayout", layout, False),
+            ("rId2", "http://schemas.microsoft.com/office/2007/relationships/media", media, False),
+            ("rId3", RT + "video", media, False),
+            ("rId4", RT + "image", poster, False),
+        ]
+        self.slides.append(slide)
+
     def finish(self, output):
         o, b = self.out, self.base
         # masters: rebuild layout lists with fresh ids
@@ -357,6 +389,25 @@ class Builder:
         o.write(output)
 
 
+def video_poster(video, stem):
+    """影片第 3 秒的畫面當封面；沒有 ffmpeg 就用黑底"""
+    out = stem + ".jpg"
+    try:
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", "3", "-i", video, "-frames:v", "1", "-q:v", "3", out],
+                       check=True, timeout=120)
+        if os.path.exists(out) and os.path.getsize(out) > 0:
+            return out
+    except (OSError, subprocess.SubprocessError):
+        pass
+    from PIL import Image
+    Image.new("RGB", (1920, 1080)).save(out, "JPEG")
+    return out
+
+
+def layout_of(deck, number):
+    return [r["target"] for r in deck.rels(deck.slides[number - 1]).values() if r["type"].endswith("/slideLayout")][0]
+
+
 def parse_range(spec, total):
     if spec == "all":
         return list(range(1, total + 1))
@@ -378,6 +429,14 @@ def main(recipe_path):
     pdf_layout = rc.get("pdf_layout", None)  # ["base", 111] → 借用該頁的版面配置
     tmpdir = tempfile.mkdtemp()
     for src_key, spec, *_ in rc["slides"]:
+        if src_key.startswith("video:"):
+            code = src_key[6:]
+            video = rc["videos"][code]
+            lay = pdf_layout if pdf_layout and pdf_layout[0] in decks else ["base", 1]
+            poster = video_poster(video, os.path.join(tmpdir, f"{code}_poster"))
+            bld.add_video_slide(video, poster, decks[lay[0]], layout_of(decks[lay[0]], lay[1]))
+            print(f"  {src_key:12s} {spec:10s} → 1 頁（影片 {os.path.getsize(video) / 1e6:.1f} MB）")
+            continue
         if src_key.startswith("pdf:"):
             pdf = rc["pdfs"][src_key[4:]]
             pages = int(re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", pdf], capture_output=True, text=True).stdout).group(1))

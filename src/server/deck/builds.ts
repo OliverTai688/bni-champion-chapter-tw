@@ -49,7 +49,7 @@ const TEXT_LIMIT_FILE = 25_000;
 const TEXT_LIMIT_TOTAL = 170_000;
 const TEXT_LIMIT_OUTPUT = 120_000;
 const SITE_FALLBACK = 'https://bni-champion-chapter-tw.yzedtech.com';
-const DECK_EXTENSIONS = new Set(['pptx', 'pdf', 'jpg', 'jpeg', 'png']);
+const DECK_EXTENSIONS = new Set(['pptx', 'pdf', 'jpg', 'jpeg', 'png', 'mp4', 'm4v', 'mov']);
 /** A finished deck someone posted (第24屆20261210.pptx) is a base, not a submission. */
 const FINISHED_DECK_NAME = /第\s*\d+\s*屆\s*\d{8}/;
 
@@ -247,7 +247,7 @@ export async function collectDeckFiles(chatId: string, eventKey: string, baseKey
   const messages = await prisma.lineMessage.findMany({
     where: {
       chatId,
-      type: { in: ['file', 'image'] },
+      type: { in: ['file', 'image', 'video'] },
       sentAt: { gte: since },
       OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }],
     },
@@ -263,8 +263,9 @@ export async function collectDeckFiles(chatId: string, eventKey: string, baseKey
   const files: DeckFile[] = [];
   const skipped: Array<{ fileName: string; reason: string }> = [];
   for (const message of messages) {
-    const name = message.fileName ?? (message.type === 'image' ? '照片.jpg' : '檔案');
-    const ext = message.type === 'image' ? 'jpg' : extOf(message.fileName);
+    // LINE video messages have no file name; LINE sends them as mp4.
+    const name = message.fileName ?? (message.type === 'image' ? '照片.jpg' : message.type === 'video' ? '影片.mp4' : '檔案');
+    const ext = message.type === 'image' ? 'jpg' : message.type === 'video' ? 'mp4' : extOf(message.fileName);
     if (!DECK_EXTENSIONS.has(ext)) continue;
     if (FINISHED_DECK_NAME.test(name)) {
       skipped.push({ fileName: name, reason: '這是組好的成品，不當投稿' });
@@ -514,7 +515,7 @@ const RECIPE_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          source: { type: 'string', description: '"base"、本週 pptx 的代號（f1…）或 "pdf:代號"' },
+          source: { type: 'string', description: '"base"、本週 pptx 的代號（f1…）、"pdf:代號"或 "video:代號"' },
           pages: { type: 'string', description: '"3"、"1-3,5" 或 "all"' },
           note: { type: 'string', description: '段落編號與名稱，例如「02 來賓名單」' },
         },
@@ -545,11 +546,12 @@ const RECIPE_SYSTEM = `你是阿麒，在幫 BNI 長冠軍分會的資訊組組�
 你這次只做技能的「步驟 1 盤點」和「步驟 3 寫組裝清單」：讀母版和每份投稿的文字，決定成品每一頁從哪裡來。組裝、壓縮、檢查由程式做。
 
 規則：
-- 來源只能用 "base"（母版＝上週成品）、本週 pptx 的代號（f1、f2…）或 "pdf:代號"。不能寫檔名或路徑。
+- 來源只能用 "base"（母版＝上週成品）、本週 pptx 的代號（f1、f2…）、"pdf:代號"或 "video:代號"。不能寫檔名或路徑。
+- 影片用 "video:代號"、頁碼寫 "1"：自成一頁，黑底整頁播放（點一下播放）。一支影片一列，放在要播的位置。
 - 頁碼只能在那份檔案的頁數內；隱藏頁（HIDDEN）和重複頁不要放。
 - 依 18 個會議段落的順序排；每一列的 note 寫段落編號和名稱。
 - 有「本週特別流程」時，照它排：它說換掉、插入、刪掉或調順序的地方優先於 18 段的順序，沒提到的段落照平常。插入別份檔案的某幾頁就用那份的代號和頁碼。
-- 組裝只能搬整頁，不能改頁面上的文字，也不能放影片或圖片檔。特別流程要改字（例如秒數、標題）、放影片或做新頁時，留一頁最接近的原頁當位置，並在 checks 寫清楚「第幾段要手動改成什麼／放哪支影片」。
+- 組裝只能搬整頁和放影片，不能改頁面上的文字，也不能放圖片檔。特別流程要改字（例如秒數、標題）或做新頁時，留一頁最接近的原頁當位置，並在 checks 寫清楚「第幾段要手動改成什麼」。要放的影片沒有出現在本週檔案裡時，在 checks 寫「某段的影片沒收到，請傳到群組後重新產生」。
 - 同一個角色交了好幾版時，用最後交的那一版（看傳送時間和檔名的「更新」）。
 - 某個角色這週沒交：沿用母版那一段，並在 checks 寫「某某段沿用母版，請確認」。
 - 主講者只有 PDF：用 "pdf:代號"，pdfLayout 指向母版一張普通內容頁；沒有用到 PDF 時 pdfLayout 給 {"source": "", "page": 0}。
@@ -577,7 +579,14 @@ function fileListText(files: DeckFile[], inventory: DeckInventory) {
   return files
     .map((file) => {
       const entry = inventory.files[file.code];
-      const size = entry?.kind === 'pptx' ? `${entry.slides} 頁${entry.hidden.length ? `，隱藏 ${entry.hidden.join('、')}` : ''}` : entry?.kind === 'pdf' ? `PDF ${entry.pages} 頁` : '圖片或其他';
+      const size =
+        entry?.kind === 'pptx'
+          ? `${entry.slides} 頁${entry.hidden.length ? `，隱藏 ${entry.hidden.join('、')}` : ''}`
+          : entry?.kind === 'pdf'
+            ? `PDF ${entry.pages} 頁`
+            : entry?.kind === 'video'
+              ? `影片${file.bytes ? ` ${Math.round(file.bytes / 1e6)} MB` : ''}，用 video:${file.code}`
+              : '圖片或其他';
       return `- ${file.code}：${file.fileName}（${file.senderName}，${time.format(new Date(file.sentAt))}，${size}）`;
     })
     .join('\n');
@@ -682,7 +691,7 @@ async function reviewAndFinish(buildId: string) {
       pool: 'admin',
       stableSystem: `${REVIEW_SYSTEM}${deckSkill()}`,
       dynamicSystem: dynamicContext([`今天是 ${taipeiDateKey()}（台灣時間）。這份簡報是 ${build.eventKey} 例會用的。`]),
-      prompt: `${build.instructions ? `資訊組交代的本週特別流程，請核對成品有沒有照做（做不到的改字、影片要列出來）：\n${build.instructions}\n\n` : ''}成品每一頁的文字：\n\n${output.length > TEXT_LIMIT_OUTPUT ? `${output.slice(0, TEXT_LIMIT_OUTPUT)}\n…（後面省略）` : output}`,
+      prompt: `${build.instructions ? `資訊組交代的本週特別流程，請核對成品有沒有照做（做不到的改字要列出來；影片頁沒有文字，只會看到 vids=1 之類的標記，是正常的）：\n${build.instructions}\n\n` : ''}成品每一頁的文字：\n\n${output.length > TEXT_LIMIT_OUTPUT ? `${output.slice(0, TEXT_LIMIT_OUTPUT)}\n…（後面省略）` : output}`,
       context: { chatId: build.chatId },
       outputSchema: CHECK_SCHEMA,
       maxRounds: 1,
