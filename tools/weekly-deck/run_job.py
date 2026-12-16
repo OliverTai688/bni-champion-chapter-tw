@@ -182,6 +182,13 @@ def check_range(spec, total):
     return True
 
 
+def valid_replace(value):
+    """[[原文, 新字], ...]：最多 10 組，原文 1–100 字、新字 0–100 字"""
+    return (isinstance(value, list) and len(value) <= 10 and all(
+        isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], str) and isinstance(pair[1], str)
+        and 1 <= len(pair[0]) <= 100 and len(pair[1]) <= 100 for pair in value))
+
+
 def validate_recipe(recipe, inventory):
     """Every source is a known code of the right kind and every page exists. Errors name codes only."""
     errors = []
@@ -198,6 +205,11 @@ def validate_recipe(recipe, inventory):
             errors.append(f"第 {index} 列：格式要是 [來源, 頁碼, 備註]")
             continue
         source, spec = row[0], row[1]
+        if len(row) > 3 and row[3]:
+            if not valid_replace(row[3]):
+                errors.append(f"第 {index} 列：取代文字要是 [[原文, 新字], ...]，最多 10 組")
+            elif not (isinstance(source, str) and source in pptx):
+                errors.append(f"第 {index} 列：只有 pptx 的頁面能取代文字")
         if isinstance(source, str) and source.startswith("video:"):
             code = source[6:]
             if code not in videos:
@@ -255,7 +267,7 @@ def stage_assemble(store, work, timings):
         "pdfs": {code: local_path(work, code, files[code]["ext"]) for code in sorted(used_pdfs)},
         "videos": {code: local_path(work, code, files[code]["ext"]) for code in sorted(used_videos)},
         "pdf_layout": recipe.get("pdf_layout") or ["base", 1],
-        "slides": [[row[0], row[1]] for row in recipe["slides"]],
+        "slides": [[row[0], row[1], {"replace": row[3]}] if len(row) > 3 and row[3] else [row[0], row[1]] for row in recipe["slides"]],
     }
     recipe_path = os.path.join(work, "recipe.local.json")
     json.dump(local_recipe, open(recipe_path, "w", encoding="utf-8"), ensure_ascii=False)

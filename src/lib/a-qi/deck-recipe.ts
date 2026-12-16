@@ -28,7 +28,8 @@ export interface DeckInventory {
   files: Record<string, { kind: 'pptx'; slides: number; hidden: number[] } | { kind: 'pdf'; pages: number } | { kind: 'image' } | { kind: 'video' } | { kind: 'other' }>;
 }
 
-export type RecipeRow = [string, string, string];
+/** [source, pages, note, replace?]: replace is [[old, new], ...], applied to those slides and their speaker notes. */
+export type RecipeRow = [string, string, string] | [string, string, string, Array<[string, string]>];
 
 export interface DeckRecipe {
   slides: RecipeRow[];
@@ -79,6 +80,14 @@ export function validateRecipe(recipe: DeckRecipe, inventory: DeckInventory) {
   recipe.slides.forEach((row, index) => {
     const [source, spec] = row;
     const found = sourcePages(source, inventory);
+    const replace = row[3];
+    if (replace && replace.length > 0) {
+      const shapeOk =
+        replace.length <= 10 &&
+        replace.every((pair) => Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string' && typeof pair[1] === 'string' && pair[0].length >= 1 && pair[0].length <= 100 && pair[1].length <= 100);
+      if (!shapeOk) errors.push(`第 ${index + 1} 列：取代文字要是 [[原文, 新字], ...]，最多 10 組`);
+      else if (found && found.kind !== 'pptx') errors.push(`第 ${index + 1} 列：只有 pptx 的頁面能取代文字`);
+    }
     if (!found) {
       errors.push(`第 ${index + 1} 列：${JSON.stringify(source)} 不是母版、本週的 pptx、pdf:代號或 video:代號`);
     } else if (!checkRange(spec, found.total)) {
@@ -122,9 +131,16 @@ export function recipeFromModel(output: unknown): DeckRecipe | null {
   const slides: RecipeRow[] = [];
   for (const row of value.slides) {
     if (!row || typeof row !== 'object') return null;
-    const { source, pages, note } = row as Record<string, unknown>;
+    const { source, pages, note, replace } = row as Record<string, unknown>;
     if (typeof source !== 'string' || typeof pages !== 'string') return null;
-    slides.push([source.trim(), pages.replace(/\s+/g, ''), typeof note === 'string' ? note.slice(0, 80) : '']);
+    const pairs = Array.isArray(replace)
+      ? replace
+          .map((item) => (item && typeof item === 'object' ? (item as { from?: unknown; to?: unknown }) : {}))
+          .filter((item): item is { from: string; to: string } => typeof item.from === 'string' && item.from.length > 0 && typeof item.to === 'string')
+          .map((item): [string, string] => [item.from, item.to])
+      : [];
+    const base: [string, string, string] = [source.trim(), pages.replace(/\s+/g, ''), typeof note === 'string' ? note.slice(0, 80) : ''];
+    slides.push(pairs.length > 0 ? [...base, pairs] : base);
   }
   const layout = value.pdfLayout as { source?: unknown; page?: unknown } | null | undefined;
   const pdfLayout: [string, number] | null =

@@ -125,3 +125,19 @@ test('a video is one slide of its own', () => {
   assert.equal(validateRecipe({ slides: [['video:f4', '1', 'x']], pdf_layout: null }, inventory).length, 1);
   assert.equal(validateRecipe({ slides: [['f5', '1', 'x']], pdf_layout: null }, inventory).length, 1);
 });
+
+test('text replacements ride on pptx rows', () => {
+  const model = recipeFromModel({
+    slides: [
+      { source: 'f1', pages: '4-10', note: '09 來賓自我介紹', replace: [{ from: '20 SECONDS', to: '15 SECONDS' }, { from: '', to: 'x' }] },
+      { source: 'base', pages: '1', note: '封面', replace: [] },
+    ],
+    pdfLayout: { source: '', page: 0 },
+    checks: [],
+  });
+  assert.deepEqual(model.slides[0], ['f1', '4-10', '09 來賓自我介紹', [['20 SECONDS', '15 SECONDS']]]);
+  assert.deepEqual(model.slides[1], ['base', '1', '封面']);
+  assert.deepEqual(validateRecipe({ slides: [['f1', '4-10', 'x']], pdf_layout: null }, { ...inventory, files: { ...inventory.files, f1: { kind: 'pptx', slides: 11, hidden: [] } } }), []);
+  assert.equal(validateRecipe({ slides: [['video:f5', '1', 'x', [['a', 'b']]]], pdf_layout: null }, inventory).length, 1);
+  assert.equal(validateRecipe({ slides: [['base', '1', 'x', Array.from({ length: 11 }, () => ['a', 'b'])]], pdf_layout: null }, inventory).length, 1);
+});

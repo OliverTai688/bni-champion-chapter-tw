@@ -63,7 +63,7 @@
 }
 ```
 
-assemble 先檢查：來源只能是 `base`、本週的 pptx 代號、`pdf:` 加 PDF 代號或 `video:` 加影片代號（mp4、m4v、mov，頁碼寫 `1`，封面取影片第 3 秒，要 ffmpeg）；頁碼不能超出頁數；用到 PDF 時 `pdf_layout` 要指向存在的一頁。不通過就停在 `validate`，錯誤寫在 `result-assemble.json`。
+assemble 先檢查：來源只能是 `base`、本週的 pptx 代號、`pdf:` 加 PDF 代號或 `video:` 加影片代號（mp4、m4v、mov，頁碼寫 `1`，封面取影片第 3 秒，要 ffmpeg）；每列可加第四欄 `[[原文, 新字], ...]`（最多 10 組，只限 pptx 頁），組裝時在這幾頁和講者備註裡逐段落取代；頁碼不能超出頁數；用到 PDF 時 `pdf_layout` 要指向存在的一頁。不通過就停在 `validate`，錯誤寫在 `result-assemble.json`。
 
 assemble 的產出：`output.pptx`、`output.txt`（成品每頁文字）、`preview/p-NNN.jpg`（40 dpi 縮圖）、`logs/*.txt`。
 
